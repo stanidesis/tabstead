@@ -18,25 +18,21 @@ Workspaces for Brave / Chrome, with sync through a server you run yourself.
 
 ## Run the server
 
-Needs Node 22.13+ and nothing else (it uses Node's built-in SQLite).
+The server is one container, published as `stanleybogode/tabstead` on Docker Hub (amd64 and arm64). Take [`server/docker-compose.yml`](server/docker-compose.yml), set a username and password, and start it:
 
 ```sh
-node server/server.js adduser stanley     # asks for a password (8+ characters)
-node server/server.js                     # listens on 127.0.0.1:8787
+cd server
+cp .env.example .env        # set TABSTEAD_USER and TABSTEAD_PASSWORD (8+ characters)
+docker compose up -d
 ```
 
-Or with Docker, from `server/`: put `TABSTEAD_USER` and `TABSTEAD_PASSWORD` in a `.env` file, then `docker compose up -d --build`.
+That is the whole setup. On every start the container:
 
-The image is published as `stanleybogode/tabstead` on Docker Hub (amd64 and arm64). Pushing a `v*` tag runs the tests and publishes that version plus `latest`:
+- makes its data volume writable for itself, then drops root (to `PUID:PGID`, default 1000:1000),
+- creates its database if there isn't one,
+- creates the account from `TABSTEAD_USER` / `TABSTEAD_PASSWORD`, or updates the password if you changed it. A changed password signs every browser out; an unchanged one leaves them signed in.
 
-```sh
-npm version patch        # bumps package.json and creates the tag
-git push --follow-tags
-```
-
-The workflow needs two repository secrets, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. To publish from your own machine instead (for example when GitHub Actions isn't available), `docker login` and run `sh scripts/publish-image.sh`. The container stores its database in `/data`, listens on 8787, runs as uid 1000 by default and works under any other uid that can write `/data`.
-
-Put it behind HTTPS. With Caddy that is:
+It listens on port 8787 and keeps everything in one SQLite file in `/data`. Put it behind HTTPS for anything but local use. With Caddy that is:
 
 ```
 tabs.example.com {
@@ -44,9 +40,28 @@ tabs.example.com {
 }
 ```
 
-Then, in the extension's settings, enter the server address, username and password. The password is not stored in the browser; the server hands back a token. Running `adduser` again for an existing name changes the password and signs every browser out.
+Then, in the extension's settings, enter the server address, username and password. The password is not stored in the browser; the server hands back a token.
 
-Settings: `PORT`, `HOST`, `TABSTEAD_DB` (database file, default `./data/tabstead.db`), `TRUST_PROXY=1` when behind a proxy, or `CLIENT_IP_HEADER=cf-connecting-ip` behind Cloudflare (used to slow down password guessing per address). Back up by copying the database file, or `GET /api/export`.
+| Variable | What it does |
+| --- | --- |
+| `TABSTEAD_USER`, `TABSTEAD_PASSWORD` | The account. Applied at every start. |
+| `PUID`, `PGID` | User the server runs as and owns `/data` as. Default 1000. |
+| `CLIENT_IP_HEADER` | Header holding the real client address, e.g. `cf-connecting-ip` behind Cloudflare. Used to slow down password guessing per address. |
+| `TRUST_PROXY=1` | Same purpose behind other proxies: use `X-Forwarded-For`. |
+| `PORT`, `HOST`, `TABSTEAD_DB` | Listen port and address, database path. Already set in the image. |
+
+Back up by copying the database file, or `GET /api/export`. Every signed-in browser also holds a full copy and re-sends it to an empty server.
+
+Without Docker it needs only Node 22.13+: `TABSTEAD_USER=you TABSTEAD_PASSWORD=... node server/server.js`.
+
+### Publishing a new image
+
+```sh
+npm version minor        # bumps package.json and creates the v* tag
+git push --follow-tags   # the GitHub workflow tests, builds and pushes it
+```
+
+The workflow needs two repository secrets, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. To publish from your own machine instead, `docker login` and run `sh scripts/publish-image.sh`.
 
 ## How it fits together
 

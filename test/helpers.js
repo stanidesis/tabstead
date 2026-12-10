@@ -19,10 +19,10 @@ function freePort() {
 }
 
 // Starts a throwaway server with one user ("tester").
-export async function startServer() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tabstead-test-"));
+// Pass `dir` to reuse an existing database, `password` to change the account's.
+export async function startServer({ dir: existingDir, password = "correct horse battery" } = {}) {
+  const dir = existingDir || fs.mkdtempSync(path.join(os.tmpdir(), "tabstead-test-"));
   const port = await freePort();
-  const password = "correct horse battery";
   const child = spawn(process.execPath, [path.join(ROOT, "server", "server.js")], {
     env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", TABSTEAD_DB: path.join(dir, "test.db"), TABSTEAD_USER: "tester", TABSTEAD_PASSWORD: password },
     stdio: ["ignore", "pipe", "inherit"],
@@ -47,9 +47,13 @@ export async function startServer() {
     password,
     post: (route, body, token) => request("POST", route, body, token),
     get: (route, token) => request("GET", route, undefined, token),
-    stop: () => {
+    dir,
+    // keep: leave the database on disk so another server can open it.
+    stop: async ({ keep = false } = {}) => {
+      const exited = new Promise((resolve) => child.once("exit", resolve));
       child.kill();
-      fs.rmSync(dir, { recursive: true, force: true });
+      await exited;
+      if (!keep) fs.rmSync(dir, { recursive: true, force: true });
     },
   };
 }

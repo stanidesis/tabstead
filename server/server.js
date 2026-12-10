@@ -7,7 +7,12 @@
 //
 // Environment:
 //   PORT (8787), HOST (127.0.0.1), TABSTEAD_DB (./data/tabstead.db)
-//   TABSTEAD_USER + TABSTEAD_PASSWORD   create this user at startup if no users exist
+//   TABSTEAD_USER + TABSTEAD_PASSWORD   the account. Applied at every start: the user is
+//                                       created if missing, and a changed password
+//                                       replaces the old one (signing browsers out).
+//   PUID / PGID (1000)                  when started as root (the container default),
+//                                       own the data directory as this user and
+//                                       switch to it before doing anything else
 //   TRUST_PROXY=1                       take the client address from X-Forwarded-For
 //   CLIENT_IP_HEADER                    or from this header (e.g. cf-connecting-ip)
 //
@@ -26,7 +31,19 @@ const DB_PATH = process.env.TABSTEAD_DB || path.join(process.cwd(), "data", "tab
 const MAX_BODY = 16 * 1024 * 1024;
 const KINDS = new Set(["workspace", "layout", "settings"]);
 
+// Started as root (the container default): make the data directory ours and
+// give up root before touching the database or the network. This is what
+// lets a fresh volume or an empty bind mount work without any setup.
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+if (process.getuid?.() === 0) {
+  const uid = Number(process.env.PUID || 1000);
+  const gid = Number(process.env.PGID || 1000);
+  const dir = path.dirname(DB_PATH);
+  for (const entry of [dir, ...fs.readdirSync(dir).map((name) => path.join(dir, name))]) fs.chownSync(entry, uid, gid);
+  process.setgroups([gid]);
+  process.setgid(gid);
+  process.setuid(uid);
+}
 const db = new DatabaseSync(DB_PATH);
 db.exec(`
   PRAGMA journal_mode = WAL;
@@ -279,13 +296,23 @@ const CORS = {
 };
 
 function serve() {
+  // The environment is the source of truth for the account. A password that
+  // already matches is left alone, so a plain restart signs nobody out.
   const { TABSTEAD_USER, TABSTEAD_PASSWORD } = process.env;
-  const userCount = db.prepare("SELECT COUNT(*) AS n FROM users").get().n;
-  if (userCount === 0 && TABSTEAD_USER && TABSTEAD_PASSWORD) {
-    setUser(TABSTEAD_USER, TABSTEAD_PASSWORD);
-    console.log(`Created user "${TABSTEAD_USER}".`);
-  } else if (userCount === 0) {
-    console.log("No users yet. Create one with: node server.js adduser <name>");
+  if (TABSTEAD_USER && TABSTEAD_PASSWORD) {
+    if (checkPassword(TABSTEAD_USER, TABSTEAD_PASSWORD)) {
+      console.log(`User "${TABSTEAD_USER}" is up to date.`);
+    } else {
+      try {
+        const what = setUser(TABSTEAD_USER, TABSTEAD_PASSWORD);
+        console.log(what === "created" ? `Created user "${TABSTEAD_USER}".` : `Password for "${TABSTEAD_USER}" changed; browsers have to sign in again.`);
+      } catch (err) {
+        console.error(`Cannot set up user "${TABSTEAD_USER}": ${err.message}`);
+        process.exit(1);
+      }
+    }
+  } else if (db.prepare("SELECT COUNT(*) AS n FROM users").get().n === 0) {
+    console.log("No users yet. Set TABSTEAD_USER and TABSTEAD_PASSWORD, or run: node server.js adduser <name>");
   }
 
   const server = http.createServer(async (req, res) => {

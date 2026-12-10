@@ -89,3 +89,27 @@ test("server", async (t) => {
     assert.equal(last.status, 429);
   });
 });
+
+test("the account follows the environment across restarts", async () => {
+  const first = await startServer();
+  const login = (server, password) => server.post("/api/login", { username: "tester", password });
+  const token = (await login(first, first.password)).body.token;
+  await first.post("/api/sync", { since: 0, changes: [ws("w1", 1000, ["https://a.test"])] }, token);
+  await first.stop({ keep: true });
+
+  // Same password: nothing changes, the old token still works.
+  const second = await startServer({ dir: first.dir });
+  assert.equal((await second.post("/api/sync", { since: 0, changes: [] }, token)).body.changes.length, 1);
+  await second.stop({ keep: true });
+
+  // New password: it replaces the old one and signs existing browsers out. Data stays.
+  const third = await startServer({ dir: first.dir, password: "a brand new password" });
+  try {
+    assert.equal((await login(third, first.password)).status, 401);
+    assert.equal((await third.post("/api/sync", { since: 0, changes: [] }, token)).status, 401);
+    const fresh = (await login(third, "a brand new password")).body.token;
+    assert.equal((await third.post("/api/sync", { since: 0, changes: [] }, fresh)).body.changes.length, 1);
+  } finally {
+    await third.stop();
+  }
+});

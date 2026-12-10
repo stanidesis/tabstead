@@ -1,17 +1,24 @@
-# docker compose up -d --build
-# First run: set TABSTEAD_USER / TABSTEAD_PASSWORD in a .env file next to this
-# one; the user is created once, when the database has no users yet.
+# The whole server in one file. Copy it anywhere, then:
+#
+#   TABSTEAD_USER=you TABSTEAD_PASSWORD='long-password' docker compose up -d
+#
+# or put those two in a .env file next to it (see .env.example).
+# The account is created on first start. Change the password by changing
+# the variable and running `docker compose up -d` again.
 services:
   tabstead:
-    build: .
+    image: docker.io/stanleybogode/tabstead:${TABSTEAD_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8787:8787" # reach it through your HTTPS proxy
+      - "${TABSTEAD_BIND:-127.0.0.1:8787}:8787" # put an HTTPS proxy in front for anything but local use
     environment:
-      TRUST_PROXY: "1"
-      TABSTEAD_USER: ${TABSTEAD_USER:-}
-      TABSTEAD_PASSWORD: ${TABSTEAD_PASSWORD:-}
+      TABSTEAD_USER: ${TABSTEAD_USER:?set TABSTEAD_USER}
+      TABSTEAD_PASSWORD: ${TABSTEAD_PASSWORD:?set TABSTEAD_PASSWORD (8+ characters)}
+      # Behind Cloudflare: cf-connecting-ip. Behind another proxy, set TRUST_PROXY=1 instead.
+      CLIENT_IP_HEADER: ${TABSTEAD_CLIENT_IP_HEADER:-}
+      TRUST_PROXY: ${TABSTEAD_TRUST_PROXY:-}
     volumes:
       - tabstead-data:/data
+
 volumes:
   tabstead-data:
