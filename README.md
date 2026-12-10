@@ -27,6 +27,15 @@ node server/server.js                     # listens on 127.0.0.1:8787
 
 Or with Docker, from `server/`: put `TABSTEAD_USER` and `TABSTEAD_PASSWORD` in a `.env` file, then `docker compose up -d --build`.
 
+The image is published as `stanleybogode/tabstead` on Docker Hub (amd64 and arm64). Pushing a `v*` tag runs the tests and publishes that version plus `latest`:
+
+```sh
+npm version patch        # bumps package.json and creates the tag
+git push --follow-tags
+```
+
+The workflow needs two repository secrets, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. The container stores its database in `/data`, listens on 8787, runs as uid 1000 by default and works under any other uid that can write `/data`.
+
 Put it behind HTTPS. With Caddy that is:
 
 ```
@@ -37,7 +46,7 @@ tabs.example.com {
 
 Then, in the extension's settings, enter the server address, username and password. The password is not stored in the browser; the server hands back a token. Running `adduser` again for an existing name changes the password and signs every browser out.
 
-Settings: `PORT`, `HOST`, `TABSTEAD_DB` (database file, default `./data/tabstead.db`), `TRUST_PROXY=1` when behind a proxy. Back up by copying the database file, or `GET /api/export`.
+Settings: `PORT`, `HOST`, `TABSTEAD_DB` (database file, default `./data/tabstead.db`), `TRUST_PROXY=1` when behind a proxy, or `CLIENT_IP_HEADER=cf-connecting-ip` behind Cloudflare (used to slow down password guessing per address). Back up by copying the database file, or `GET /api/export`.
 
 ## How it fits together
 

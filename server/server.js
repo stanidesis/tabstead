@@ -9,6 +9,7 @@
 //   PORT (8787), HOST (127.0.0.1), TABSTEAD_DB (./data/tabstead.db)
 //   TABSTEAD_USER + TABSTEAD_PASSWORD   create this user at startup if no users exist
 //   TRUST_PROXY=1                       take the client address from X-Forwarded-For
+//   CLIENT_IP_HEADER                    or from this header (e.g. cf-connecting-ip)
 //
 // Run it behind a TLS-terminating proxy (Caddy, nginx); see the README.
 
@@ -86,6 +87,13 @@ function userForToken(req) {
 
 const failures = new Map(); // address → { count, until }
 function clientAddress(req) {
+  // CLIENT_IP_HEADER names a header your proxy sets itself and clients can't
+  // forge (e.g. cf-connecting-ip behind Cloudflare). It wins over TRUST_PROXY.
+  const header = (process.env.CLIENT_IP_HEADER || "").toLowerCase();
+  if (header) {
+    const value = String(req.headers[header] || "").trim();
+    if (value) return value;
+  }
   if (process.env.TRUST_PROXY === "1") {
     const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
     if (forwarded) return forwarded;
