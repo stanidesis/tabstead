@@ -34,7 +34,7 @@ npm version patch        # bumps package.json and creates the tag
 git push --follow-tags
 ```
 
-The workflow needs two repository secrets, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. The container stores its database in `/data`, listens on 8787, runs as uid 1000 by default and works under any other uid that can write `/data`.
+The workflow needs two repository secrets, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. To publish from your own machine instead (for example when GitHub Actions isn't available), `docker login` and run `sh scripts/publish-image.sh`. The container stores its database in `/data`, listens on 8787, runs as uid 1000 by default and works under any other uid that can write `/data`.
 
 Put it behind HTTPS. With Caddy that is:
 
