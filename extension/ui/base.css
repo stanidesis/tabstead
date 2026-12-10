@@ -39,7 +39,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.4 var(--font);
+  font: 14px/1.45 var(--font);
 }
 
 button,
@@ -60,8 +60,8 @@ input[type="number"],
 input[type="search"] {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 8px;
+  border-radius: 8px;
+  padding: 7px 10px;
   outline: none;
   min-width: 0;
 }
@@ -73,8 +73,8 @@ input:focus-visible {
 .btn {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 10px;
+  border-radius: 8px;
+  padding: 7px 14px;
 }
 
 .btn:hover {
@@ -92,13 +92,13 @@ input:focus-visible {
   background: none;
   border: none;
   border-radius: 5px;
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   display: inline-grid;
   place-items: center;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1;
   flex: none;
 }

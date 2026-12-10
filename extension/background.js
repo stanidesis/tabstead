@@ -9,7 +9,7 @@ import { suspendOthers, sweep } from "./lib/suspend.js";
 import { syncNames } from "./lib/namer.js";
 import { SETTINGS_ID, savableUrl } from "./lib/model.js";
 
-const PALETTE = { width: 720, height: 480 };
+const PALETTE = { width: 760, height: 560 };
 
 // ---- timers ----------------------------------------------------------------
 
