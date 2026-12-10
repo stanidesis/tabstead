@@ -1,0 +1,199 @@
+import { ago, debounce, h, send } from "./dom.js";
+
+const $ = (id) => document.getElementById(id);
+let state = null;
+let engines = [];
+let defaultEngine = "";
+
+const saveSettings = debounce((patch) => send("saveSettings", { patch }), 400);
+
+// ---- sync ------------------------------------------------------------------
+
+function renderSync() {
+  const { sync, devices } = state;
+  const box = $("sync");
+  const message = h("span", { class: "muted" });
+
+  if (sync.signedIn) {
+    const others = devices.map((d) => `${d.name} (${ago(d.lastSeen)})`).join(", ");
+    box.replaceChildren(
+      h("p", {}, "Signed in to ", h("code", {}, sync.serverUrl), " as ", h("b", {}, sync.username), "."),
+      h(
+        "label",
+        { class: "field" },
+        "This browser's name",
+        h("input", { type: "text", value: sync.deviceName, onchange: (e) => send("setDeviceName", { deviceName: e.target.value }) })
+      ),
+      h("p", { class: sync.lastError ? "error" : "muted" }, sync.lastError ? `Sync problem: ${sync.lastError}` : `Last synced ${ago(sync.lastSyncAt)}.`),
+      others ? h("p", { class: "muted" }, "Other browsers: " + others) : null,
+      h(
+        "div",
+        { class: "row" },
+        h(
+          "button",
+          {
+            class: "btn",
+            onclick: async () => {
+              message.textContent = "Syncing…";
+              const error = await send("syncNow").catch((e) => e.message);
+              message.textContent = error || "Done.";
+              load();
+            },
+          },
+          "Sync now"
+        ),
+        h("button", { class: "btn", onclick: () => send("logout").then(load) }, "Sign out"),
+        message
+      )
+    );
+    return;
+  }
+
+  const url = h("input", { type: "url", placeholder: "https://tabs.example.com", value: sync.serverUrl });
+  const user = h("input", { type: "text", value: sync.username, autocomplete: "username" });
+  const pass = h("input", { type: "password", autocomplete: "current-password" });
+  const device = h("input", { type: "text", value: sync.deviceName, placeholder: "e.g. Work laptop" });
+  const submit = async (e) => {
+    e.preventDefault();
+    message.className = "muted";
+    message.textContent = "Signing in…";
+    try {
+      const error = await send("login", { serverUrl: url.value, username: user.value.trim(), password: pass.value, deviceName: device.value });
+      if (error) throw new Error(error);
+      load();
+    } catch (err) {
+      message.className = "error";
+      message.textContent = err.message;
+    }
+  };
+  box.replaceChildren(
+    h(
+      "form",
+      { onsubmit: submit },
+      h("label", { class: "field" }, "Server address", url),
+      h("label", { class: "field" }, "Username", user),
+      h("label", { class: "field" }, "Password", pass),
+      h("label", { class: "field" }, "This browser's name", device),
+      h("div", { class: "row" }, h("button", { class: "btn primary", type: "submit" }, "Sign in"), message)
+    )
+  );
+}
+
+// ---- engines ---------------------------------------------------------------
+
+function pushEngines() {
+  const clean = engines.filter((e) => e.name.trim() && e.url.includes("%s"));
+  saveSettings({ engines: clean, defaultEngine });
+}
+
+function renderEngines() {
+  const rows = engines.map((engine, i) => {
+    const field = (name, placeholder) =>
+      h("input", {
+        type: "text",
+        value: engine[name] || "",
+        placeholder,
+        spellcheck: false,
+        oninput: (e) => {
+          engine[name] = e.target.value;
+          pushEngines();
+        },
+      });
+    return h(
+      "div",
+      { class: "engine" },
+      h("input", {
+        type: "radio",
+        name: "default-engine",
+        title: "Use as fallback",
+        checked: engine.id === defaultEngine,
+        onchange: () => {
+          defaultEngine = engine.id;
+          pushEngines();
+        },
+      }),
+      field("name", "Name"),
+      field("keyword", "Keyword"),
+      field("url", "https://example.com/search?q=%s"),
+      h(
+        "button",
+        {
+          class: "icon-btn",
+          title: "Remove",
+          onclick: () => {
+            engines.splice(i, 1);
+            pushEngines();
+            renderEngines();
+          },
+        },
+        "×"
+      )
+    );
+  });
+  $("engines").replaceChildren(
+    h("div", { class: "engine head" }, h("span"), h("span", {}, "Name"), h("span", {}, "Keyword"), h("span", {}, "Address"), h("span")),
+    ...rows
+  );
+}
+
+// ---- everything else -------------------------------------------------------
+
+function renderNamer() {
+  const el = $("namer");
+  if (state.namerError === "helper-missing") {
+    el.replaceChildren(
+      "Window names: the helper isn't installed, so windows aren't named after their workspace. Run ",
+      h("code", {}, "sh install.sh"),
+      " in the Tabstead folder, then ",
+      h("a", { href: "#", onclick: (e) => (e.preventDefault(), send("checkNamer").then(load)) }, "check again"),
+      "."
+    );
+  } else if (state.namerError) {
+    el.replaceChildren(h("span", { class: "error" }, "Window names: " + state.namerError));
+  } else {
+    el.replaceChildren(h("span", { class: "muted" }, "Windows are named after their workspace (macOS)."));
+  }
+}
+
+async function load() {
+  state = await send("state", {});
+  const s = state.settings;
+  engines = structuredClone(s.engines || []);
+  defaultEngine = s.defaultEngine;
+  $("suspend-minutes").value = s.suspendMinutes;
+  $("suspend-pinned").checked = !!s.suspendPinned;
+  $("never-suspend").value = (s.neverSuspend || []).join(", ");
+  renderSync();
+  renderEngines();
+  renderNamer();
+  const commands = await chrome.commands.getAll();
+  const palette = commands.find((c) => c.name === "open-palette");
+  $("shortcut-current").textContent = palette?.shortcut ? `Open/Find is ${palette.shortcut}` : "Open/Find has no shortcut yet";
+}
+
+$("suspend-minutes").addEventListener("input", (e) => saveSettings({ suspendMinutes: Math.max(0, Number(e.target.value) || 0) }));
+$("suspend-pinned").addEventListener("change", (e) => saveSettings({ suspendPinned: e.target.checked }));
+$("never-suspend").addEventListener("input", (e) =>
+  saveSettings({
+    neverSuspend: e.target.value
+      .split(/[\s,]+/)
+      .map((x) => x.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+      .filter(Boolean),
+  })
+);
+$("suspend-now").addEventListener("click", async () => {
+  const count = await send("suspendOthers");
+  $("suspend-result").textContent = `Suspended ${count} tab${count === 1 ? "" : "s"}.`;
+});
+$("add-engine").addEventListener("click", () => {
+  engines.push({ id: "e_" + Math.random().toString(36).slice(2, 10), name: "", keyword: "", url: "" });
+  renderEngines();
+});
+$("shortcuts").addEventListener("click", () => chrome.tabs.create({ url: "chrome://extensions/shortcuts" }));
+$("export").addEventListener("click", async () => {
+  const data = await send("exportData");
+  const link = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })), download: `tabstead-${data.exportedAt.slice(0, 10)}.json` });
+  link.click();
+});
+
+load();

@@ -1,0 +1,17 @@
+# docker compose up -d --build
+# First run: set TABSTEAD_USER / TABSTEAD_PASSWORD in a .env file next to this
+# one; the user is created once, when the database has no users yet.
+services:
+  tabstead:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787" # reach it through your HTTPS proxy
+    environment:
+      TRUST_PROXY: "1"
+      TABSTEAD_USER: ${TABSTEAD_USER:-}
+      TABSTEAD_PASSWORD: ${TABSTEAD_PASSWORD:-}
+    volumes:
+      - tabstead-data:/data
+volumes:
+  tabstead-data:

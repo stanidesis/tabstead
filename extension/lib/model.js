@@ -1,0 +1,123 @@
+// Pure data helpers. No chrome.* in here, so this file runs under node for tests.
+
+export const LAYOUT_ID = "layout";
+export const SETTINGS_ID = "settings";
+export const DEFAULT_SECTION_ID = "default";
+
+export function uid(prefix = "") {
+  const bytes = crypto.getRandomValues(new Uint8Array(9));
+  let s = "";
+  for (const b of bytes) s += b.toString(36).padStart(2, "0");
+  return prefix + s.slice(0, 14);
+}
+
+// URLs we are willing to save and reopen. New-tab pages, blank pages and
+// browser-internal pages are not part of a workspace.
+export function savableUrl(url) {
+  return typeof url === "string" && /^(https?|file):/i.test(url);
+}
+
+export function looksLikeUrl(title) {
+  if (!title) return true;
+  const t = title.trim();
+  if (/\s/.test(t)) return false;
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) || /^[\w-]+(\.[\w-]+)+(\/|:|$)/.test(t) || t.startsWith("localhost");
+}
+
+// Same tabs in the same order (titles don't count).
+export function sameStructure(a = [], b = []) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].url !== b[i].url || !!a[i].pinned !== !!b[i].pinned) return false;
+  }
+  return true;
+}
+
+// Three-way merge of a workspace's tab list.
+//   base   = what both sides last agreed on
+//   local  = this browser's current list
+//   remote = the server's current list
+// Result: the remote list, minus tabs closed locally, plus tabs opened locally.
+export function mergeTabs(base = [], local = [], remote = []) {
+  const urls = (list) => new Set(list.map((t) => t.url));
+  const inBase = urls(base);
+  const inLocal = urls(local);
+  const inRemote = urls(remote);
+
+  const out = remote.filter((t) => !(inBase.has(t.url) && !inLocal.has(t.url)));
+
+  local.forEach((tab, i) => {
+    if (inBase.has(tab.url) || inRemote.has(tab.url)) return;
+    // Put a locally opened tab right after its nearest surviving left neighbour.
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const k = out.findIndex((t) => t.url === local[j].url);
+      if (k >= 0) {
+        at = k + 1;
+        break;
+      }
+    }
+    out.splice(at, 0, tab);
+  });
+
+  // Browsers keep pinned tabs first; so do we.
+  return [...out.filter((t) => t.pinned), ...out.filter((t) => !t.pinned)];
+}
+
+export function defaultLayout() {
+  return { sections: [{ id: DEFAULT_SECTION_ID, name: "Workspaces", workspaces: [] }] };
+}
+
+function cloneLayout(layout) {
+  return { sections: (layout?.sections || []).map((s) => ({ ...s, workspaces: [...(s.workspaces || [])] })) };
+}
+
+export function removeFromLayout(layout, workspaceId) {
+  const next = cloneLayout(layout);
+  for (const s of next.sections) s.workspaces = s.workspaces.filter((id) => id !== workspaceId);
+  return next;
+}
+
+// Move (or add) a workspace to `sectionId` at `index` (end if omitted).
+export function placeWorkspace(layout, workspaceId, sectionId, index) {
+  const next = removeFromLayout(layout, workspaceId);
+  if (!next.sections.length) next.sections = defaultLayout().sections;
+  const section = next.sections.find((s) => s.id === sectionId) || next.sections[0];
+  const at = index == null ? section.workspaces.length : Math.max(0, Math.min(index, section.workspaces.length));
+  section.workspaces.splice(at, 0, workspaceId);
+  return next;
+}
+
+export function moveSection(layout, sectionId, index) {
+  const next = cloneLayout(layout);
+  const from = next.sections.findIndex((s) => s.id === sectionId);
+  if (from < 0) return next;
+  const [section] = next.sections.splice(from, 1);
+  next.sections.splice(Math.max(0, Math.min(index, next.sections.length)), 0, section);
+  return next;
+}
+
+// Both sides changed the layout: keep `primary` as is and add whatever only
+// `secondary` knows about (sections and workspace placements).
+export function mergeLayouts(primary, secondary) {
+  const next = cloneLayout(primary);
+  const placed = new Set(next.sections.flatMap((s) => s.workspaces));
+  for (const section of secondary?.sections || []) {
+    const extra = (section.workspaces || []).filter((id) => !placed.has(id));
+    extra.forEach((id) => placed.add(id));
+    const mine = next.sections.find((s) => s.id === section.id);
+    if (mine) mine.workspaces.push(...extra);
+    else next.sections.push({ ...section, workspaces: extra });
+  }
+  return next;
+}
+
+// How well a window's tabs match a saved workspace, 0..1 (Jaccard on URLs).
+export function overlap(urlsA, urlsB) {
+  const a = new Set(urlsA);
+  const b = new Set(urlsB);
+  if (!a.size || !b.size) return { score: 0, shared: 0 };
+  let shared = 0;
+  for (const u of a) if (b.has(u)) shared++;
+  return { score: shared / (a.size + b.size - shared), shared };
+}

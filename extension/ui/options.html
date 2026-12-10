@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tabstead settings</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      body {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 28px 20px 60px;
+        font-size: 14px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 20px;
+      }
+      section {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px 18px;
+        margin-bottom: 16px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 4px 0 12px;
+      }
+      label.field {
+        display: grid;
+        grid-template-columns: 150px 1fr;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .engine {
+        display: grid;
+        grid-template-columns: 22px 1.2fr 0.6fr 3fr 22px;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .engine.head {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      code {
+        background: var(--hover);
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 12px;
+      }
+      input[type="number"] {
+        width: 80px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Tabstead</h1>
+
+    <section>
+      <h2>Sync</h2>
+      <p class="muted">Keep workspaces in step across browsers through your own Tabstead server.</p>
+      <div id="sync"></div>
+    </section>
+
+    <section>
+      <h2>Tab suspension</h2>
+      <p class="muted">Tabs you haven't looked at for a while are unloaded to free memory. They stay in the tab strip and reload when you click them.</p>
+      <label class="field">Suspend after <span><input id="suspend-minutes" type="number" min="0" step="5" /> minutes (0 = never)</span></label>
+      <label class="row"><input id="suspend-pinned" type="checkbox" /> Also suspend pinned tabs</label>
+      <label class="field" style="margin-top: 10px">Never suspend <input id="never-suspend" type="text" placeholder="mail.google.com, music.youtube.com" /></label>
+      <div class="row"><button id="suspend-now" class="btn">Suspend other tabs now</button><span id="suspend-result" class="muted"></span></div>
+    </section>
+
+    <section>
+      <h2>Search engines</h2>
+      <p class="muted">
+        In the Open/Find window, start typing an engine's name and press <code>Tab</code>, or type its keyword and a space.
+        <code>%s</code> in the address is replaced by your query. The selected engine is the fallback for anything else you type.
+      </p>
+      <div id="engines"></div>
+      <div class="row"><button id="add-engine" class="btn">Add engine</button></div>
+    </section>
+
+    <section>
+      <h2>Shortcuts and window names</h2>
+      <p class="muted">The Open/Find shortcut can be changed, and made to work while another app is in front (“Global”), on the browser's shortcuts page.</p>
+      <div class="row"><button id="shortcuts" class="btn">Open shortcut settings</button><span id="shortcut-current" class="muted"></span></div>
+      <p style="margin-top: 14px" id="namer"></p>
+    </section>
+
+    <section>
+      <h2>Backup</h2>
+      <div class="row"><button id="export" class="btn">Download everything as JSON</button></div>
+    </section>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

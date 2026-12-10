@@ -1,0 +1,337 @@
+// Service worker: listens to the browser, keeps workspaces in step with their
+// windows, and answers requests from the side panel, the Open/Find window and
+// the options page.
+
+import * as store from "./lib/store.js";
+import * as ws from "./lib/workspaces.js";
+import { login, logout, syncNow } from "./lib/sync.js";
+import { suspendOthers, sweep } from "./lib/suspend.js";
+import { syncNames } from "./lib/namer.js";
+import { SETTINGS_ID, savableUrl } from "./lib/model.js";
+
+const PALETTE = { width: 720, height: 480 };
+
+// ---- timers ----------------------------------------------------------------
+
+const snapshotTimers = new Map();
+
+// Snapshot a window soon. Repeated calls don't push the deadline back, so a
+// page that keeps changing its title can't postpone it forever.
+function snapshotLater(windowId, delay = 800) {
+  if (windowId === undefined || windowId === chrome.windows.WINDOW_ID_NONE) return;
+  const due = Date.now() + delay;
+  const pending = snapshotTimers.get(windowId);
+  if (pending) {
+    if (pending.due <= due) return;
+    clearTimeout(pending.timer);
+  }
+  const timer = setTimeout(() => {
+    snapshotTimers.delete(windowId);
+    store.locked(() => ws.snapshotWindow(windowId)).catch(console.error);
+  }, delay);
+  snapshotTimers.set(windowId, { timer, due });
+}
+
+let syncTimer = null;
+function syncSoon(delay = 3000) {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow(), delay);
+}
+
+let nameTimer = null;
+let nameOptions = {};
+function namesSoon(options = {}) {
+  const verifyAll = (nameOptions.verify && nameOptions.only === undefined) || (options.verify && options.only === undefined);
+  nameOptions = { ...nameOptions, ...options };
+  if (verifyAll) delete nameOptions.only;
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(() => {
+    const opts = nameOptions;
+    nameOptions = {};
+    syncNames(opts).catch(console.error);
+  }, 400);
+}
+
+ws.hooks.snapshotLater = (windowId) => snapshotLater(windowId, 1500);
+ws.hooks.bindingsChanged = () => namesSoon();
+store.onDirty(() => syncSoon());
+
+// ---- browser events --------------------------------------------------------
+
+chrome.tabs.onCreated.addListener((tab) => snapshotLater(tab.windowId));
+chrome.tabs.onUpdated.addListener((_id, info, tab) => {
+  if (info.url !== undefined || info.pinned !== undefined) snapshotLater(tab.windowId);
+  else if (info.title !== undefined) snapshotLater(tab.windowId, 5000);
+});
+chrome.tabs.onRemoved.addListener((tabId, info) => {
+  ws.forgetIntended(tabId);
+  if (!info.isWindowClosing) snapshotLater(info.windowId);
+});
+chrome.tabs.onMoved.addListener((_id, info) => snapshotLater(info.windowId));
+chrome.tabs.onAttached.addListener((_id, info) => {
+  snapshotLater(info.newWindowId);
+  namesSoon({ verify: true });
+});
+chrome.tabs.onDetached.addListener((_id, info) => {
+  snapshotLater(info.oldWindowId);
+  namesSoon({ verify: true });
+});
+chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  // Once you look at a tab we opened, its real address counts again.
+  await ws.forgetIntended(tabId);
+  snapshotLater(windowId);
+});
+chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => ws.moveIntended(removedTabId, addedTabId));
+
+chrome.windows.onRemoved.addListener((windowId) => {
+  store.locked(() => ws.unbind(windowId)).catch(console.error);
+});
+chrome.windows.onCreated.addListener((win) => {
+  if (win.type !== "normal") return;
+  // A window restored by the browser (e.g. "reopen closed window").
+  setTimeout(() => store.locked(() => ws.rebindWindows({ only: win.id, minShared: 2 })).catch(console.error), 2000);
+});
+chrome.windows.onFocusChanged.addListener((windowId) => {
+  if (windowId !== chrome.windows.WINDOW_ID_NONE) namesSoon({ verify: true, only: windowId });
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "sync") syncNow();
+  if (alarm.name === "tick") {
+    sweep().catch(console.error);
+    store.locked(() => ws.pruneBindings()).catch(console.error);
+    namesSoon({ verify: true });
+  }
+});
+
+chrome.commands.onCommand.addListener((command) => {
+  if (command === "open-palette") openPalette().catch(console.error);
+  if (command === "suspend-others") suspendOthers().catch(console.error);
+});
+
+async function start() {
+  await store.ensureDevice();
+  chrome.alarms.create("tick", { periodInMinutes: 1 });
+  chrome.alarms.create("sync", { periodInMinutes: 0.5 });
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+  // Windows come back gradually after a restart; look a few times.
+  for (const delay of [1500, 6000, 20000]) {
+    setTimeout(() => {
+      store
+        .locked(async () => {
+          await ws.pruneBindings();
+          await ws.rebindWindows({ minShared: 1 });
+        })
+        .catch(console.error);
+    }, delay);
+  }
+  syncSoon(3000);
+}
+
+chrome.runtime.onStartup.addListener(start);
+chrome.runtime.onInstalled.addListener(start);
+
+// ---- Open/Find window ------------------------------------------------------
+
+async function openPalette() {
+  const { paletteWindow } = await chrome.storage.session.get("paletteWindow");
+  if (paletteWindow) {
+    const open = await chrome.windows.get(paletteWindow).catch(() => null);
+    if (open) {
+      await chrome.windows.remove(paletteWindow).catch(() => {});
+      return;
+    }
+  }
+  const target = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+  const opts = { url: `ui/palette.html?win=${target?.id ?? ""}`, type: "popup", focused: true, ...PALETTE };
+  if (target && target.state !== "minimized" && target.width) {
+    opts.left = Math.round(target.left + (target.width - PALETTE.width) / 2);
+    opts.top = Math.round(target.top + Math.max(60, (target.height - PALETTE.height) / 3));
+  }
+  const win = await chrome.windows.create(opts);
+  await chrome.storage.session.set({ paletteWindow: win.id });
+}
+
+async function normalWindow(windowId) {
+  if (windowId == null) return null;
+  const win = await chrome.windows.get(windowId).catch(() => null);
+  return win && win.type === "normal" ? win : null;
+}
+
+// ---- requests from our pages -----------------------------------------------
+
+async function describe() {
+  const [recs, layoutRec, settings, bindings, cfg, intended] = await Promise.all([
+    store.getRecs(),
+    store.getLayoutRec(),
+    store.getSettings(),
+    ws.getBindings(),
+    store.getCfg(),
+    store.sess("intended"),
+  ]);
+  const workspaces = {};
+  for (const r of recs) {
+    if (r.kind === "workspace" && !r.deleted) workspaces[r.id] = { id: r.id, name: r.data.name, tabs: r.data.tabs || [] };
+  }
+  return { workspaces, layout: layoutRec.data, settings, bindings, cfg, intended };
+}
+
+const api = {
+  async state({ windowId }) {
+    const { workspaces, layout, settings, bindings, cfg } = await describe();
+    const { devices = [], namerError = null } = await chrome.storage.session.get(["devices", "namerError"]);
+    let unsavedTabs = 0;
+    if (windowId != null && !bindings[windowId]) {
+      const tabs = await chrome.tabs.query({ windowId }).catch(() => []);
+      unsavedTabs = tabs.filter((t) => savableUrl(t.pendingUrl || t.url)).length;
+    }
+    return {
+      workspaces,
+      layout,
+      settings,
+      bindings,
+      currentWorkspace: bindings[windowId] || null,
+      unsavedTabs,
+      devices,
+      namerError,
+      collapsed: cfg.collapsed || {},
+      sync: {
+        serverUrl: cfg.serverUrl || "",
+        username: cfg.username || "",
+        deviceName: cfg.deviceName || "",
+        signedIn: !!cfg.token,
+        lastSyncAt: cfg.lastSyncAt || 0,
+        lastError: cfg.lastError || null,
+      },
+    };
+  },
+
+  async paletteData({ windowId }) {
+    const { workspaces, layout, settings, bindings, cfg, intended } = await describe();
+    const sectionOf = {};
+    for (const s of layout.sections) for (const id of s.workspaces) sectionOf[id] = s.name;
+    const openIds = new Set(Object.values(bindings));
+    const savedTitle = {};
+    for (const w of Object.values(workspaces)) for (const t of w.tabs) savedTitle[t.url] = t.title;
+
+    const live = await chrome.tabs.query({ windowType: "normal" });
+    const liveTabs = [];
+    for (const tab of live) {
+      const url = intended[tab.id] || tab.pendingUrl || tab.url;
+      if (!savableUrl(url)) continue;
+      const wsId = bindings[tab.windowId] || null;
+      liveTabs.push({ tabId: tab.id, url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId });
+    }
+    return {
+      workspaces: Object.values(workspaces).map((w) => ({
+        id: w.id,
+        name: w.name,
+        section: sectionOf[w.id] || "",
+        open: openIds.has(w.id),
+        tabCount: w.tabs.length,
+        recent: cfg.recent?.[w.id] || 0,
+        tabs: openIds.has(w.id) ? [] : w.tabs,
+      })),
+      liveTabs,
+      settings,
+      currentWorkspace: bindings[windowId] || null,
+    };
+  },
+
+  open: ({ wsId, windowId, newWindow, url }) => store.locked(() => ws.openWorkspace(wsId, { windowId, newWindow, url })),
+
+  createWorkspace: ({ name, sectionId, windowId, open = true }) =>
+    store.locked(async () => {
+      const id = await ws.createWorkspace({ name, sectionId });
+      if (open) await ws.openWorkspace(id, { windowId });
+      return id;
+    }),
+
+  // Turn an ordinary window into a workspace, keeping its tabs.
+  adoptWindow: ({ windowId, name, sectionId }) =>
+    store.locked(async () => {
+      if (!(await normalWindow(windowId))) throw new Error("That window can't become a workspace.");
+      if ((await ws.getBindings())[windowId]) throw new Error("That window already is a workspace.");
+      return ws.createWorkspace({ name, sectionId, fromWindowId: windowId });
+    }),
+
+  renameWorkspace: ({ wsId, name }) => store.locked(() => ws.renameWorkspace(wsId, name)),
+  deleteWorkspace: ({ wsId }) => store.locked(() => ws.deleteWorkspace(wsId)),
+  closeWorkspace: ({ wsId }) => store.locked(() => ws.closeWorkspace(wsId)),
+  moveWorkspace: ({ wsId, sectionId, index }) => store.locked(() => ws.moveWorkspace(wsId, sectionId, index)),
+  removeTab: ({ wsId, index }) => store.locked(() => ws.removeTab(wsId, index)),
+  addSection: ({ name }) => store.locked(() => ws.addSection(name)),
+  renameSection: ({ sectionId, name }) => store.locked(() => ws.renameSection(sectionId, name)),
+  deleteSection: ({ sectionId }) => store.locked(() => ws.deleteSection(sectionId)),
+  moveSection: ({ sectionId, index }) => store.locked(() => ws.moveSection(sectionId, index)),
+
+  setCollapsed: ({ sectionId, collapsed }) => store.setCfg((c) => ({ collapsed: { ...c.collapsed, [sectionId]: !!collapsed } })),
+
+  async openUrl({ url, windowId, newWindow }) {
+    const win = newWindow ? null : await normalWindow(windowId);
+    if (!win) return chrome.windows.create({ url, focused: true });
+    await chrome.tabs.create({ windowId: win.id, url, active: true });
+    await chrome.windows.update(win.id, { focused: true });
+  },
+
+  async gotoTab({ tabId }) {
+    const tab = await chrome.tabs.get(tabId);
+    await chrome.windows.update(tab.windowId, { focused: true });
+    await chrome.tabs.update(tabId, { active: true });
+  },
+
+  saveSettings: ({ patch }) =>
+    store.locked(async () => {
+      const rec = await store.getSettingsRec();
+      await store.saveRec({ ...rec, id: SETTINGS_ID, kind: "settings", deleted: false, data: { ...rec.data, ...patch } });
+    }),
+
+  async login(args) {
+    await login(args);
+    await syncNow();
+    return (await store.getCfg()).lastError;
+  },
+  async logout() {
+    await logout();
+  },
+  async setDeviceName({ deviceName }) {
+    await store.setCfg({ deviceName: (deviceName || "").trim() || "Browser" });
+    syncSoon(500);
+  },
+  async syncNow() {
+    await syncNow();
+    return (await store.getCfg()).lastError;
+  },
+
+  suspendOthers: () => suspendOthers(),
+  openPalette: () => openPalette(),
+  async checkNamer() {
+    await syncNames({ verify: true });
+    return (await chrome.storage.session.get("namerError")).namerError || null;
+  },
+
+  async exportData() {
+    const { workspaces, layout, settings } = await describe();
+    return { exportedAt: new Date().toISOString(), layout, workspaces: Object.values(workspaces), settings };
+  },
+};
+
+async function dispatch(message) {
+  const handler = api[message?.type];
+  if (!handler) throw new Error("Unknown request: " + message?.type);
+  return handler(message);
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  dispatch(message).then(
+    (result) => sendResponse({ ok: true, result }),
+    (err) => {
+      console.error(message?.type, err);
+      sendResponse({ ok: false, error: String(err?.message || err) });
+    }
+  );
+  return true;
+});
+
+// For automated tests and for poking around in the service worker console.
+globalThis.tabstead = { dispatch, syncNow, store, ws };

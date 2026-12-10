@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Tabstead",
+  "version": "0.1.0",
+  "description": "Workspaces for your browser: switch tab sets, find anything, suspend idle tabs, sync with your own server.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA57QswIUgzGSp0dLksLdgaIivBGe+IbErGR+xKMLofqWS9oQ1K/eWbdwIQXWo55xhsDN8RBSb4YKX8fzor9OQ3U22Fu/ylEF7/dsjQA+MWdPmEJWC6dHZVsXSvDzdsIy9ozzxQobj9lpraySvJaPdb9JKYsiDqvNA1i79qLw+4hyxdG/VmCVbhV5T8paA3pwTmN+qsnLm5nskAEvEqsJgQpoQq2BVdG6M/YS2j1dRhwScO8VdtUgOrJd1mlZ6Dg05ROOsQ6gTO3nyod2TAHUI9+6iQp7AHN2WK8GHxTLVBbNXyYQdjIzlvj0CWQSr3NzwvbA83p7UabDf1CVV0MaL/wIDAQAB",
+  "minimum_chrome_version": "121",
+  "permissions": ["tabs", "storage", "unlimitedStorage", "alarms", "sidePanel", "favicon", "nativeMessaging"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Tabstead"
+  },
+  "side_panel": {
+    "default_path": "ui/panel.html"
+  },
+  "options_ui": {
+    "page": "ui/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "commands": {
+    "open-palette": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+2",
+        "mac": "Command+Shift+2"
+      },
+      "description": "Open / find (workspaces, tabs, search engines)",
+      "global": true
+    },
+    "suspend-others": {
+      "description": "Suspend every tab except the ones you are looking at"
+    }
+  }
+}

@@ -1,0 +1,197 @@
+// Sync with the Tabstead server.
+//
+// Each round is: pull what changed on the server, merge it into local state
+// (and into open windows), then push what changed here. The server keeps the
+// newest version of each record; tab lists that changed on both sides are
+// merged here before pushing, so neither side's tabs are lost.
+
+import * as store from "./store.js";
+import * as ws from "./workspaces.js";
+import { mergeLayouts, mergeTabs, sameStructure } from "./model.js";
+
+export class SyncError extends Error {}
+
+async function call(path, body, token) {
+  const cfg = await store.getCfg();
+  if (!cfg.serverUrl) throw new SyncError("No server configured.");
+  let res;
+  try {
+    res = await fetch(cfg.serverUrl + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new SyncError("Can't reach the server.");
+  }
+  let json = null;
+  try {
+    json = await res.json();
+  } catch {
+    // not JSON
+  }
+  if (res.status === 401 && token) {
+    await store.setCfg({ token: null });
+    throw new SyncError("Signed out by the server. Please sign in again.");
+  }
+  if (!res.ok) throw new SyncError(json?.error || `Server error (${res.status}).`);
+  return json;
+}
+
+export async function login({ serverUrl, username, password, deviceName }) {
+  const url = serverUrl.trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(url)) throw new SyncError("The server address has to start with https:// (or http://).");
+  const before = await store.getCfg();
+  await store.ensureDevice();
+  await store.setCfg({ serverUrl: url, deviceName: deviceName?.trim() || before.deviceName || "Browser" });
+  let token;
+  try {
+    ({ token } = await call("/api/login", { username, password, deviceName }));
+  } catch (err) {
+    await store.setCfg({ serverUrl: before.serverUrl, deviceName: before.deviceName });
+    throw err;
+  }
+  // A different server or account starts from scratch: send everything.
+  const fresh = before.serverUrl !== url || before.username !== username;
+  if (fresh) {
+    await store.locked(async () => {
+      for (const rec of await store.getRecs()) await store.saveRec({ ...rec, dirty: true, base: [] }, { touch: false });
+    });
+  }
+  await store.setCfg({ token, username, lastError: null, ...(fresh ? { since: 0 } : {}) });
+}
+
+export async function logout() {
+  const cfg = await store.getCfg();
+  if (cfg.token) await call("/api/logout", {}, cfg.token).catch(() => {});
+  await store.setCfg({ token: null });
+}
+
+function take(remote) {
+  return {
+    id: remote.id,
+    kind: remote.kind,
+    data: remote.data,
+    updatedAt: remote.updatedAt,
+    deleted: !!remote.deleted,
+    dirty: false,
+    base: remote.kind === "workspace" && !remote.deleted ? remote.data?.tabs || [] : undefined,
+  };
+}
+
+// Under the lock. Returns nothing; updates records and open windows.
+async function applyRemote(changes) {
+  if (!changes?.length) return;
+  await ws.snapshotAll(); // don't lose a tab change made a moment ago
+  for (const remote of changes) {
+    const local = await store.getRec(remote.id);
+    let next;
+    if (!local || !local.dirty) {
+      next = take(remote);
+    } else if (remote.kind === "workspace" && !remote.deleted && !local.deleted) {
+      const tabs = mergeTabs(local.base || [], local.data.tabs || [], remote.data.tabs || []);
+      const newer = remote.updatedAt > local.updatedAt ? remote : local;
+      if (sameStructure(tabs, remote.data.tabs) && newer === remote) {
+        next = take(remote);
+      } else {
+        next = {
+          ...local,
+          data: { ...local.data, name: newer.data.name, tabs },
+          updatedAt: Math.max(local.updatedAt, remote.updatedAt) + 1,
+          dirty: true,
+          base: remote.data.tabs || [],
+        };
+      }
+    } else if (remote.kind === "layout" && !remote.deleted && !local.deleted) {
+      const localNewer = local.updatedAt > remote.updatedAt;
+      const data = localNewer ? mergeLayouts(local.data, remote.data) : mergeLayouts(remote.data, local.data);
+      next = { ...local, data, updatedAt: Math.max(local.updatedAt, remote.updatedAt) + 1, dirty: true };
+    } else {
+      next = remote.updatedAt > local.updatedAt ? take(remote) : local;
+    }
+    if (next === local) continue;
+    await store.saveRec(next, { touch: false });
+
+    if (next.kind === "workspace") {
+      const windowId = await ws.windowOf(next.id);
+      if (windowId === null) continue;
+      if (next.deleted) await ws.unbind(windowId);
+      else await ws.reconcileWindow(windowId, next.data.tabs || []);
+    }
+  }
+  ws.hooks.bindingsChanged(); // names may have changed
+}
+
+async function round(changes) {
+  const cfg = await store.getCfg();
+  const open = Object.values(await ws.getBindings());
+  return call(
+    "/api/sync",
+    { deviceId: cfg.deviceId, deviceName: cfg.deviceName, since: cfg.since || 0, changes, open },
+    cfg.token
+  );
+}
+
+const wire = (r) => ({ id: r.id, kind: r.kind, data: r.data, updatedAt: r.updatedAt, deleted: !!r.deleted });
+
+async function syncOnce() {
+  let pull = await round([]);
+  if (pull.resync) {
+    // The server knows less than we thought (new or restored database).
+    await store.locked(async () => {
+      for (const rec of await store.getRecs()) await store.saveRec({ ...rec, dirty: true }, { touch: false });
+    });
+    await store.setCfg({ since: 0 });
+    pull = await round([]);
+  }
+  await store.locked(() => applyRemote(pull.changes));
+  await store.setCfg({ since: pull.rev });
+
+  const dirty = await store.locked(async () => (await store.getRecs()).filter((r) => r.dirty && r.updatedAt));
+  let devices = pull.devices;
+  if (dirty.length) {
+    const push = await round(dirty.map(wire));
+    const accepted = new Set(push.accepted);
+    await store.locked(async () => {
+      for (const sent of dirty) {
+        if (!accepted.has(sent.id)) continue;
+        const now = await store.getRec(sent.id);
+        if (!now || now.updatedAt !== sent.updatedAt) continue; // changed again meanwhile
+        const base = sent.kind === "workspace" && !sent.deleted ? sent.data.tabs || [] : undefined;
+        await store.saveRec({ ...now, dirty: false, base }, { touch: false });
+      }
+      await applyRemote(push.changes);
+    });
+    await store.setCfg({ since: push.rev });
+    devices = push.devices;
+  }
+  await chrome.storage.session.set({ devices: devices || [] });
+}
+
+let running = null;
+let again = false;
+
+// Safe to call as often as you like; overlapping calls collapse into one more round.
+export async function syncNow() {
+  const cfg = await store.getCfg();
+  if (!cfg.token || !cfg.serverUrl) return;
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    try {
+      do {
+        again = false;
+        await syncOnce();
+      } while (again);
+      await store.setCfg({ lastSyncAt: Date.now(), lastError: null });
+    } catch (err) {
+      console.warn("Sync failed:", err);
+      await store.setCfg({ lastError: err instanceof SyncError ? err.message : String(err) });
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
