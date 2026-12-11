@@ -874,14 +874,21 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
 
   await t.test("typing “bookm” and Tab searches bookmarks only", async () => {
     const page = finderPage;
+    await b.call("addLink", { wsId: docs, url: "https://kept.example.com/handbook", title: "Docs handbook" });
+    await page.reload();
+    await page.waitForSelector(".item");
     await page.locator("#query").fill("bookm");
     await page.locator(".item", { hasText: "Search bookmarks" }).waitFor();
     await page.keyboard.press("Tab");
     assert.equal(await page.locator("#chip").innerText(), "Bookmarks");
     await page.locator(".item", { hasText: "Unrelated recipe" }).waitFor();
+    // Links saved in workspaces are searched too; open tabs and workspaces are not.
     await page.keyboard.type("docs");
+    await until(async () => (await page.locator(".item").count()) === 2, "the matching bookmark and saved link");
+    assert.deepEqual((await page.locator(".item .title").allInnerTexts()).sort(), ["Docs handbook", "Docs style guide"]);
+    assert.deepEqual(await page.locator(".item", { hasText: "Docs handbook" }).locator(".tag").allInnerTexts(), ["Saved link"]);
+    await page.locator("#query").fill("style");
     await until(async () => (await page.locator(".item").count()) === 1, "only the matching bookmark");
-    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Docs style guide"]);
     await page.keyboard.press("Enter");
     await until(async () => (await b.urls(win.id)).includes(site.page("docs") + "-bookmark"), "the bookmark to open");
   });

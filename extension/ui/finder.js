@@ -99,7 +99,11 @@ function compute() {
   const engines = data.settings.engines || [];
   const fallback = engines.find((e) => e.id === data.settings.defaultEngine) || engines[0];
 
-  if (engine === BOOKMARKS) return text ? rank(text, bookmarks, 60) : bookmarks.slice(0, 60);
+  if (engine === BOOKMARKS) {
+    // Everything you have kept: links saved in workspaces, then the browser's bookmarks.
+    const kept = [...data.index.filter((i) => (i.tags || []).includes("Saved link")), ...bookmarks];
+    return text ? rank(text, kept, 60) : kept.slice(0, 60);
+  }
   if (engine) {
     return text ? [{ kind: "search", engine, query: text, title: `Search ${engine.name} for “${text}”` }] : [];
   }
@@ -158,7 +162,7 @@ function render() {
 
   changed({ active: !!engine || !!input.value.trim() });
   if (!items.length) {
-    results.replaceChildren(h("div", { class: "none" }, engine === BOOKMARKS ? (bookmarks.length ? "No bookmark matches" : "No bookmarks") : engine ? "Type your search, then press Enter" : "Nothing found"));
+    results.replaceChildren(h("div", { class: "none" }, engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
   } else {
     results.replaceChildren(
       ...items.map((item, i) =>
