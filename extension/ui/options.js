@@ -197,6 +197,18 @@ $("export").addEventListener("click", async () => {
 });
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// Sleeping icons are set inside the page, which needs access to sites. The
+// browser can withhold it ("on click" under the extension's site access).
+const ALL_SITES = { origins: ["<all_urls>"] };
+async function checkSiteAccess() {
+  $("site-access").hidden = await chrome.permissions.contains(ALL_SITES);
+}
+$("site-access-allow").addEventListener("click", async () => {
+  await chrome.permissions.request(ALL_SITES).catch(() => false);
+  checkSiteAccess();
+});
+checkSiteAccess();
+
 $("name-icons").addEventListener("click", async () => {
   const out = $("name-icons-result");
   try {

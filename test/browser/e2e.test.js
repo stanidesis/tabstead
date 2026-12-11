@@ -15,14 +15,21 @@ const EXTENSION_ID = "nnokkfdjmiihpmepiimledkljdhkfagd";
 // A tiny website so tests don't touch the internet.
 function startSite() {
   return new Promise((resolve) => {
+    const hits = [];
     const server = http.createServer((req, res) => {
       const name = decodeURIComponent(new URL(req.url, "http://x").pathname.slice(1)) || "home";
+      hits.push(name);
       res.writeHead(200, { "content-type": "text/html" });
-      res.end(`<!doctype html><title>Page ${name}</title><h1>${name}</h1>`);
+      const html = `<!doctype html><title>Page ${name}</title><h1>${name}</h1>`;
+      if (!name.startsWith("heavy")) return res.end(html);
+      // A "heavy" page arrives in two parts like a real one, the second with a
+      // script, so a test can tell whether the page got to run.
+      res.write(html + " ".repeat(2048));
+      setTimeout(() => res.end(`<script src="/script-of-${name}"></script>`), 1200);
     });
     server.listen(0, "127.0.0.1", () => {
       const origin = `http://127.0.0.1:${server.address().port}`;
-      resolve({ page: (name) => `${origin}/${name}`, stop: () => server.close() });
+      resolve({ page: (name) => `${origin}/${name}`, hits, stop: () => server.close() });
     });
   });
 }
@@ -951,6 +958,44 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     await row.click();
     await new Promise((r) => setTimeout(r, 500));
     assert.equal((await b.urls(win.id)).length, before, "it goes to the open tab instead of opening another");
+  });
+
+  await t.test("switching to a workspace starts its tabs asleep, all but the one you land on", async () => {
+    const wsId = await b.call("createWorkspace", { name: "Heavy", open: false });
+    const urls = ["heavy-1", "heavy-2", "heavy-3"].map(site.page);
+    await b.evaluate(
+      async ([wsId, urls]) => {
+        const rec = await self.tabstead.store.getRec(wsId);
+        const tabs = urls.map((url, i) => ({ url, title: `Saved title ${i + 1}` }));
+        await self.tabstead.store.saveRec({ ...rec, data: { ...rec.data, tabs, activeUrl: urls[1] } });
+      },
+      [wsId, urls]
+    );
+    await b.call("open", { wsId, windowId: win.id, newWindow: true });
+    const heavy = async () => {
+      const windowId = Number(Object.entries((await b.state()).bindings).find(([, id]) => id === wsId)[0]);
+      return (await b.evaluate((id) => chrome.tabs.query({ windowId: id }), windowId)).sort((x, y) => x.index - y.index);
+    };
+    const started = Date.now();
+    await until(async () => (await heavy()).filter((x) => x.discarded).length === 2, "the other tabs to be asleep");
+    assert.ok(Date.now() - started < 1100, "asleep before their pages finished arriving");
+    await until(async () => (await heavy())[1].status === "complete" && site.hits.includes("script-of-heavy-2"), "the tab you land on to load");
+    const tabs = await heavy();
+    assert.deepEqual(tabs.map((x) => [x.active, x.discarded]), [[false, true], [true, false], [false, true]]);
+    assert.deepEqual(tabs.map((x) => x.url), urls);
+    assert.deepEqual(tabs.map((x) => x.title), ["Saved title 1", "Page heavy-2", "Saved title 3"]);
+    for (const i of [0, 2]) assert.match(tabs[i].favIconUrl || "", /^data:image\/png;base64,/, "a sleeping icon");
+    assert.ok(site.hits.includes("script-of-heavy-2"), "the tab you land on loads fully");
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.ok(!site.hits.includes("script-of-heavy-1") && !site.hits.includes("script-of-heavy-3"), "the others never ran their page");
+    await until(async () => (await b.state()).workspaces[wsId].tabs[1].title === "Page heavy-2", "the loaded tab's title to be saved");
+    assert.deepEqual((await b.state()).workspaces[wsId].tabs.map((x) => [x.url, x.title]), urls.map((url, i) => [url, i === 1 ? "Page heavy-2" : `Saved title ${i + 1}`]), "saved titles are kept");
+
+    await b.evaluate((id) => chrome.tabs.update(id, { active: true }), tabs[0].id);
+    await until(async () => (await heavy())[0].title === "Page heavy-1" && site.hits.includes("script-of-heavy-1"), "the tab to load when you go to it");
+    await until(async () => !/^data:image\/png;base64,/.test((await heavy())[0].favIconUrl || "") || (await heavy())[0].favIconUrl !== tabs[0].favIconUrl, "the sleeping icon to go away");
+    await b.evaluate((id) => chrome.windows.remove(id), tabs[0].windowId);
+    assert.deepEqual(errors, []);
   });
 
   await t.test("a tab that is put to sleep gets a sleeping favicon, and its own back when woken", async () => {

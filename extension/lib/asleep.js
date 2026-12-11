@@ -143,6 +143,63 @@ export async function putToSleep(tab) {
   }
 }
 
+// Runs in a page that has only just started to arrive. Stops it there and
+// leaves an empty page that carries the saved title and the sleeping icon, so
+// the tab can be unloaded at once and still be recognised in the tab strip.
+// (The browser only takes a page's icon once the page has finished loading,
+// and an emptied page finishes at once.) The real page loads when the tab is
+// woken: the tab's address has not changed.
+function dress(title, icon) {
+  try {
+    const esc = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    // Writing a new document drops the one that was arriving. (Don't call
+    // window.stop() first: the browser then never takes the icon.)
+    document.open();
+    document.write(`<!doctype html><html><head><title>${esc(title)}</title><link rel="icon" href="${esc(icon)}"></head><body></body></html>`);
+    document.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The sleeping icon for a saved tab, made ahead of time. `favIconUrl` is the
+// icon it had when saved; without one, the site's /favicon.ico is tried.
+export function sleepingIconFor(url, favIconUrl) {
+  let source = favIconUrl || "";
+  if (!source) {
+    try {
+      source = new URL("/favicon.ico", url).href;
+    } catch {
+      // keep the plain icon
+    }
+  }
+  return sleepingIcon(source).catch(() => sleepingIcon(""));
+}
+
+// Unload a tab whose page has only started loading, wearing its saved title
+// and a sleeping icon. Throws where the page can't be touched.
+export async function sleepEarly(tabId, { title, icon, favIconUrl }) {
+  const changed = iconChanged(tabId, 1000);
+  const [done] = await chrome.scripting.executeScript({ target: { tabId }, func: dress, args: [title || "", icon], injectImmediately: true });
+  if (!done?.result) throw new Error("The page could not be dressed.");
+  await changed;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.active) throw new Error("You got there first.");
+    const after = await chrome.tabs.discard(tabId);
+    if (!after?.discarded) throw new Error("The tab could not be unloaded.");
+    await sessUpdate("asleep", (m) => {
+      m[after.id] = favIconUrl || "";
+    });
+    return after;
+  } catch {
+    // It is showing the emptied page: bring the real one back.
+    await chrome.tabs.reload(tabId).catch(() => {});
+    return chrome.tabs.get(tabId).catch(() => null);
+  }
+}
+
 function restoreIcon(href) {
   if (document.querySelector('link[rel~="icon"]')) return; // the page names its own
   const link = document.createElement("link");

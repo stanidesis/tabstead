@@ -7,7 +7,7 @@
 
 import * as store from "./store.js";
 import * as linkOps from "./links.js";
-import { putToSleep } from "./asleep.js";
+import { putToSleep, sleepEarly, sleepingIconFor } from "./asleep.js";
 import {
   LAYOUT_ID,
   looksLikeUrl,
@@ -209,6 +209,8 @@ export async function snapshotWindow(windowId) {
   const intended = await store.sess("intended");
   const old = rec.data.tabs || [];
   const oldTitle = new Map(old.map((t) => [t.url, t.title]));
+  const oldFav = new Map(old.map((t) => [t.url, t.fav]));
+  const asleep = await store.sess("asleep");
   const live = await liveGroups(windowId);
   const keys = await groupKeys(live, tabs, intended, old);
   const next = [];
@@ -220,13 +222,16 @@ export async function snapshotWindow(windowId) {
     if (!savableUrl(url)) continue;
     let title = tab.title;
     if (intended[tab.id] || looksLikeUrl(title)) title = oldTitle.get(url) || (looksLikeUrl(title) ? url : title);
-    if (oldTitle.get(url) !== title) titlesChanged = true;
+    // The tab's own icon, kept so it can be shown (dimmed) while the tab sleeps.
+    const own = /^https?:/i.test(tab.favIconUrl || "") && tab.favIconUrl.length < 400 && !(tab.id in asleep) && !intended[tab.id];
+    const fav = own ? tab.favIconUrl : oldFav.get(url);
+    if (oldTitle.get(url) !== title || oldFav.get(url) !== fav) titlesChanged = true;
     const group = tab.pinned ? undefined : keys.get(tab.groupId);
     if (group) {
       const g = live.get(tab.groupId);
       seen[group] = { title: g.title || "", color: g.color, collapsed: !!g.collapsed };
     }
-    next.push({ url, title, pinned: !!tab.pinned, ...(group ? { group } : {}) });
+    next.push({ url, title, pinned: !!tab.pinned, ...(group ? { group } : {}), ...(fav ? { fav } : {}) });
     if (tab.active) activeUrl = url;
   }
 
@@ -244,9 +249,41 @@ export async function snapshotAll() {
 
 // ---- workspace → window ----------------------------------------------------
 
+// Resolves once the tab's page has begun to arrive (its address is settled).
+function committed(tabId) {
+  return new Promise((resolve, reject) => {
+    const started = (tab) => /^https?:/i.test(tab.url || "") && !tab.pendingUrl;
+    const finish = (ok) => {
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      clearTimeout(timer);
+      ok ? resolve() : reject(new Error("The tab did not start loading."));
+    };
+    const onUpdated = (id, info, tab) => id === tabId && (info.url || started(tab)) && finish(true);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    const timer = setTimeout(() => finish(false), LAZY_TIMEOUT_MS);
+    chrome.tabs.get(tabId).then(
+      (tab) => started(tab) && finish(true),
+      () => finish(false)
+    );
+  });
+}
+
+async function startAsleep(tabId, saved) {
+  const icon = sleepingIconFor(saved.url, saved.fav);
+  await committed(tabId);
+  const after = await sleepEarly(tabId, { title: saved.title, icon: await icon, favIconUrl: saved.fav });
+  if (after && after.id !== tabId) await moveIntended(tabId, after.id);
+}
+
 // Let a background tab load just far enough to get its title, then unload it.
 // Not under the lock; runs on its own.
-function lazyDiscard(tabId) {
+function lazyDiscard(tabId, saved) {
+  // With the saved title in hand there is nothing to wait for: unload it as
+  // soon as the page starts to arrive, before it runs anything.
+  if (saved?.title && !looksLikeUrl(saved.title) && /^https?:/i.test(saved.url || "") && chrome.scripting) {
+    startAsleep(tabId, saved).catch(() => lazyDiscard(tabId));
+    return;
+  }
   let done = false;
   const finish = async () => {
     if (done) return;
@@ -309,18 +346,20 @@ async function createLazyTab(windowId, tab, extra = {}) {
 async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
   if (!tabs.length) await chrome.tabs.create({ windowId, active: true });
   const made = new Map(); // our group id → the browser's
-  const lazy = [];
   for (let i = 0; i < tabs.length; i++) {
     try {
       const tab =
         i === activeIndex
           ? await chrome.tabs.create({ windowId, url: tabs[i].url, pinned: !!tabs[i].pinned, active: true })
           : await createLazyTab(windowId, tabs[i]);
-      if (i !== activeIndex) lazy.push(tab.id);
       const group = tabs[i].group;
-      if (!group || tabs[i].pinned || !chrome.tabGroups) continue;
-      if (made.has(group)) await chrome.tabs.group({ tabIds: [tab.id], groupId: made.get(group) });
-      else made.set(group, await chrome.tabs.group({ tabIds: [tab.id], createProperties: { windowId } }));
+      if (group && !tabs[i].pinned && chrome.tabGroups) {
+        if (made.has(group)) await chrome.tabs.group({ tabIds: [tab.id], groupId: made.get(group) });
+        else made.set(group, await chrome.tabs.group({ tabIds: [tab.id], createProperties: { windowId } }));
+      }
+      // The tab is where it belongs; nothing below needs its id again, so it
+      // can be put to sleep right away, before its page gets far.
+      if (i !== activeIndex) lazyDiscard(tab.id, tabs[i]);
     } catch (err) {
       console.warn("Could not open", tabs[i].url, err);
     }
@@ -334,7 +373,6 @@ async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
   }
   if (made.size) await rememberGroups(remember);
   if (removeIds.length) await chrome.tabs.remove(removeIds).catch(() => {});
-  lazy.forEach(lazyDiscard);
 }
 
 // Put the tabs in `plan` ([{ want, tab }]) into the groups they should be in.
@@ -492,7 +530,7 @@ export async function reconcileWindow(windowId, data) {
     for (const step of plan) {
       if (step.tab) continue;
       step.tab = await createLazyTab(windowId, step.want).catch(() => null);
-      if (step.tab) lazy.push(step.tab.id);
+      if (step.tab) lazy.push([step.tab.id, step.want]);
     }
     if (toClose.length) {
       if (toClose.length === tabs.length && !plan.some((s) => s.tab)) await chrome.tabs.create({ windowId });
@@ -511,7 +549,7 @@ export async function reconcileWindow(windowId, data) {
     }
     await applyGroups(windowId, plan, groups, new Map());
   } finally {
-    lazy.forEach(lazyDiscard);
+    lazy.forEach(([id, saved]) => lazyDiscard(id, saved));
     await clearBusy(windowId);
   }
 }

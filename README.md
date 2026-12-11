@@ -2,7 +2,7 @@
 
 Workspaces for Brave / Chrome, with sync through a server you run yourself.
 
-- **Workspaces**: a window holds one workspace; switching swaps the window's tabs. Tabs come back unloaded and load when you click them.
+- **Workspaces**: a window holds one workspace; switching swaps the window's tabs. Every tab but the one you land on comes back asleep: it is unloaded the moment its address is known, before its page runs, and shows its saved title and a sleeping icon. It loads when you click it.
 - **Icons**: every workspace can have an emoji as its icon. Type one in front of the name, or pick one from the workspace's menu or by clicking the icon. Uses the system's own emoji. Names that already start with an emoji are converted.
 - **Tab groups**: the browser's own tab groups are saved with the workspace (name, colour, collapsed or not), come back when you switch to it, and sync.
 - **Saved links**: each workspace has its own list of links in named groups, separate from its open tabs. Save the current tab or type an address; a link opens as a tab in its workspace.
