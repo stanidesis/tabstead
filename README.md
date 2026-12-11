@@ -1,4 +1,4 @@
-# Tabstead
+# TabStead
 
 Workspaces for Brave / Chrome, with sync through a server you run yourself.
 
@@ -12,7 +12,7 @@ Workspaces for Brave / Chrome, with sync through a server you run yourself.
 - **Open / Find** (`⌘⇧2`, changeable, can be made global): jump to any workspace or tab, open an address, or search. Type the start of a search engine's name and press `Tab` (`eBa` → `Tab` → query), or use its keyword (`eb vintage lamp`).
 - **Bookmarks in Open / Find**: results are ordered workspaces first, then tabs and saved links, with your bookmarks last, each labelled (Open tab, Closed tab, Saved link, Bookmark; a bookmarked page that is open shows both and choosing it goes to the tab). Type the start of “bookmarks” and press `Tab` to search only what you have kept: the browser's bookmarks and the links saved in your workspaces. Search also looks at addresses, not just titles, and shows the address when that is what matched. `⌘↵` / `Ctrl+↵` (or `⇧↵`) opens the choice in a new window; a workspace that is already open is switched to instead.
 - **New tab page**: the TabStead logo, the finder below it, your most recently used workspaces below it (tab and saved-link counts, and whether each is open here or in another window), on the icon's farm scene, under a sky that follows the real one: the sun crosses it through the day about where it is for you, with dawn, daylight, dusk, and stars and the moon in its phase at night. Your place is guessed from the computer's time zone (no location permission, nothing looked up), which is good to about half an hour. Farm animals drop in, walk along the search box and cards, step off onto whatever is below, and wander the field; they graze, nap, hop and look at you, and you can pick one up. "Hide animals" in the corner turns them off.
-- **Tab suspension**: tabs you haven't looked at for a while are unloaded automatically. A tab Tabstead unloads gets a dimmed icon with a small moon so you can see it is asleep; its own icon returns when it loads. (This is why the extension asks for access to all sites: it sets the icon in the page just before unloading it.)
+- **Tab suspension**: tabs you haven't looked at for a while are unloaded automatically. A tab TabStead unloads gets a dimmed icon with a small moon so you can see it is asleep; its own icon returns when it loads. (This is why the extension asks for access to all sites: it sets the icon in the page just before unloading it.)
 - **Window names**: each window is named after its workspace (macOS, needs the helper below).
 - **Sync**: optional. Username + password against your own server; changes made in two browsers are merged.
 
@@ -20,7 +20,7 @@ Workspaces for Brave / Chrome, with sync through a server you run yourself.
 
 1. `sh install.sh` — registers the window-naming helper (macOS; skip it and everything else still works).
 2. Open `brave://extensions`, enable Developer mode, **Load unpacked**, pick the `extension/` folder.
-3. Click the Tabstead toolbar button to open the side panel. In a window with tabs, use **Save as workspace**.
+3. Click the TabStead toolbar button to open the side panel. In a window with tabs, use **Save as workspace**.
 4. Shortcuts: `brave://extensions/shortcuts`. Set Open/Find to **Global** to use it from other apps.
 
 ## Run the server

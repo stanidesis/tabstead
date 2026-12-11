@@ -1,5 +1,5 @@
 FROM node:24-alpine
-LABEL org.opencontainers.image.title="Tabstead sync server" \
+LABEL org.opencontainers.image.title="TabStead sync server" \
       org.opencontainers.image.source="https://github.com/stanidesis/tabstead"
 WORKDIR /app
 COPY server.js .

@@ -1,4 +1,4 @@
-// Sync with the Tabstead server.
+// Sync with the TabStead server.
 //
 // Each round is: pull what changed on the server, merge it into local state
 // (and into open windows), then push what changed here. The server keeps the

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Tabstead sync server. No dependencies: Node 22.13+ (built-in SQLite).
+// TabStead sync server. No dependencies: Node 22.13+ (built-in SQLite).
 //
 //   node server.js                    run the server
 //   node server.js adduser <name>     create a user or change their password
@@ -332,7 +332,7 @@ function serve() {
     res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", ...CORS });
     res.end(JSON.stringify(payload));
   });
-  server.listen(PORT, HOST, () => console.log(`Tabstead server on http://${HOST}:${PORT} (database: ${DB_PATH})`));
+  server.listen(PORT, HOST, () => console.log(`TabStead server on http://${HOST}:${PORT} (database: ${DB_PATH})`));
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => {
       server.close();

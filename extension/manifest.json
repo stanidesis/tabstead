@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Tabstead",
+  "name": "TabStead",
   "version": "0.1.0",
   "description": "Workspaces for your browser: switch tab sets, find anything, suspend idle tabs, sync with your own server.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA57QswIUgzGSp0dLksLdgaIivBGe+IbErGR+xKMLofqWS9oQ1K/eWbdwIQXWo55xhsDN8RBSb4YKX8fzor9OQ3U22Fu/ylEF7/dsjQA+MWdPmEJWC6dHZVsXSvDzdsIy9ozzxQobj9lpraySvJaPdb9JKYsiDqvNA1i79qLw+4hyxdG/VmCVbhV5T8paA3pwTmN+qsnLm5nskAEvEqsJgQpoQq2BVdG6M/YS2j1dRhwScO8VdtUgOrJd1mlZ6Dg05ROOsQ6gTO3nyod2TAHUI9+6iQp7AHN2WK8GHxTLVBbNXyYQdjIzlvj0CWQSr3NzwvbA83p7UabDf1CVV0MaL/wIDAQAB",
@@ -12,7 +12,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Tabstead"
+    "default_title": "TabStead"
   },
   "side_panel": {
     "default_path": "ui/panel.html"

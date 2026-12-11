@@ -20,7 +20,7 @@ register() {
   cat > "$profile_dir/NativeMessagingHosts/$HOST_NAME.json" <<JSON
 {
   "name": "$HOST_NAME",
-  "description": "Sets the browser window name for Tabstead",
+  "description": "Sets the browser window name for TabStead",
   "path": "$HOST",
   "type": "stdio",
   "allowed_origins": ["chrome-extension://$EXTENSION_ID/"]

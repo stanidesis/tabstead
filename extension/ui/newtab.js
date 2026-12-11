@@ -270,7 +270,7 @@ function drawGrid(data) {
     .sort((a, b) => b.recent - a.recent || a.name.localeCompare(b.name))
     .slice(0, innerHeight < 720 ? MAX_CARDS / 2 : MAX_CARDS); // one row when there's no room for two
   if (!list.length) {
-    grid.replaceChildren(h("div", { class: "empty-grid" }, "No workspaces yet. Open the Tabstead side panel to make one."));
+    grid.replaceChildren(h("div", { class: "empty-grid" }, "No workspaces yet. Open the TabStead side panel to make one."));
     return;
   }
   grid.replaceChildren(

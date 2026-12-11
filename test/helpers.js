@@ -28,7 +28,7 @@ export async function startServer({ dir: existingDir, password = "correct horse 
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise((resolve, reject) => {
-    child.stdout.on("data", (chunk) => String(chunk).includes("Tabstead server on") && resolve());
+    child.stdout.on("data", (chunk) => String(chunk).includes("TabStead server on") && resolve());
     child.once("exit", (code) => reject(new Error("server exited early with code " + code)));
   });
 

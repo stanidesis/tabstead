@@ -1,5 +1,5 @@
 // Reads a Workona data export (Settings → Export data, JSON) into the shape
-// Tabstead imports. Pure. Only sections, workspaces, their tabs and their
+// TabStead imports. Pure. Only sections, workspaces, their tabs and their
 // saved resources are read; notes, tasks, colours and the account details in
 // the file are ignored.
 

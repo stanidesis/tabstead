@@ -144,7 +144,7 @@ function renderNamer() {
     el.replaceChildren(
       "Window names: the helper isn't installed, so windows aren't named after their workspace. Run ",
       h("code", {}, "sh install.sh"),
-      " in the Tabstead folder, then ",
+      " in the TabStead folder, then ",
       h("a", { href: "#", onclick: (e) => (e.preventDefault(), send("checkNamer").then(load)) }, "check again"),
       "."
     );
