@@ -7,6 +7,7 @@
 
 import * as store from "./store.js";
 import * as linkOps from "./links.js";
+import { putToSleep } from "./asleep.js";
 import {
   LAYOUT_ID,
   looksLikeUrl,
@@ -22,6 +23,8 @@ import {
   savableUrl,
   uid,
   DEFAULT_SECTION_ID,
+  asIcon,
+  splitIcon,
 } from "./model.js";
 
 const BUSY_TTL_MS = 30_000;
@@ -253,7 +256,7 @@ function lazyDiscard(tabId) {
     try {
       const tab = await chrome.tabs.get(tabId);
       if (tab.active || tab.discarded) return;
-      const after = await chrome.tabs.discard(tabId);
+      const after = await putToSleep(tab);
       if (after && after.id !== tabId) await moveIntended(tabId, after.id);
     } catch {
       // tab is gone
@@ -522,7 +525,14 @@ async function updateLayout(fn) {
 
 export async function createWorkspace({ name, sectionId, index, fromWindowId } = {}) {
   const id = uid("w_");
-  await store.saveRec({ id, kind: "workspace", deleted: false, data: { name: (name || "").trim() || "Untitled", tabs: [] }, base: [] });
+  const typed = splitIcon(name);
+  await store.saveRec({
+    id,
+    kind: "workspace",
+    deleted: false,
+    data: { name: typed.name || "Untitled", ...(typed.icon ? { icon: typed.icon } : {}), tabs: [] },
+    base: [],
+  });
   await updateLayout((layout) => placeWorkspace(layout, id, sectionId, index));
   if (fromWindowId != null) {
     await bind(fromWindowId, id);
@@ -533,10 +543,38 @@ export async function createWorkspace({ name, sectionId, index, fromWindowId } =
 
 export async function renameWorkspace(wsId, name) {
   const rec = await store.getRec(wsId);
-  const clean = (name || "").trim();
-  if (!rec || rec.deleted || !clean || clean === rec.data.name) return;
-  await store.saveRec({ ...rec, data: { ...rec.data, name: clean } });
+  // An emoji typed in front of the name becomes the icon.
+  const typed = splitIcon(name);
+  if (!rec || rec.deleted || !typed.name) return;
+  const icon = typed.icon || rec.data.icon || "";
+  if (typed.name === rec.data.name && icon === (rec.data.icon || "")) return;
+  await store.saveRec({ ...rec, data: { ...rec.data, name: typed.name, icon } });
   hooks.bindingsChanged();
+}
+
+// `icon` is one emoji; anything else (or nothing) removes the icon.
+export async function setWorkspaceIcon(wsId, icon) {
+  const rec = await store.getRec(wsId);
+  if (!rec || rec.deleted) return;
+  const next = asIcon(icon);
+  if (next === (rec.data.icon ?? null)) return;
+  await store.saveRec({ ...rec, data: { ...rec.data, icon: next } });
+  hooks.bindingsChanged();
+}
+
+// Workspaces named "🏠 House" from before icons existed: move the emoji into
+// the icon. Ones whose icon was set or removed on purpose are left alone.
+export async function adoptNameIcons() {
+  let changed = 0;
+  for (const rec of await store.getWorkspaces()) {
+    if (rec.data.icon !== undefined) continue;
+    const { icon, name } = splitIcon(rec.data.name);
+    if (!icon) continue;
+    await store.saveRec({ ...rec, data: { ...rec.data, name, icon } });
+    changed++;
+  }
+  if (changed) hooks.bindingsChanged();
+  return changed;
 }
 
 // The window (if any) stays open as an ordinary window.
@@ -689,7 +727,7 @@ export async function openLink(wsId, url, { windowId, newWindow } = {}) {
 // Add what `readWorkona` found. Workspaces whose name is already taken are
 // left alone, so importing the same file again changes nothing.
 export async function importWorkspaces({ sections = [], archived = [] }) {
-  const taken = new Set((await store.getWorkspaces()).map((w) => w.data.name.trim()));
+  const taken = new Set((await store.getWorkspaces()).map((w) => splitIcon(w.data.name).name));
   const result = { workspaces: 0, archived: 0, tabs: 0, links: 0, sections: 0, skipped: 0 };
   let layout = (await store.getLayoutRec()).data;
 
@@ -705,7 +743,7 @@ export async function importWorkspaces({ sections = [], archived = [] }) {
       id,
       kind: "workspace",
       deleted: false,
-      data: { name: w.name, tabs: w.tabs.map((t) => ({ ...t, pinned: false })), ...(links.length ? { links, linksAt: Date.now() } : {}), ...extra },
+      data: { name: w.name, ...(w.icon ? { icon: w.icon } : {}), tabs: w.tabs.map((t) => ({ ...t, pinned: false })), ...(links.length ? { links, linksAt: Date.now() } : {}), ...extra },
       base: [],
     });
     result.tabs += w.tabs.length;

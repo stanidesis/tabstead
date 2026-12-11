@@ -635,12 +635,13 @@ test("saved links, archive and Workona import", async (t) => {
       state.layout.sections.map((s) => [s.name, s.workspaces.map((id) => state.workspaces[id].name)]),
       [
         ["Workspaces", ["Home"]],
-        ["Personal", ["🏠 House"]],
+        ["Personal", ["House"]],
         ["Work", ["Toolbox"]],
       ]
     );
-    assert.deepEqual(byName["🏠 House"].tabs.map((x) => x.url), [site.page("h1"), site.page("h2")]);
-    assert.deepEqual(byName["🏠 House"].links.map((g) => [g.name, g.items.map((l) => l.title)]), [
+    assert.equal(byName["House"].icon, "🏠", "the emoji in front of a Workona name becomes the icon");
+    assert.deepEqual(byName["House"].tabs.map((x) => x.url), [site.page("h1"), site.page("h2")]);
+    assert.deepEqual(byName["House"].links.map((g) => [g.name, g.items.map((l) => l.title)]), [
       ["Suppliers", ["Res s1", "Res s2"]],
       ["Manuals", ["Res m1"]],
     ]);
@@ -661,7 +662,7 @@ test("saved links, archive and Workona import", async (t) => {
     assert.deepEqual(other.layout.sections.map((s) => s.name), ["Workspaces", "Personal", "Work"]);
 
     // An imported workspace opens like any other.
-    await a.call("open", { wsId: byName["🏠 House"].id, windowId: winA.id });
+    await a.call("open", { wsId: byName["House"].id, windowId: winA.id });
     await until(async () => (await a.urls(winA.id)).join() === [site.page("h1"), site.page("h2")].join(), "the imported tabs to open");
   });
 
@@ -758,6 +759,147 @@ test("new tab page", async (t) => {
     await again.locator(".card", { hasText: "Two" }).click();
     await until(async () => (await b.state(win.id)).currentWorkspace === two, "the window to switch to Two");
     assert.equal((await b.saved(one)).length, 3, "One keeps its tabs");
+    assert.deepEqual(errors, []);
+  });
+});
+
+test("icons, bookmarks and sleeping tabs", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const [win] = await b.windows();
+  const errors = [];
+  let docs, house, finderPage;
+
+  await t.test("a workspace has an emoji icon, typed with the name or picked", async () => {
+    await b.openTab(win.id, site.page("a"));
+    await until(async () => (await b.state(win.id)).unsavedTabs === 1, "tab to open");
+    docs = await b.call("adoptWindow", { windowId: win.id, name: "📚 Docs" });
+    house = await b.call("createWorkspace", { name: "House", open: false });
+    let state = await b.state();
+    assert.deepEqual([state.workspaces[docs].icon, state.workspaces[docs].name], ["📚", "Docs"]);
+    assert.equal(state.workspaces[house].icon, "");
+
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/panel.html`);
+    assert.equal(await page.locator(".ws", { hasText: "Docs" }).locator(".ws-icon").innerText(), "📚");
+    const row = page.locator(".ws", { hasText: "House" });
+    await row.hover();
+    await row.locator(".more").click();
+    await page.locator(".menu button", { hasText: "Set an icon" }).click();
+    await page.locator(".emoji-grid button", { hasText: "🏡" }).first().click();
+    await until(async () => (await b.state()).workspaces[house].icon === "🏡", "the picked icon to be saved");
+    await page.locator(".ws", { hasText: "House" }).locator(".ws-icon").click();
+    await page.locator(".emoji-input").fill("🦄");
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.state()).workspaces[house].icon === "🦄", "a typed emoji to be saved");
+    await page.locator(".ws", { hasText: "House" }).locator(".ws-icon").click();
+    await page.locator(".emoji-top .btn", { hasText: "No icon" }).click();
+    await until(async () => (await b.state()).workspaces[house].icon === "", "the icon to be removed");
+    await page.close();
+
+    await b.call("renameWorkspace", { wsId: house, name: "🏠 Home" });
+    state = await b.state();
+    assert.deepEqual([state.workspaces[house].icon, state.workspaces[house].name], ["🏠", "Home"]);
+  });
+
+  await t.test("names that carry an emoji from before are converted once", async () => {
+    const old = await b.evaluate(async () => {
+      const id = await self.tabstead.dispatch({ type: "createWorkspace", name: "Plain", open: false });
+      const rec = await self.tabstead.store.getRec(id);
+      const { icon, ...data } = rec.data;
+      await self.tabstead.store.saveRec({ ...rec, data: { ...data, name: "💰 Finances" } });
+      await self.tabstead.store.locked(() => self.tabstead.ws.adoptNameIcons());
+      return id;
+    });
+    const state = await b.state();
+    assert.deepEqual([state.workspaces[old].icon, state.workspaces[old].name], ["💰", "Finances"]);
+    assert.equal(state.workspaces[house].icon, "🏠");
+    await b.call("setWorkspaceIcon", { wsId: old, icon: "" });
+    await b.evaluate(() => self.tabstead.store.locked(() => self.tabstead.ws.adoptNameIcons()));
+    assert.equal((await b.state()).workspaces[old].icon, "", "a removed icon stays removed");
+  });
+
+  await t.test("Open/Find lists workspaces before anything else, bookmarks last", async () => {
+    await b.evaluate(async (url) => {
+      const folder = await chrome.bookmarks.create({ title: "Reference" });
+      await chrome.bookmarks.create({ parentId: folder.id, title: "Docs style guide", url: url + "-bookmark" });
+      await chrome.bookmarks.create({ title: "Unrelated recipe", url: url.replace("docs", "recipe") });
+    }, site.page("docs"));
+    await b.openTab(win.id, site.page("Docs-index"));
+    await until(async () => (await b.saved(docs)).length === 2, "tab to be saved");
+
+    const page = (finderPage = await b.context.newPage());
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    await page.waitForSelector(".item");
+    await page.keyboard.type("docs");
+    await page.locator(".item", { hasText: "Docs style guide" }).waitFor();
+    const titles = await page.locator(".item .title").allInnerTexts();
+    assert.equal(titles[0], "Docs", "the workspace comes first");
+    assert.equal(await page.locator(".item").first().locator(".glyph").innerText(), "📚");
+    assert.ok(titles.indexOf("Docs style guide") > titles.indexOf("Page Docs-index"), "bookmarks come after tabs");
+    const bookmark = page.locator(".item", { hasText: "Docs style guide" });
+    assert.match(await bookmark.locator(".subtitle").innerText(), /Reference/);
+    assert.deepEqual(await bookmark.locator(".tag").allInnerTexts(), ["Bookmark"]);
+    assert.deepEqual(await page.locator(".item", { hasText: "Page Docs-index" }).locator(".tag").allInnerTexts(), ["Open tab"]);
+  });
+
+  await t.test("typing “bookm” and Tab searches bookmarks only", async () => {
+    const page = finderPage;
+    await page.locator("#query").fill("bookm");
+    await page.locator(".item", { hasText: "Search bookmarks" }).waitFor();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.locator("#chip").innerText(), "Bookmarks");
+    await page.locator(".item", { hasText: "Unrelated recipe" }).waitFor();
+    await page.keyboard.type("docs");
+    await until(async () => (await page.locator(".item").count()) === 1, "only the matching bookmark");
+    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Docs style guide"]);
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.urls(win.id)).includes(site.page("docs") + "-bookmark"), "the bookmark to open");
+  });
+
+  await t.test("a page that is open and bookmarked is one row with both labels", async () => {
+    const before = (await b.urls(win.id)).length;
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    await page.waitForSelector(".item");
+    await page.keyboard.type("style guide");
+    const row = page.locator(".item").filter({ has: page.locator(".tag.open") });
+    await until(async () => (await row.locator(".tag").allInnerTexts()).join() === "Open tab,Bookmark", "both labels on the open tab");
+    assert.equal(await page.locator(".item .tag", { hasText: "Bookmark" }).count(), 1, "no second row for the bookmark");
+    await row.click();
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal((await b.urls(win.id)).length, before, "it goes to the open tab instead of opening another");
+  });
+
+  await t.test("a tab that is put to sleep gets a sleeping favicon, and its own back when woken", async () => {
+    await until(async () => {
+      const tabs = await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: false }), win.id);
+      return tabs.filter((x) => x.url.startsWith("http")).every((x) => x.status === "complete");
+    }, "tabs to load");
+    assert.ok((await b.call("suspendOthers")) >= 1);
+    const asleep = (await b.evaluate((id) => chrome.tabs.query({ windowId: id, discarded: true }), win.id)).filter((x) => x.url.startsWith("http"));
+    assert.ok(asleep.length >= 1);
+    for (const tab of asleep) assert.match(tab.favIconUrl || "", /^data:image\/png;base64,/, `sleeping icon on ${tab.url}`);
+
+    const woken = await b.evaluate(async (id) => {
+      await chrome.tabs.update(id, { active: true });
+      for (let i = 0; i < 50; i++) {
+        const tab = await chrome.tabs.get(id);
+        if (!tab.discarded && tab.status === "complete") return tab;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return chrome.tabs.get(id);
+    }, asleep[0].id);
+    assert.equal(woken.discarded, false);
+    const sleeping = asleep[0].favIconUrl;
+    await until(async () => (await b.evaluate((id) => chrome.tabs.get(id), woken.id)).favIconUrl !== sleeping, "the sleeping icon to go away");
     assert.deepEqual(errors, []);
   });
 });

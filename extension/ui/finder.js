@@ -18,7 +18,11 @@ export function createFinder({ input, chip, results, hints, windowId: targetWind
 let data = null;
 let items = [];
 let selected = 0;
-let engine = null; // set while typing a query for one search engine
+let engine = null; // set while typing a query for one search engine, or for bookmarks only
+let bookmarks = []; // { kind: "bookmark", url, title, subtitle }
+
+// Bookmarks work like a search engine you Tab into, except that it searches as you type.
+const BOOKMARKS = { id: "bookmarks", name: "Bookmarks", local: true };
 
 goTo ||= (url, newWindow) => send("openUrl", { url, windowId: targetWindow, newWindow });
 
@@ -30,6 +34,7 @@ function buildIndex() {
       kind: "workspace",
       wsId: w.id,
       title: w.name,
+      icon: w.icon,
       subtitle: w.archived
         ? "Archived · opening restores it"
         : [w.section, `${w.tabCount} tab${w.tabCount === 1 ? "" : "s"}`, w.id === data.currentWorkspace ? "here" : w.open ? "open" : ""].filter(Boolean).join(" · "),
@@ -41,12 +46,12 @@ function buildIndex() {
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
     for (const t of w.tabs) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where });
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, tags: ["Closed tab"] });
     }
     for (const g of w.links) {
       for (const l of g.items) {
         const subtitle = [where, g.name, l.note].filter(Boolean).join(" · ");
-        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle });
+        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle, tags: ["Saved link"] });
       }
     }
   }
@@ -54,6 +59,21 @@ function buildIndex() {
     index.push({ kind: "tab", tabId: t.tabId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", boost: 5 });
   }
   return index;
+}
+
+// Say what each result is. A page that is open and also bookmarked is one
+// row with both labels (choosing it goes to the open tab), not two rows.
+function label() {
+  const open = new Map(data.index.filter((i) => i.kind === "tab").map((i) => [i.url, i]));
+  const bookmarked = new Set(bookmarks.map((b) => b.url));
+  const linked = new Set(data.index.filter((i) => i.kind === "link").map((i) => i.url));
+  for (const item of open.values()) {
+    item.tags = ["Open tab", bookmarked.has(item.url) && "Bookmark", linked.has(item.url) && "Saved link"].filter(Boolean);
+  }
+  for (const b of bookmarks) {
+    b.tabId = open.get(b.url)?.tabId;
+    b.tags = b.tabId ? ["Open tab", "Bookmark"] : ["Bookmark"];
+  }
 }
 
 const COMMANDS = [
@@ -67,6 +87,7 @@ function compute() {
   const engines = data.settings.engines || [];
   const fallback = engines.find((e) => e.id === data.settings.defaultEngine) || engines[0];
 
+  if (engine === BOOKMARKS) return text ? rank(text, bookmarks, 60) : bookmarks.slice(0, 60);
   if (engine) {
     return text ? [{ kind: "search", engine, query: text, title: `Search ${engine.name} for “${text}”` }] : [];
   }
@@ -90,9 +111,18 @@ function compute() {
   const suggestions = matchEngines(text, engines)
     .slice(0, 3)
     .map((e) => ({ kind: "engine", engine: e, title: `Search ${e.name}`, subtitle: "then type your query", hint: "Tab" }));
-  const strong = ranked.filter((i) => scoreItem(text, i) >= STRONG);
-  const weak = ranked.filter((i) => !strong.includes(i));
-  out.push(...strong, ...suggestions, ...weak);
+  if (!/\s/.test(text) && text.length >= 2 && "bookmarks".startsWith(text.toLowerCase())) {
+    suggestions.unshift({ kind: "engine", engine: BOOKMARKS, title: "Search bookmarks", subtitle: "then type your query", hint: "Tab" });
+  }
+  // Workspaces first: that is most likely what you are after. Then tabs and
+  // saved links, and bookmarks last.
+  const workspaces = ranked.filter((i) => i.kind === "workspace");
+  const rest = ranked.filter((i) => i.kind !== "workspace");
+  const strong = rest.filter((i) => scoreItem(text, i) >= STRONG);
+  const weak = rest.filter((i) => !strong.includes(i));
+  // A bookmark whose page is already listed as an open tab isn't listed again.
+  const listed = new Set(rest.filter((i) => i.kind === "tab").map((i) => i.url));
+  out.push(...workspaces, ...strong, ...suggestions, ...weak, ...rank(text, bookmarks.filter((b) => !listed.has(b.url)), 8));
 
   if (fallback && !keyword) out.push({ kind: "search", engine: fallback, query: text, title: `Search ${fallback.name} for “${text}”` });
   out.push({ kind: "new-workspace", name: text, title: `New workspace “${text}”` });
@@ -101,6 +131,7 @@ function compute() {
 
 function glyph(item) {
   if (item.url && item.kind !== "url") return favicon(item.url);
+  if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
   const symbol = { workspace: "▦", engine: "⌕", search: "⌕", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
@@ -111,11 +142,11 @@ function render() {
   selected = Math.min(selected, Math.max(0, items.length - 1));
   chip.hidden = !engine;
   chip.textContent = engine ? engine.name : "";
-  input.placeholder = engine ? `Search ${engine.name}…` : "Find a workspace or tab, or name a search engine";
+  input.placeholder = engine ? `Search ${engine.local ? engine.name.toLowerCase() : engine.name}…` : "Find a workspace or tab, or name a search engine";
 
   changed({ active: !!engine || !!input.value.trim() });
   if (!items.length) {
-    results.replaceChildren(h("div", { class: "none" }, engine ? "Type your search, then press Enter" : "Nothing found"));
+    results.replaceChildren(h("div", { class: "none" }, engine === BOOKMARKS ? (bookmarks.length ? "No bookmark matches" : "No bookmarks") : engine ? "Type your search, then press Enter" : "Nothing found"));
   } else {
     results.replaceChildren(
       ...items.map((item, i) =>
@@ -133,6 +164,7 @@ function render() {
           },
           glyph(item),
           h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, item.subtitle || "")),
+          (item.tags || []).map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
           item.hint ? h("span", { class: "hint" }, item.hint) : null
         )
       )
@@ -140,8 +172,8 @@ function render() {
   }
   hints.replaceChildren(
     ...(engine
-      ? [h("span", {}, "↵ search"), h("span", {}, "⇧↵ in a new window"), h("span", {}, "⌫ back")]
-      : [h("span", {}, "↵ open"), h("span", {}, "⇧↵ in a new window"), h("span", {}, "⇥ search engine"), h("span", {}, "esc close")])
+      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, "⇧↵ in a new window"), h("span", {}, "⌫ back")]
+      : [h("span", {}, "↵ open"), h("span", {}, "⇧↵ in a new window"), h("span", {}, "⇥ search engine or bookmarks"), h("span", {}, "esc close")])
   );
 }
 
@@ -164,7 +196,8 @@ async function run(item, newWindow = false) {
     if (item.kind === "workspace") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow });
     else if (item.kind === "saved") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
     else if (item.kind === "link") await send("openLink", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
-    else if (item.kind === "page") await goTo(item.url, newWindow);
+    else if (item.kind === "bookmark" && item.tabId && !newWindow) await send("gotoTab", { tabId: item.tabId });
+    else if (item.kind === "page" || item.kind === "bookmark") await goTo(item.url, newWindow);
     else if (item.kind === "tab") await send("gotoTab", { tabId: item.tabId });
     else if (item.kind === "url") await goTo(item.url, newWindow);
     else if (item.kind === "search") await goTo(engineUrl(item.engine, item.query), newWindow);
@@ -219,7 +252,15 @@ async function load() {
   fresh.index = null;
   data = fresh;
   data.index = buildIndex();
+  label();
   render();
+  send("bookmarks")
+    .then((list) => {
+      bookmarks = list.map((b) => ({ kind: "bookmark", url: b.url, title: b.title, subtitle: b.folder }));
+      label();
+      render();
+    })
+    .catch(() => {});
   return data;
 }
 

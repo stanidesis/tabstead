@@ -6,6 +6,7 @@ import * as store from "./lib/store.js";
 import * as ws from "./lib/workspaces.js";
 import { login, logout, syncNow } from "./lib/sync.js";
 import { suspendOthers, sweep } from "./lib/suspend.js";
+import { forgetAsleep, movedAsleep, wokeUp } from "./lib/asleep.js";
 import { syncNames } from "./lib/namer.js";
 import { SETTINGS_ID, savableUrl } from "./lib/model.js";
 import { readWorkona } from "./lib/workona.js";
@@ -61,11 +62,13 @@ store.onDirty(() => syncSoon());
 
 chrome.tabs.onCreated.addListener((tab) => snapshotLater(tab.windowId));
 chrome.tabs.onUpdated.addListener((_id, info, tab) => {
+  if (info.status === "complete") wokeUp(tab).catch(() => {});
   if (info.url !== undefined || info.pinned !== undefined || info.groupId !== undefined) snapshotLater(tab.windowId);
   else if (info.title !== undefined) snapshotLater(tab.windowId, 5000);
 });
 chrome.tabs.onRemoved.addListener((tabId, info) => {
   ws.forgetIntended(tabId);
+  forgetAsleep(tabId);
   if (!info.isWindowClosing) snapshotLater(info.windowId);
 });
 chrome.tabs.onMoved.addListener((_id, info) => snapshotLater(info.windowId));
@@ -82,7 +85,10 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   await ws.forgetIntended(tabId);
   snapshotLater(windowId);
 });
-chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => ws.moveIntended(removedTabId, addedTabId));
+chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
+  ws.moveIntended(removedTabId, addedTabId);
+  movedAsleep(removedTabId, addedTabId);
+});
 
 if (chrome.tabGroups) {
   chrome.tabGroups.onUpdated.addListener((group) => snapshotLater(group.windowId));
@@ -121,6 +127,7 @@ chrome.commands.onCommand.addListener((command) => {
 
 async function start() {
   await store.ensureDevice();
+  await store.locked(() => ws.adoptNameIcons()).catch(console.error);
   chrome.alarms.create("tick", { periodInMinutes: 1 });
   chrome.alarms.create("sync", { periodInMinutes: 0.5 });
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
@@ -185,6 +192,7 @@ async function describe() {
     workspaces[r.id] = {
       id: r.id,
       name: r.data.name,
+      icon: r.data.icon || "",
       tabs: r.data.tabs || [],
       groups: r.data.groups || {},
       links: r.data.links || [],
@@ -244,6 +252,7 @@ const api = {
       workspaces: Object.values(workspaces).map((w) => ({
         id: w.id,
         name: w.name,
+        icon: w.icon,
         section: sectionOf[w.id] || "",
         open: openIds.has(w.id),
         tabCount: w.tabs.length,
@@ -276,6 +285,7 @@ const api = {
     }),
 
   renameWorkspace: ({ wsId, name }) => store.locked(() => ws.renameWorkspace(wsId, name)),
+  setWorkspaceIcon: ({ wsId, icon }) => store.locked(() => ws.setWorkspaceIcon(wsId, icon)),
   deleteWorkspace: ({ wsId }) => store.locked(() => ws.deleteWorkspace(wsId)),
   closeWorkspace: ({ wsId }) => store.locked(() => ws.closeWorkspace(wsId)),
   moveWorkspace: ({ wsId, sectionId, index }) => store.locked(() => ws.moveWorkspace(wsId, sectionId, index)),
@@ -318,6 +328,22 @@ const api = {
     if (!win) return chrome.windows.create({ url, focused: true });
     await chrome.tabs.create({ windowId: win.id, url, active: true });
     await chrome.windows.update(win.id, { focused: true });
+  },
+
+  // Every bookmark, with the folder it is in.
+  async bookmarks() {
+    const out = [];
+    const walk = (nodes, path) => {
+      for (const node of nodes) {
+        if (node.url) {
+          if (savableUrl(node.url)) out.push({ url: node.url, title: node.title || node.url, folder: path.join(" › ") });
+        } else if (node.children) {
+          walk(node.children, node.title ? [...path, node.title] : path);
+        }
+      }
+    };
+    walk(await chrome.bookmarks.getTree(), []);
+    return out;
   },
 
   async gotoTab({ tabId }) {

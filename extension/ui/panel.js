@@ -2,6 +2,7 @@
 // links, and the archived workspaces at the bottom.
 
 import { ago, debounce, favicon, h, send } from "./dom.js";
+import { EMOJI, firstEmoji } from "./emoji.js";
 
 const root = document.getElementById("root");
 const statusBar = document.getElementById("status");
@@ -119,10 +120,48 @@ function openMenu(anchor, items) {
       )
     )
   );
+  showMenu(menu, anchor);
+}
+
+function showMenu(menu, anchor) {
   document.body.append(menu);
   const box = anchor.getBoundingClientRect();
-  menu.style.top = Math.min(box.bottom + 2, window.innerHeight - menu.offsetHeight - 6) + "px";
+  menu.style.top = Math.max(6, Math.min(box.bottom + 2, window.innerHeight - menu.offsetHeight - 6)) + "px";
   menu.style.left = Math.max(6, Math.min(box.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 6)) + "px";
+}
+
+// Pick a workspace's icon: a grid of emoji, or type / paste any other one.
+function openIconPicker(anchor, ws) {
+  closeMenu();
+  const choose = (icon) => {
+    closeMenu();
+    act("setWorkspaceIcon", { wsId: ws.id, icon });
+  };
+  const input = h("input", {
+    type: "text",
+    class: "emoji-input",
+    placeholder: "Or type / paste any emoji",
+    spellcheck: false,
+    onkeydown: (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape") closeMenu();
+      if (e.key === "Enter" && firstEmoji(input.value)) choose(firstEmoji(input.value));
+    },
+  });
+  const menu = h(
+    "div",
+    { class: "menu emoji-picker", onclick: (e) => e.stopPropagation() },
+    h("div", { class: "emoji-top" }, input, ws.icon ? h("button", { class: "btn", onclick: () => choose("") }, "No icon") : null),
+    h(
+      "div",
+      { class: "emoji-scroll" },
+      EMOJI.map((set) => [
+        h("div", { class: "emoji-set" }, set.name),
+        h("div", { class: "emoji-grid" }, set.items.map((emoji) => h("button", { class: emoji === ws.icon ? "on" : "", onclick: () => choose(emoji) }, emoji))),
+      ])
+    )
+  );
+  showMenu(menu, anchor);
 }
 
 document.addEventListener("click", closeMenu);
@@ -218,6 +257,20 @@ function workspaceRow(ws, section, query) {
       "›"
     ),
     h("span", { class: "dot" }),
+    ws.icon
+      ? h(
+          "button",
+          {
+            class: "ws-icon",
+            title: "Change icon",
+            onclick: (e) => {
+              e.stopPropagation();
+              openIconPicker(e.currentTarget, ws);
+            },
+          },
+          ws.icon
+        )
+      : null,
     isEditing
       ? inlineInput(ws.name, "Workspace name", (name) => act("renameWorkspace", { wsId: ws.id, name }))
       : h("span", { class: "name ellipsis" }, ws.name),
@@ -245,6 +298,7 @@ function workspaceRow(ws, section, query) {
                 render();
               },
             },
+            { label: ws.icon ? "Change icon" : "Set an icon", run: () => openIconPicker(row.querySelector(".more"), ws) },
             !ws.archived && {
               label: "Save this tab as a link",
               run: async () => {

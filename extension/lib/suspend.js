@@ -2,6 +2,7 @@
 // tab discarding: the tab stays in the strip and reloads when you click it.
 
 import { getSettings } from "./store.js";
+import { putToSleep } from "./asleep.js";
 
 function hostOf(url) {
   try {
@@ -23,7 +24,7 @@ async function discardAll(tabs) {
   let count = 0;
   for (const tab of tabs) {
     try {
-      await chrome.tabs.discard(tab.id);
+      await putToSleep(tab);
       count++;
     } catch {
       // can't be discarded right now

@@ -110,6 +110,7 @@ async function applyRemote(changes) {
           data: {
             ...local.data,
             name: newer.data.name,
+            icon: newer.data.icon,
             tabs,
             groups,
             links: linksFrom.data.links,
@@ -187,6 +188,8 @@ async function syncOnce() {
     devices = push.devices;
   }
   await chrome.storage.session.set({ devices: devices || [] });
+  // A browser that hasn't been updated may still send names like "🏠 House".
+  await store.locked(() => ws.adoptNameIcons());
 }
 
 let running = null;

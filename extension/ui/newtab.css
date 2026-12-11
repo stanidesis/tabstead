@@ -125,8 +125,17 @@ main {
 }
 
 .card .name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 15px;
   font-weight: 600;
+}
+
+.card .name .icon {
+  flex: none;
+  font-size: 19px;
+  line-height: 1;
 }
 
 .card .info {

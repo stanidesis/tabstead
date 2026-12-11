@@ -3,7 +3,7 @@
 // saved resources are read; notes, tasks, colours and the account details in
 // the file are ignored.
 
-import { savableUrl } from "./model.js";
+import { savableUrl, splitIcon } from "./model.js";
 
 function readTabs(list) {
   const seen = new Set();
@@ -33,12 +33,13 @@ function readLinks(groups) {
 }
 
 function readWorkspace(w) {
-  const name = String(w?.title || "").trim();
-  return name ? { name, tabs: readTabs(w.tabs), links: readLinks(w.resources) } : null;
+  // "🏠 House" → icon 🏠, name House
+  const { icon, name } = splitIcon(String(w?.title || ""));
+  return name ? { name, icon, tabs: readTabs(w.tabs), links: readLinks(w.resources) } : null;
 }
 
 // → { sections: [{ name, workspaces: [W] }], archived: [W] }
-//   W = { name, tabs: [{ url, title }], links: [{ name, items: [{ url, title, note? }] }] }
+//   W = { name, icon, tabs: [{ url, title }], links: [{ name, items: [{ url, title, note? }] }] }
 export function readWorkona(data) {
   if (!data || typeof data !== "object" || !Array.isArray(data.Workspaces)) {
     throw new Error("That doesn't look like a Workona export (no “Workspaces” list in it).");

@@ -24,6 +24,23 @@ export function looksLikeUrl(title) {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) || /^[\w-]+(\.[\w-]+)+(\/|:|$)/.test(t) || t.startsWith("localhost");
 }
 
+// A workspace's icon is one emoji. Typed at the start of a name ("🏠 House")
+// it is taken off the name and becomes the icon.
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+
+export function asIcon(text) {
+  const first = [...graphemes.segment((text || "").trim())][0]?.segment || "";
+  return EMOJI.test(first) ? first : "";
+}
+
+export function splitIcon(text) {
+  const clean = (text || "").trim();
+  const icon = asIcon(clean);
+  const name = icon ? clean.slice(icon.length).trim() : clean;
+  return icon && name ? { icon, name } : { icon: "", name: clean };
+}
+
 // Same tabs in the same order and the same tab groups (titles don't count).
 export function sameStructure(a = [], b = []) {
   if (a.length !== b.length) return false;

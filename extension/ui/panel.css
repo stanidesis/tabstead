@@ -349,3 +349,77 @@ footer a {
 .archived-list .section-head .count {
   letter-spacing: 0;
 }
+
+/* Workspace icons */
+.ws-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.ws-icon:hover {
+  background: var(--line);
+}
+
+.menu.emoji-picker {
+  width: min(316px, calc(100vw - 12px));
+  padding: 10px;
+}
+
+.emoji-top {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.emoji-top .emoji-input {
+  flex: 1;
+}
+
+.emoji-top .btn {
+  width: auto;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.emoji-scroll {
+  max-height: min(300px, 55vh);
+  overflow-y: auto;
+}
+
+.emoji-set {
+  padding: 8px 2px 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 32px);
+  gap: 2px;
+}
+
+.menu .emoji-grid button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 19px;
+  line-height: 32px;
+  text-align: center;
+  border-radius: 7px;
+}
+
+.menu .emoji-grid button.on {
+  background: var(--active);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}

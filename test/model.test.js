@@ -8,6 +8,7 @@ import {
   moveSection,
   normalizeGroups,
   overlap,
+  splitIcon,
   placeWorkspace,
   pruneGroups,
   removeFromLayout,
@@ -226,10 +227,12 @@ test("saved links: groups and moving", () => {
 test("readWorkona keeps sections, tabs and resources and nothing else", () => {
   const found = readWorkona(workonaExport());
   assert.deepEqual(found.sections.map((s) => [s.name, s.workspaces.map((w) => w.name)]), [
-    ["Personal", ["🏠 House", "Home"]],
+    ["Personal", ["House", "Home"]],
     ["Work", ["Toolbox"]],
   ]);
   const house = found.sections[0].workspaces[0];
+  assert.equal(house.icon, "🏠");
+  assert.equal(found.sections[0].workspaces[1].icon, "");
   assert.deepEqual(house.tabs, [
     { url: "https://example.com/h1", title: "Tab h1" },
     { url: "https://example.com/h2", title: "Tab h2" },
@@ -251,4 +254,15 @@ test("readWorkona keeps sections, tabs and resources and nothing else", () => {
   const text = JSON.stringify(found);
   assert.ok(!text.includes("private@example.org") && !text.includes("a note") && !text.includes("a task"));
   assert.throws(() => readWorkona({ exportedAt: "x", workspaces: [] }), /Workona export/);
+});
+
+test("splitIcon takes a leading emoji off a name", () => {
+  assert.deepEqual(splitIcon("🏠 House"), { icon: "🏠", name: "House" });
+  assert.deepEqual(splitIcon("👨‍👩‍👧Family"), { icon: "👨‍👩‍👧", name: "Family" });
+  assert.deepEqual(splitIcon("⚒️ Toolbox"), { icon: "⚒️", name: "Toolbox" });
+  assert.deepEqual(splitIcon("🇫🇷 Paris trip"), { icon: "🇫🇷", name: "Paris trip" });
+  assert.deepEqual(splitIcon("  Plain name "), { icon: "", name: "Plain name" });
+  assert.deepEqual(splitIcon("2024 taxes"), { icon: "", name: "2024 taxes" });
+  assert.deepEqual(splitIcon("🎉"), { icon: "", name: "🎉" }, "a name that is only an emoji stays a name");
+  assert.deepEqual(splitIcon("Party 🎉"), { icon: "", name: "Party 🎉" });
 });

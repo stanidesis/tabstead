@@ -83,7 +83,7 @@ function drawGrid(data) {
             leave();
           },
         },
-        h("span", { class: "name ellipsis" }, w.name),
+        h("span", { class: "name" }, w.icon ? h("span", { class: "icon" }, w.icon) : null, h("span", { class: "ellipsis" }, w.name)),
         h("span", { class: "info ellipsis" }, info),
         h("span", { class: "where" }, here ? "Open in this window" : w.open ? "Open in another window" : w.section || "Closed")
       );

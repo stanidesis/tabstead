@@ -34,7 +34,7 @@ export async function syncNames({ verify = false, only } = {}) {
   const next = {};
   for (const win of windows) {
     const rec = bindings[win.id] ? await store.getRec(bindings[win.id]) : null;
-    const want = rec && !rec.deleted ? rec.data.name : "";
+    const want = rec && !rec.deleted ? [rec.data.icon, rec.data.name].filter(Boolean).join(" ") : "";
     const had = named[win.id];
     if (want === "" && had === undefined) continue; // never touch a window we didn't name
     if (want === had && !(verify && (only === undefined || only === win.id))) {
