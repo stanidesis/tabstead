@@ -92,13 +92,32 @@ async function applyRemote(changes) {
       const tabs = normalizeGroups(mergeTabs(local.base || [], local.data.tabs || [], remote.data.tabs || []));
       const [older, newer] = remote.updatedAt > local.updatedAt ? [local, remote] : [remote, local];
       const groups = pruneGroups({ ...older.data.groups, ...newer.data.groups }, tabs);
-      const asRemote = sameStructure(tabs, remote.data.tabs) && sameGroups(groups, pruneGroups(remote.data.groups, remote.data.tabs));
+      // Saved links and the archived flag each carry their own time stamp, so
+      // one side's tab changes don't undo the other side's edit to those.
+      const later = (key) => ((local.data[key] || 0) > (remote.data[key] || 0) ? local : remote);
+      const linksFrom = later("linksAt");
+      const archiveFrom = later("archivedAt");
+      const asRemote =
+        linksFrom === remote &&
+        archiveFrom === remote &&
+        sameStructure(tabs, remote.data.tabs) &&
+        sameGroups(groups, pruneGroups(remote.data.groups, remote.data.tabs));
       if (asRemote && newer === remote) {
         next = take(remote);
       } else {
         next = {
           ...local,
-          data: { ...local.data, name: newer.data.name, tabs, groups },
+          data: {
+            ...local.data,
+            name: newer.data.name,
+            tabs,
+            groups,
+            links: linksFrom.data.links,
+            linksAt: linksFrom.data.linksAt,
+            archived: archiveFrom.data.archived,
+            archivedAt: archiveFrom.data.archivedAt,
+            archivedFrom: archiveFrom.data.archivedFrom,
+          },
           updatedAt: Math.max(local.updatedAt, remote.updatedAt) + 1,
           dirty: true,
           base: remote.data.tabs || [],
@@ -117,7 +136,7 @@ async function applyRemote(changes) {
     if (next.kind === "workspace") {
       const windowId = await ws.windowOf(next.id);
       if (windowId === null) continue;
-      if (next.deleted) await ws.unbind(windowId);
+      if (next.deleted || next.data.archived) await ws.unbind(windowId);
       else await ws.reconcileWindow(windowId, next.data);
     }
   }

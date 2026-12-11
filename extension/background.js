@@ -8,6 +8,7 @@ import { login, logout, syncNow } from "./lib/sync.js";
 import { suspendOthers, sweep } from "./lib/suspend.js";
 import { syncNames } from "./lib/namer.js";
 import { SETTINGS_ID, savableUrl } from "./lib/model.js";
+import { readWorkona } from "./lib/workona.js";
 
 const PALETTE = { width: 760, height: 560 };
 
@@ -180,7 +181,15 @@ async function describe() {
   ]);
   const workspaces = {};
   for (const r of recs) {
-    if (r.kind === "workspace" && !r.deleted) workspaces[r.id] = { id: r.id, name: r.data.name, tabs: r.data.tabs || [], groups: r.data.groups || {} };
+    if (r.kind !== "workspace" || r.deleted) continue;
+    workspaces[r.id] = {
+      id: r.id,
+      name: r.data.name,
+      tabs: r.data.tabs || [],
+      groups: r.data.groups || {},
+      links: r.data.links || [],
+      archived: !!r.data.archived,
+    };
   }
   return { workspaces, layout: layoutRec.data, settings, bindings, cfg, intended };
 }
@@ -240,6 +249,8 @@ const api = {
         tabCount: w.tabs.length,
         recent: cfg.recent?.[w.id] || 0,
         tabs: openIds.has(w.id) ? [] : w.tabs,
+        links: w.links,
+        archived: w.archived,
       })),
       liveTabs,
       settings,
@@ -269,6 +280,32 @@ const api = {
   closeWorkspace: ({ wsId }) => store.locked(() => ws.closeWorkspace(wsId)),
   moveWorkspace: ({ wsId, sectionId, index }) => store.locked(() => ws.moveWorkspace(wsId, sectionId, index)),
   removeTab: ({ wsId, index }) => store.locked(() => ws.removeTab(wsId, index)),
+  archiveWorkspace: ({ wsId }) => store.locked(() => ws.archiveWorkspace(wsId)),
+  restoreWorkspace: ({ wsId }) => store.locked(() => ws.restoreWorkspace(wsId)),
+
+  // Saved links. addLink with `windowId` and no `url` saves that window's current tab.
+  addLink: ({ wsId, url, title, groupId, index, windowId }) =>
+    store.locked(() => ws.addLink(wsId, { url, title, groupId, index, fromWindowId: url ? undefined : windowId })),
+  removeLink: ({ wsId, linkId }) => store.locked(() => ws.removeLink(wsId, linkId)),
+  renameLink: ({ wsId, linkId, title }) => store.locked(() => ws.renameLink(wsId, linkId, title)),
+  moveLink: ({ wsId, linkId, groupId, index }) => store.locked(() => ws.moveLink(wsId, linkId, groupId, index)),
+  addLinkGroup: ({ wsId, name }) => store.locked(() => ws.addLinkGroup(wsId, name)),
+  renameLinkGroup: ({ wsId, groupId, name }) => store.locked(() => ws.renameLinkGroup(wsId, groupId, name)),
+  removeLinkGroup: ({ wsId, groupId }) => store.locked(() => ws.removeLinkGroup(wsId, groupId)),
+  moveLinkGroup: ({ wsId, groupId, index }) => store.locked(() => ws.moveLinkGroup(wsId, groupId, index)),
+  openLink: ({ wsId, url, windowId, newWindow }) => store.locked(() => ws.openLink(wsId, url, { windowId, newWindow })),
+
+  // `text` is the contents of a Workona export file.
+  importWorkona: ({ text }) => {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error("That file isn't JSON.");
+    }
+    const found = readWorkona(data);
+    return store.locked(() => ws.importWorkspaces(found));
+  },
   addSection: ({ name }) => store.locked(() => ws.addSection(name)),
   renameSection: ({ sectionId, name }) => store.locked(() => ws.renameSection(sectionId, name)),
   deleteSection: ({ sectionId }) => store.locked(() => ws.deleteSection(sectionId)),

@@ -196,4 +196,24 @@ $("export").addEventListener("click", async () => {
   link.click();
 });
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+$("import-workona").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", async (e) => {
+  const [file] = e.target.files;
+  e.target.value = "";
+  if (!file) return;
+  const out = $("import-result");
+  out.textContent = "Importing…";
+  try {
+    const r = await send("importWorkona", { text: await file.text() });
+    const added = r.workspaces + r.archived;
+    out.textContent = added
+      ? `Added ${plural(r.workspaces, "workspace")} and ${r.archived} archived, with ${plural(r.tabs, "tab")} and ${plural(r.links, "saved link")}.` +
+        (r.skipped ? ` Skipped ${r.skipped} that already exist.` : "")
+      : `Nothing to add: all ${plural(r.skipped, "workspace")} in the file already exist.`;
+  } catch (err) {
+    out.textContent = err.message;
+  }
+});
+
 load();

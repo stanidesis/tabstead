@@ -6,6 +6,7 @@
 // store lock (store.locked), except where noted.
 
 import * as store from "./store.js";
+import * as linkOps from "./links.js";
 import {
   LAYOUT_ID,
   looksLikeUrl,
@@ -20,6 +21,7 @@ import {
   sameStructure,
   savableUrl,
   uid,
+  DEFAULT_SECTION_ID,
 } from "./model.js";
 
 const BUSY_TTL_MS = 30_000;
@@ -91,7 +93,7 @@ export async function pruneBindings() {
 export async function rebindWindows({ minShared = 2, only } = {}) {
   const bindings = await getBindings();
   const taken = new Set(Object.values(bindings));
-  const workspaces = (await store.getWorkspaces()).filter((w) => !taken.has(w.id) && w.data.tabs?.length);
+  const workspaces = (await store.getWorkspaces()).filter((w) => !taken.has(w.id) && !w.data.archived && w.data.tabs?.length);
   if (!workspaces.length) return;
   const windows = await chrome.windows.getAll({ windowTypes: ["normal"], populate: true });
   const candidates = [];
@@ -196,7 +198,7 @@ export async function snapshotWindow(windowId) {
   if (!tabs.length) return false; // window is closing
 
   const rec = await store.getRec(wsId);
-  if (!rec || rec.deleted) {
+  if (!rec || rec.deleted || rec.data.archived) {
     await unbind(windowId);
     return false;
   }
@@ -387,8 +389,12 @@ async function focusWindow(windowId, url) {
 // Otherwise swap it into `windowId` (when that window holds a workspace or is
 // empty), or open a new window.
 export async function openWorkspace(wsId, { windowId, newWindow = false, url } = {}) {
-  const rec = await store.getRec(wsId);
+  let rec = await store.getRec(wsId);
   if (!rec || rec.deleted) throw new Error("That workspace no longer exists.");
+  if (rec.data.archived) {
+    await restoreWorkspace(wsId);
+    rec = await store.getRec(wsId);
+  }
 
   const existing = await windowOf(wsId);
   if (existing !== null) {
@@ -600,4 +606,135 @@ export async function deleteSection(sectionId) {
 
 export async function moveSection(sectionId, index) {
   await updateLayout((layout) => moveSectionIn(layout, sectionId, index));
+}
+
+// ---- archive ---------------------------------------------------------------
+//
+// An archived workspace keeps its tabs and saved links but is not in any
+// section and not open in any window.
+
+export async function archiveWorkspace(wsId) {
+  const windowId = await windowOf(wsId);
+  if (windowId !== null) {
+    await snapshotWindow(windowId);
+    await unbind(windowId);
+    const others = (await chrome.windows.getAll({ windowTypes: ["normal"] })).filter((w) => w.id !== windowId);
+    if (others.length) {
+      await chrome.windows.remove(windowId).catch(() => {});
+    } else {
+      // The last window stays, emptied, so the browser doesn't quit.
+      const removeIds = (await chrome.tabs.query({ windowId })).map((t) => t.id);
+      await fillWindow(windowId, [], {}, 0, removeIds);
+    }
+  }
+  const rec = await store.getRec(wsId);
+  if (!rec || rec.deleted || rec.data.archived) return;
+  const from = (await store.getLayoutRec()).data.sections.find((s) => s.workspaces.includes(wsId))?.id;
+  await store.saveRec({ ...rec, data: { ...rec.data, archived: true, archivedAt: Date.now(), archivedFrom: from } });
+  await updateLayout((layout) => removeFromLayout(layout, wsId));
+}
+
+// Back into the section it came from (the first one if that is gone).
+export async function restoreWorkspace(wsId) {
+  const rec = await store.getRec(wsId);
+  if (!rec || rec.deleted || !rec.data.archived) return;
+  const { archivedFrom, ...data } = rec.data;
+  await store.saveRec({ ...rec, data: { ...data, archived: false, archivedAt: Date.now() } });
+  await updateLayout((layout) => placeWorkspace(layout, wsId, archivedFrom));
+}
+
+// ---- saved links -----------------------------------------------------------
+
+// `linksAt` lets sync tell whose list is newer, apart from tab changes.
+async function editLinks(wsId, fn) {
+  const rec = await store.getRec(wsId);
+  if (!rec || rec.deleted) throw new Error("That workspace no longer exists.");
+  await store.saveRec({ ...rec, data: { ...rec.data, links: fn(rec.data.links || []), linksAt: Date.now() } });
+}
+
+export async function addLink(wsId, { url, title, note, groupId, index, fromWindowId } = {}) {
+  if (fromWindowId != null) {
+    const [tab] = await chrome.tabs.query({ windowId: fromWindowId, active: true });
+    const intended = await store.sess("intended");
+    url = tab && liveUrl(tab, intended);
+    title = tab?.title;
+  }
+  if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url;
+  if (!savableUrl(url)) throw new Error(fromWindowId != null ? "This tab can't be saved as a link." : "That isn't a web address.");
+  await editLinks(wsId, (links) => linkOps.addLink(links, { url, title, note }, groupId, index));
+}
+
+export const removeLink = (wsId, linkId) => editLinks(wsId, (links) => linkOps.removeLink(links, linkId));
+export const renameLink = (wsId, linkId, title) => editLinks(wsId, (links) => linkOps.renameLink(links, linkId, title));
+export const moveLink = (wsId, linkId, groupId, index) => editLinks(wsId, (links) => linkOps.moveLink(links, linkId, groupId, index));
+export const addLinkGroup = (wsId, name) => editLinks(wsId, (links) => linkOps.addLinkGroup(links, name));
+export const renameLinkGroup = (wsId, groupId, name) => editLinks(wsId, (links) => linkOps.renameLinkGroup(links, groupId, name));
+export const removeLinkGroup = (wsId, groupId) => editLinks(wsId, (links) => linkOps.removeLinkGroup(links, groupId));
+export const moveLinkGroup = (wsId, groupId, index) => editLinks(wsId, (links) => linkOps.moveLinkGroup(links, groupId, index));
+
+// Open a saved link as a tab in its workspace (going to the tab if the page
+// is already open there).
+export async function openLink(wsId, url, { windowId, newWindow } = {}) {
+  const win = await openWorkspace(wsId, { windowId, newWindow, url });
+  const intended = await store.sess("intended");
+  const tabs = await chrome.tabs.query({ windowId: win });
+  const tab = tabs.find((t) => liveUrl(t, intended) === url);
+  if (tab) await chrome.tabs.update(tab.id, { active: true });
+  else await chrome.tabs.create({ windowId: win, url, active: true });
+  return win;
+}
+
+// ---- import ----------------------------------------------------------------
+
+// Add what `readWorkona` found. Workspaces whose name is already taken are
+// left alone, so importing the same file again changes nothing.
+export async function importWorkspaces({ sections = [], archived = [] }) {
+  const taken = new Set((await store.getWorkspaces()).map((w) => w.data.name.trim()));
+  const result = { workspaces: 0, archived: 0, tabs: 0, links: 0, sections: 0, skipped: 0 };
+  let layout = (await store.getLayoutRec()).data;
+
+  const create = async (w, extra) => {
+    if (taken.has(w.name)) {
+      result.skipped++;
+      return null;
+    }
+    taken.add(w.name);
+    const id = uid("w_");
+    const links = w.links.map((g) => ({ id: uid("lg_"), name: g.name, items: g.items.map((l) => ({ id: uid("l_"), ...l })) }));
+    await store.saveRec({
+      id,
+      kind: "workspace",
+      deleted: false,
+      data: { name: w.name, tabs: w.tabs.map((t) => ({ ...t, pinned: false })), ...(links.length ? { links, linksAt: Date.now() } : {}), ...extra },
+      base: [],
+    });
+    result.tabs += w.tabs.length;
+    result.links += linkOps.countLinks(links);
+    return id;
+  };
+
+  for (const section of sections) {
+    let target = layout.sections.find((s) => s.name === section.name);
+    for (const w of section.workspaces) {
+      const id = await create(w);
+      if (!id) continue;
+      result.workspaces++;
+      if (!target) {
+        target = { id: uid("s_"), name: section.name, workspaces: [] };
+        layout = { sections: [...layout.sections, target] };
+        result.sections++;
+      }
+      layout = placeWorkspace(layout, id, target.id);
+    }
+  }
+  for (const w of archived) {
+    if (await create(w, { archived: true, archivedAt: Date.now() })) result.archived++;
+  }
+  if (result.workspaces) {
+    // The untouched starter section would just sit there empty.
+    const rest = layout.sections.filter((x) => !(x.id === DEFAULT_SECTION_ID && !x.workspaces.length));
+    if (rest.length) layout = { sections: rest };
+    await updateLayout(() => layout);
+  }
+  return result;
 }

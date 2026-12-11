@@ -17,6 +17,9 @@ import {
 } from "../extension/lib/model.js";
 import { asUrl, engineUrl, keywordQuery, matchEngines, rank, score } from "../extension/lib/search.js";
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
+import * as links from "../extension/lib/links.js";
+import { readWorkona } from "../extension/lib/workona.js";
+import { workonaExport } from "./fixtures/workona.js";
 
 const t = (url, pinned = false) => ({ url: "https://" + url, title: url, pinned });
 const urls = (tabs) => tabs.map((x) => x.url.replace("https://", ""));
@@ -182,4 +185,70 @@ test("pruneGroups and sameGroups", () => {
   assert.equal(sameGroups(used, { g1: { title: "Docs", color: "blue", collapsed: false } }), true, "collapsing is not a change");
   assert.equal(sameGroups(used, { g1: { title: "Docs", color: "red" } }), false);
   assert.equal(sameGroups(used, {}), false);
+});
+
+test("saved links: add, rename, remove", () => {
+  let list = links.addLink([], { url: "https://a", title: "A" });
+  assert.equal(list.length, 1, "a first group is made");
+  assert.equal(list[0].name, links.DEFAULT_LINK_GROUP);
+  list = links.addLink(list, { url: "https://a", title: "again" });
+  assert.equal(links.countLinks(list), 1, "the same address isn't saved twice in a group");
+  list = links.addLink(list, { url: "https://b" });
+  assert.deepEqual(list[0].items.map((l) => l.title), ["A", "https://b"]);
+  list = links.renameLink(list, list[0].items[1].id, " B ");
+  assert.equal(list[0].items[1].title, "B");
+  list = links.removeLink(list, list[0].items[0].id);
+  assert.deepEqual(list[0].items.map((l) => l.url), ["https://b"]);
+});
+
+test("saved links: groups and moving", () => {
+  let list = links.addLinkGroup([], "One", "g1");
+  list = links.addLinkGroup(list, "Two", "g2");
+  for (const name of ["a", "b", "c"]) list = links.addLink(list, { url: "https://" + name, title: name }, "g1");
+  const id = (title) => list.flatMap((g) => g.items).find((l) => l.title === title).id;
+  const shape = () => list.map((g) => `${g.name}:${g.items.map((l) => l.title).join("")}`).join(" ");
+
+  list = links.moveLink(list, id("a"), "g1", 3);
+  assert.equal(shape(), "One:bca Two:");
+  list = links.moveLink(list, id("c"), "g1", 0);
+  assert.equal(shape(), "One:cba Two:");
+  list = links.moveLink(list, id("b"), "g2");
+  assert.equal(shape(), "One:ca Two:b");
+  list = links.moveLink(list, id("a"), "nowhere");
+  assert.equal(shape(), "One:ca Two:b", "an unknown group changes nothing");
+  list = links.moveLinkGroup(list, "g2", 0);
+  assert.equal(shape(), "Two:b One:ca");
+  list = links.renameLinkGroup(list, "g2", "Second");
+  list = links.removeLinkGroup(list, "g1");
+  assert.equal(shape(), "Second:b");
+});
+
+test("readWorkona keeps sections, tabs and resources and nothing else", () => {
+  const found = readWorkona(workonaExport());
+  assert.deepEqual(found.sections.map((s) => [s.name, s.workspaces.map((w) => w.name)]), [
+    ["Personal", ["🏠 House", "Home"]],
+    ["Work", ["Toolbox"]],
+  ]);
+  const house = found.sections[0].workspaces[0];
+  assert.deepEqual(house.tabs, [
+    { url: "https://example.com/h1", title: "Tab h1" },
+    { url: "https://example.com/h2", title: "Tab h2" },
+  ]);
+  assert.deepEqual(house.links, [
+    {
+      name: "Suppliers",
+      items: [
+        { url: "https://example.com/s1", title: "Res s1", note: "the good one" },
+        { url: "https://example.com/s2", title: "Res s2" },
+      ],
+    },
+    { name: "Manuals", items: [{ url: "https://example.com/m1", title: "Res m1" }] },
+  ]);
+  assert.deepEqual(found.archived.map((w) => [w.name, w.tabs.length, w.links.length]), [
+    ["Old trip", 1, 1],
+    ["Empty one", 0, 0],
+  ]);
+  const text = JSON.stringify(found);
+  assert.ok(!text.includes("private@example.org") && !text.includes("a note") && !text.includes("a task"));
+  assert.throws(() => readWorkona({ exportedAt: "x", workspaces: [] }), /Workona export/);
 });

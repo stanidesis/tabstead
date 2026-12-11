@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { ROOT, startServer } from "../helpers.js";
+import { workonaExport } from "../fixtures/workona.js";
 
 const EXTENSION = path.join(ROOT, "extension");
 const EXTENSION_ID = "nnokkfdjmiihpmepiimledkljdhkfagd";
@@ -443,4 +444,226 @@ test("tab groups", async (t) => {
     const after = (await server.post("/api/sync", { since: 0, changes: [] }, token)).body.rev;
     assert.equal(after, before, "no further writes");
   });
+});
+
+test("saved links, archive and Workona import", async (t) => {
+  const site = await startSite();
+  const server = await startServer();
+  const a = await launch();
+  const b = await launch();
+  t.after(async () => {
+    await a.close();
+    await b.close();
+    server.stop();
+    site.stop();
+  });
+  const signIn = (browser, deviceName) => browser.call("login", { serverUrl: server.url, username: "tester", password: server.password, deviceName });
+  const syncBoth = async () => {
+    for (const browser of [a, b, a, b]) assert.equal(await browser.call("syncNow"), null);
+  };
+  const ws = async (browser, wsId) => (await browser.state()).workspaces[wsId];
+  // "Group: title, title | Group: …"
+  const links = async (browser, wsId) => (await ws(browser, wsId)).links.map((g) => `${g.name}: ${g.items.map((l) => l.title).join(", ")}`).join(" | ");
+  const linkId = async (browser, wsId, title) => (await ws(browser, wsId)).links.flatMap((g) => g.items).find((l) => l.title === title).id;
+  const groupId = async (browser, wsId, name) => (await ws(browser, wsId)).links.find((g) => g.name === name).id;
+  const [winA] = await a.windows();
+  const errors = [];
+  let home;
+
+  await t.test("links are kept apart from tabs, in groups", async () => {
+    await a.openTab(winA.id, site.page("a"));
+    await a.openTab(winA.id, site.page("b"));
+    await until(async () => (await a.state(winA.id)).unsavedTabs === 2, "tabs to open");
+    home = await a.call("adoptWindow", { windowId: winA.id, name: "Home" });
+
+    await a.call("addLink", { wsId: home, url: site.page("one"), title: "One" });
+    await a.call("addLinkGroup", { wsId: home, name: "Reading" });
+    const reading = await groupId(a, home, "Reading");
+    await a.call("addLink", { wsId: home, url: site.page("two"), title: "Two", groupId: reading });
+    await a.call("addLink", { wsId: home, url: site.page("three"), title: "Three", groupId: reading });
+    assert.equal(await links(a, home), "Saved links: One | Reading: Two, Three");
+
+    await a.call("moveLink", { wsId: home, linkId: await linkId(a, home, "One"), groupId: reading, index: 1 });
+    await a.call("renameLink", { wsId: home, linkId: await linkId(a, home, "Three"), title: "Third" });
+    await a.call("removeLink", { wsId: home, linkId: await linkId(a, home, "Two") });
+    assert.equal(await links(a, home), "Saved links:  | Reading: One, Third");
+    assert.deepEqual(await a.saved(home), [site.page("a"), site.page("b")], "tabs are untouched");
+    await assert.rejects(a.call("addLink", { wsId: home, url: "chrome://settings" }), /web address/);
+  });
+
+  await t.test("the current tab can be saved, and a link opens as a tab in its workspace", async () => {
+    await a.call("addLink", { wsId: home, windowId: winA.id, groupId: await groupId(a, home, "Saved links") });
+    await until(async () => /^Saved links: Page b \|/.test(await links(a, home)), "the current tab to be saved as a link");
+
+    await a.call("openLink", { wsId: home, url: site.page("one"), windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).length === 3, "the link to open");
+    await a.call("openLink", { wsId: home, url: site.page("one"), windowId: winA.id });
+    assert.deepEqual(await a.urls(winA.id), [site.page("a"), site.page("b"), site.page("one")], "not opened twice");
+    await until(async () => (await a.saved(home)).length === 3, "the new tab to be saved");
+  });
+
+  await t.test("side panel: links show under the workspace and can be added and renamed", async () => {
+    const page = await a.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/panel.html`);
+    await page.locator(".ws", { hasText: "Home" }).locator(".chev").click();
+    await page.locator(".links-head").waitFor();
+    assert.deepEqual(await page.locator(".link-group .name").allInnerTexts(), ["Saved links", "Reading"]);
+    assert.deepEqual(await page.locator(".tab.link .title").allInnerTexts(), ["Page b", "One", "Third"]);
+
+    const group = page.locator(".link-group", { hasText: "Reading" });
+    await group.hover();
+    await group.locator(".icon-btn", { hasText: "+" }).click();
+    await page.locator(".menu button", { hasText: "Add a link here" }).click();
+    await page.locator(".inline-edit").fill("example.com/typed");
+    await page.keyboard.press("Enter");
+    await until(async () => (await links(a, home)).endsWith("Reading: One, Third, https://example.com/typed"), "typed link to be saved");
+
+    const row = page.locator(".tab.link", { hasText: "example.com/typed" });
+    await row.hover();
+    await row.locator(".icon-btn").click();
+    await page.locator(".menu button", { hasText: "Rename" }).click();
+    await page.locator(".inline-edit").fill("Typed");
+    await page.keyboard.press("Enter");
+    await until(async () => (await links(a, home)).endsWith("Third, Typed"), "rename to be saved");
+
+    await page.locator("#filter").fill("typed");
+    await page.locator(".tab.link", { hasText: "Typed" }).waitFor();
+    assert.equal(await page.locator(".tab.link").count(), 1);
+    await page.close();
+  });
+
+  await t.test("Open/Find finds a saved link", async () => {
+    const page = await a.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${winA.id}&stay=1`);
+    await page.waitForSelector(".item");
+    await page.keyboard.type("Third");
+    const hit = page.locator(".item", { hasText: "Third" }).first();
+    await hit.waitFor();
+    assert.match(await hit.innerText(), /Home · Reading/);
+    await page.keyboard.press("Enter");
+    await until(async () => (await a.urls(winA.id)).includes(site.page("three")), "the link to open in the workspace");
+    await until(async () => (await a.saved(home)).length === 4, "the new tab to be saved");
+  });
+
+  await t.test("links sync, and survive a tab change made elsewhere at the same time", async () => {
+    assert.equal(await signIn(a, "Laptop"), null);
+    assert.equal(await signIn(b, "Desktop"), null);
+    assert.equal(await links(b, home), await links(a, home));
+
+    // B edits links while A changes tabs; A syncs first.
+    await b.call("addLink", { wsId: home, url: site.page("from-b"), title: "From B" });
+    await a.openTab(winA.id, site.page("c"));
+    await until(async () => (await a.saved(home)).length === 5, "A to save the new tab");
+    await syncBoth();
+    assert.match(await links(a, home), /From B/);
+    assert.equal(await links(b, home), await links(a, home));
+    assert.equal((await b.saved(home)).length, 5);
+
+    // The other way round: B closes a tab, then A edits links.
+    await b.call("removeTab", { wsId: home, index: 0 });
+    await a.call("addLink", { wsId: home, url: site.page("from-a"), title: "From A" });
+    await syncBoth();
+    assert.match(await links(b, home), /From A/);
+    await until(async () => (await a.urls(winA.id)).length === 4, "A's window to lose the tab B closed");
+    assert.deepEqual(await a.saved(home), await b.saved(home));
+  });
+
+  await t.test("archiving closes the workspace, keeps its contents and syncs", async () => {
+    const before = { tabs: await a.saved(home), links: await links(a, home) };
+    await a.call("archiveWorkspace", { wsId: home });
+    let state = await a.state(winA.id);
+    assert.equal(state.workspaces[home].archived, true);
+    assert.equal(state.currentWorkspace, null, "not open in any window");
+    assert.deepEqual(await a.urls(winA.id), [], "the last window is emptied, not closed");
+    assert.ok(!state.layout.sections.some((s) => s.workspaces.includes(home)), "out of its section");
+    assert.deepEqual({ tabs: await a.saved(home), links: await links(a, home) }, before);
+
+    await syncBoth();
+    assert.equal((await ws(b, home)).archived, true);
+
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/panel.html`);
+    const head = page.locator(".archived-list .section-head");
+    await head.waitFor();
+    assert.equal(await page.locator(".ws").count(), 0, "archived workspaces are tucked away");
+    await head.click();
+    const row = page.locator(".archived-list .ws", { hasText: "Home" });
+    await row.hover();
+    await row.locator(".more").click();
+    await page.locator(".menu button", { hasText: /^Restore$/ }).click();
+    await until(async () => !(await ws(b, home)).archived, "restore to be saved");
+    await page.close();
+
+    await syncBoth();
+    state = await a.state(winA.id);
+    assert.equal(state.workspaces[home].archived, false);
+    assert.ok(state.layout.sections[0].workspaces.includes(home), "back in its section");
+  });
+
+  await t.test("a workspace archived elsewhere lets go of its window here; opening one restores it", async () => {
+    const [first] = await b.windows();
+    const winB = await b.call("open", { wsId: home, windowId: first.id });
+    await until(async () => (await b.urls(winB)).length === 4, "B to open the workspace");
+    await a.call("archiveWorkspace", { wsId: home });
+    await syncBoth();
+    const state = await b.state(winB);
+    assert.equal(state.workspaces[home].archived, true);
+    assert.equal(state.currentWorkspace, null);
+    assert.equal((await b.urls(winB)).length, 4, "the tabs stay as an ordinary window");
+
+    await a.call("open", { wsId: home, windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).length === 4, "A to open it again");
+    assert.equal((await ws(a, home)).archived, false);
+    assert.equal((await a.state(winA.id)).currentWorkspace, home);
+  });
+
+  await t.test("a Workona export is imported from the settings page, once", async () => {
+    const file = { name: "userData.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(workonaExport(site.page))) };
+    const page = await a.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/options.html`);
+    const tabsBefore = (await a.evaluate(() => chrome.tabs.query({}))).length;
+    await page.locator("#import-file").setInputFiles(file);
+    await page.locator("#import-result", { hasText: "Added 2 workspaces and 2 archived, with 3 tabs and 6 saved links. Skipped 1 that already exist." }).waitFor();
+
+    const state = await a.state();
+    const byName = Object.fromEntries(Object.values(state.workspaces).map((w) => [w.name, w]));
+    assert.deepEqual(
+      state.layout.sections.map((s) => [s.name, s.workspaces.map((id) => state.workspaces[id].name)]),
+      [
+        ["Workspaces", ["Home"]],
+        ["Personal", ["🏠 House"]],
+        ["Work", ["Toolbox"]],
+      ]
+    );
+    assert.deepEqual(byName["🏠 House"].tabs.map((x) => x.url), [site.page("h1"), site.page("h2")]);
+    assert.deepEqual(byName["🏠 House"].links.map((g) => [g.name, g.items.map((l) => l.title)]), [
+      ["Suppliers", ["Res s1", "Res s2"]],
+      ["Manuals", ["Res m1"]],
+    ]);
+    assert.equal(byName["Old trip"].archived, true);
+    assert.equal(byName["Empty one"].archived, true);
+    assert.equal(byName["Home"].id, home, "the existing workspace of the same name is left alone");
+    assert.equal((await a.evaluate(() => chrome.tabs.query({}))).length, tabsBefore, "nothing is opened");
+    assert.ok(!JSON.stringify(await a.call("exportData")).includes("private@example.org"));
+
+    await page.locator("#import-file").setInputFiles(file);
+    await page.locator("#import-result", { hasText: "Nothing to add: all 5 workspaces in the file already exist." }).waitFor();
+    assert.equal(Object.keys((await a.state()).workspaces).length, Object.keys(state.workspaces).length);
+    await page.close();
+
+    await syncBoth();
+    const other = await b.state();
+    assert.deepEqual(Object.values(other.workspaces).map((w) => w.name).sort(), Object.keys(byName).sort());
+    assert.deepEqual(other.layout.sections.map((s) => s.name), ["Workspaces", "Personal", "Work"]);
+
+    // An imported workspace opens like any other.
+    await a.call("open", { wsId: byName["🏠 House"].id, windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).join() === [site.page("h1"), site.page("h2")].join(), "the imported tabs to open");
+  });
+
+  await t.test("no page errors", () => assert.deepEqual(errors, []));
 });

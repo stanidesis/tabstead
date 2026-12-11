@@ -27,15 +27,24 @@ function buildIndex() {
       kind: "workspace",
       wsId: w.id,
       title: w.name,
-      subtitle: [w.section, `${w.tabCount} tab${w.tabCount === 1 ? "" : "s"}`, w.id === data.currentWorkspace ? "here" : w.open ? "open" : ""]
-        .filter(Boolean)
-        .join(" · "),
+      subtitle: w.archived
+        ? "Archived · opening restores it"
+        : [w.section, `${w.tabCount} tab${w.tabCount === 1 ? "" : "s"}`, w.id === data.currentWorkspace ? "here" : w.open ? "open" : ""].filter(Boolean).join(" · "),
       recent: w.recent,
       current: w.id === data.currentWorkspace,
-      boost: 15,
+      archived: w.archived,
+      boost: w.archived ? 0 : 15,
     });
+    // Tabs and links of an archived workspace open on their own, without restoring it.
+    const where = w.archived ? `${w.name} (archived)` : w.name;
     for (const t of w.tabs) {
-      index.push({ kind: "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: w.name });
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where });
+    }
+    for (const g of w.links) {
+      for (const l of g.items) {
+        const subtitle = [where, g.name, l.note].filter(Boolean).join(" · ");
+        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle });
+      }
     }
   }
   for (const t of data.liveTabs) {
@@ -61,7 +70,7 @@ function compute() {
 
   if (!text) {
     const recent = data.index
-      .filter((i) => i.kind === "workspace")
+      .filter((i) => i.kind === "workspace" && !i.archived)
       .sort((a, b) => Number(a.current) - Number(b.current) || b.recent - a.recent || a.title.localeCompare(b.title));
     return [...recent, ...COMMANDS];
   }
@@ -149,6 +158,8 @@ async function run(item, newWindow = false) {
   try {
     if (item.kind === "workspace") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow });
     else if (item.kind === "saved") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
+    else if (item.kind === "link") await send("openLink", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
+    else if (item.kind === "page") await send("openUrl", { url: item.url, windowId: targetWindow, newWindow });
     else if (item.kind === "tab") await send("gotoTab", { tabId: item.tabId });
     else if (item.kind === "url") await send("openUrl", { url: item.url, windowId: targetWindow, newWindow });
     else if (item.kind === "search") await send("openUrl", { url: engineUrl(item.engine, item.query), windowId: targetWindow, newWindow });

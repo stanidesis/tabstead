@@ -1,4 +1,5 @@
-// Side panel: sections of workspaces, each expandable to its tabs.
+// Side panel: sections of workspaces, each expandable to its tabs and saved
+// links, and the archived workspaces at the bottom.
 
 import { ago, debounce, favicon, h, send } from "./dom.js";
 
@@ -8,10 +9,12 @@ const filterInput = document.getElementById("filter");
 
 let windowId = null;
 let state = null;
-let editing = null; // { kind: "workspace"|"section"|"new-workspace"|"new-section"|"adopt", id }
+// { kind: "workspace"|"section"|"new-workspace"|"new-section"|"adopt"|"link"|"link-group"|"new-link"|"new-link-group", id, groupId? }
+let editing = null;
 let stale = false;
 const expanded = new Set();
-let drag = null; // { kind: "workspace"|"section", id }
+const folded = new Set(); // saved-link groups shown closed
+let drag = null; // { kind: "workspace"|"section"|"link"|"link-group", id, wsId? }
 
 const DEVICE_FRESH_MS = 3 * 60_000;
 
@@ -140,7 +143,7 @@ function dropTarget(el, accepts, onDrop) {
     clearDropMarks();
     const box = el.getBoundingClientRect();
     const after = e.clientY > box.top + box.height / 2;
-    el.classList.add(el.dataset.drop === "into" && drag.kind === "workspace" ? "drop-into" : after ? "drop-after" : "drop-before");
+    el.classList.add(el.dataset.drop === "into" && (drag.kind === "workspace" || drag.kind === "link") ? "drop-into" : after ? "drop-after" : "drop-before");
   });
   el.addEventListener("dragleave", clearDropMarks);
   el.addEventListener("drop", (e) => {
@@ -177,8 +180,15 @@ function workspaceRow(ws, section, query) {
   const open = Object.values(state.bindings).includes(ws.id);
   const current = state.currentWorkspace === ws.id;
   const matchingTabs = query ? ws.tabs.map((t, i) => ({ t, i })).filter(({ t }) => matches(t.title, query) || matches(t.url, query)) : null;
-  if (query && !matches(ws.name, query) && !matchingTabs.length) return null;
-  const showTabs = query ? matchingTabs.length > 0 : expanded.has(ws.id);
+  const linkMatches = (l) => matches(l.title, query) || matches(l.url, query) || matches(l.note, query);
+  const linksFound = query ? ws.links.some((g) => g.items.some(linkMatches)) : false;
+  if (query && !matches(ws.name, query) && !matchingTabs.length && !linksFound) return null;
+  const showTabs = query ? matchingTabs.length > 0 || linksFound : expanded.has(ws.id);
+  const linkCount = ws.links.reduce((n, g) => n + g.items.length, 0);
+  const toggle = () => {
+    expanded.has(ws.id) ? expanded.delete(ws.id) : expanded.add(ws.id);
+    render();
+  };
   const elsewhere = state.devices
     .filter((d) => Date.now() - d.lastSeen < DEVICE_FRESH_MS && d.open.includes(ws.id))
     .map((d) => d.name);
@@ -187,19 +197,22 @@ function workspaceRow(ws, section, query) {
   const row = h(
     "div",
     {
-      class: `ws${open ? " open" : ""}${current ? " current" : ""}`,
-      title: open ? (current ? "Open in this window" : "Open in another window — click to go there") : "",
-      onclick: (e) => !isEditing && act("open", { wsId: ws.id, windowId, newWindow: e.metaKey || e.ctrlKey || e.shiftKey }),
+      class: `ws${open ? " open" : ""}${current ? " current" : ""}${ws.archived ? " archived" : ""}`,
+      title: ws.archived ? "Archived" : open ? (current ? "Open in this window" : "Open in another window — click to go there") : "",
+      onclick: (e) => {
+        if (isEditing) return;
+        if (ws.archived) toggle();
+        else act("open", { wsId: ws.id, windowId, newWindow: e.metaKey || e.ctrlKey || e.shiftKey });
+      },
     },
     h(
       "button",
       {
         class: `chev${showTabs ? " open" : ""}`,
-        title: "Show tabs",
+        title: "Show tabs and saved links",
         onclick: (e) => {
           e.stopPropagation();
-          expanded.has(ws.id) ? expanded.delete(ws.id) : expanded.add(ws.id);
-          render();
+          toggle();
         },
       },
       "›"
@@ -209,7 +222,11 @@ function workspaceRow(ws, section, query) {
       ? inlineInput(ws.name, "Workspace name", (name) => act("renameWorkspace", { wsId: ws.id, name }))
       : h("span", { class: "name ellipsis" }, ws.name),
     elsewhere.length ? h("span", { class: "elsewhere", title: "Also open on " + elsewhere.join(", ") }, "⇄") : null,
-    h("span", { class: "count" }, ws.tabs.length || ""),
+    h(
+      "span",
+      { class: "count", title: `${ws.tabs.length} tab${ws.tabs.length === 1 ? "" : "s"}, ${linkCount} saved link${linkCount === 1 ? "" : "s"}` },
+      [ws.tabs.length || (linkCount ? "0" : ""), linkCount ? `· ${linkCount}` : ""].filter(Boolean).join(" ")
+    ),
     h(
       "button",
       {
@@ -218,7 +235,9 @@ function workspaceRow(ws, section, query) {
         onclick: (e) => {
           e.stopPropagation();
           openMenu(e.currentTarget, [
-            { label: "Open in new window", run: () => act("open", { wsId: ws.id, windowId, newWindow: true }) },
+            ws.archived && { label: "Restore", run: () => act("restoreWorkspace", { wsId: ws.id }) },
+            ws.archived && { label: "Restore and open", run: () => act("open", { wsId: ws.id, windowId }) },
+            !ws.archived && { label: "Open in new window", run: () => act("open", { wsId: ws.id, windowId, newWindow: true }) },
             {
               label: "Rename",
               run: () => {
@@ -226,7 +245,15 @@ function workspaceRow(ws, section, query) {
                 render();
               },
             },
+            !ws.archived && {
+              label: "Save this tab as a link",
+              run: async () => {
+                await act("addLink", { wsId: ws.id, windowId });
+                expanded.add(ws.id);
+              },
+            },
             open && { label: "Close its window", run: () => act("closeWorkspace", { wsId: ws.id }) },
+            !ws.archived && { label: "Archive", run: () => act("archiveWorkspace", { wsId: ws.id }) },
             { label: "Delete workspace", confirm: "Really delete?", danger: true, run: () => act("deleteWorkspace", { wsId: ws.id }) },
           ]);
         },
@@ -235,7 +262,7 @@ function workspaceRow(ws, section, query) {
     )
   );
 
-  draggable(row, { kind: "workspace", id: ws.id });
+  if (!ws.archived) draggable(row, { kind: "workspace", id: ws.id });
   if (section.id) {
     dropTarget(
       row,
@@ -259,7 +286,217 @@ function workspaceRow(ws, section, query) {
     lastGroup = t.group;
     tabs.push(tabRow(ws, t, i, group));
   }
-  return [row, h("div", { class: "tabs" }, tabs.length ? tabs : h("div", { class: "empty" }, "No tabs"))];
+  if (!tabs.length && !query) tabs.push(h("div", { class: "empty" }, "No tabs"));
+  return [row, h("div", { class: "tabs" }, tabs, linksBlock(ws, query ? linkMatches : null))];
+}
+
+// The workspace's saved links, in their groups. `only` (when filtering)
+// picks the links to show; editing by drag is off then.
+function linksBlock(ws, only) {
+  const out = [];
+  const addMenu = (anchor, groupId) =>
+    openMenu(anchor, [
+      !ws.archived && { label: groupId ? "Save this tab here" : "Save this tab", run: () => act("addLink", { wsId: ws.id, windowId, groupId }) },
+      {
+        label: groupId ? "Add a link here…" : "Add a link…",
+        run: () => {
+          editing = { kind: "new-link", id: ws.id, groupId: groupId || ws.links[0]?.id };
+          folded.delete(groupId);
+          render();
+        },
+      },
+      !groupId && {
+        label: "New group",
+        run: () => {
+          editing = { kind: "new-link-group", id: ws.id };
+          render();
+        },
+      },
+    ]);
+  const newLink = (groupId) =>
+    editing?.kind === "new-link" && editing.id === ws.id && editing.groupId === groupId
+      ? h("div", { class: "tab link" }, inlineInput("", "Address, e.g. example.com/page", (url) => act("addLink", { wsId: ws.id, url, groupId })))
+      : null;
+
+  if (!only) {
+    out.push(
+      h(
+        "div",
+        { class: "links-head" },
+        h("span", { class: "name" }, "Saved links"),
+        h(
+          "button",
+          {
+            class: "icon-btn",
+            title: "Add a saved link",
+            onclick: (e) => {
+              e.stopPropagation();
+              addMenu(e.currentTarget, null);
+            },
+          },
+          "+"
+        )
+      )
+    );
+    if (!ws.links.length) out.push(newLink(undefined));
+  }
+
+  ws.links.forEach((group) => {
+    const items = only ? group.items.filter(only) : group.items;
+    if (only && !items.length) return;
+    const closed = !only && folded.has(group.id);
+    const renaming = editing?.kind === "link-group" && editing.id === group.id;
+    const head = h(
+      "div",
+      {
+        class: "link-group",
+        dataset: { drop: "into" },
+        onclick: () => {
+          if (renaming) return;
+          closed ? folded.delete(group.id) : folded.add(group.id);
+          render();
+        },
+      },
+      h("span", { class: `chev${closed ? "" : " open"}` }, "›"),
+      renaming
+        ? inlineInput(group.name, "Group name", (name) => act("renameLinkGroup", { wsId: ws.id, groupId: group.id, name }))
+        : h("span", { class: "name ellipsis" }, group.name),
+      h("span", { class: "count" }, group.items.length || ""),
+      h(
+        "button",
+        {
+          class: "icon-btn",
+          title: "Add a link to this group",
+          onclick: (e) => {
+            e.stopPropagation();
+            addMenu(e.currentTarget, group.id);
+          },
+        },
+        "+"
+      ),
+      h(
+        "button",
+        {
+          class: "icon-btn",
+          title: "More",
+          onclick: (e) => {
+            e.stopPropagation();
+            openMenu(e.currentTarget, [
+              {
+                label: "Rename group",
+                run: () => {
+                  editing = { kind: "link-group", id: group.id };
+                  render();
+                },
+              },
+              {
+                label: "Delete group",
+                confirm: group.items.length ? `Delete it and its ${group.items.length} link${group.items.length === 1 ? "" : "s"}?` : null,
+                danger: true,
+                run: () => act("removeLinkGroup", { wsId: ws.id, groupId: group.id }),
+              },
+            ]);
+          },
+        },
+        "⋯"
+      )
+    );
+    if (!only) {
+      draggable(head, { kind: "link-group", id: group.id, wsId: ws.id });
+      dropTarget(
+        head,
+        (d) => d.wsId === ws.id && (d.kind === "link" || (d.kind === "link-group" && d.id !== group.id)),
+        (d, after) => {
+          if (d.kind === "link") return act("moveLink", { wsId: ws.id, linkId: d.id, groupId: group.id });
+          const others = ws.links.map((g) => g.id).filter((id) => id !== d.id);
+          act("moveLinkGroup", { wsId: ws.id, groupId: d.id, index: others.indexOf(group.id) + (after ? 1 : 0) });
+        }
+      );
+    }
+    out.push(head);
+    if (closed) return;
+    for (const link of items) out.push(linkRow(ws, group, link, !only));
+    out.push(newLink(group.id));
+    if (!only && !group.items.length && !newLink(group.id)) out.push(h("div", { class: "empty" }, "No links yet"));
+  });
+
+  if (editing?.kind === "new-link-group" && editing.id === ws.id) {
+    out.push(
+      h("div", { class: "link-group" }, h("span", { class: "chev open" }, "›"), inlineInput("", "New group name", (name) => act("addLinkGroup", { wsId: ws.id, name })))
+    );
+  }
+  return out.filter(Boolean);
+}
+
+function linkRow(ws, group, link, canDrag) {
+  const renaming = editing?.kind === "link" && editing.id === link.id;
+  const row = h(
+    "div",
+    {
+      class: "tab link",
+      title: [link.note, link.url].filter(Boolean).join("\n"),
+      onclick: () => {
+        if (renaming) return;
+        // A link in an archived workspace opens here; the workspace stays archived.
+        if (ws.archived) act("openUrl", { url: link.url, windowId });
+        else act("openLink", { wsId: ws.id, url: link.url, windowId });
+      },
+    },
+    favicon(link.url),
+    renaming
+      ? inlineInput(link.title, "Link name", (title) => act("renameLink", { wsId: ws.id, linkId: link.id, title }))
+      : h("span", { class: "title ellipsis" }, link.title || link.url),
+    h(
+      "button",
+      {
+        class: "icon-btn",
+        title: "More",
+        onclick: (e) => {
+          e.stopPropagation();
+          openMenu(e.currentTarget, [
+            {
+              label: "Rename",
+              run: () => {
+                editing = { kind: "link", id: link.id };
+                render();
+              },
+            },
+            { label: "Open in this window", run: () => act("openUrl", { url: link.url, windowId }) },
+            { label: "Remove", danger: true, run: () => act("removeLink", { wsId: ws.id, linkId: link.id }) },
+          ]);
+        },
+      },
+      "⋯"
+    )
+  );
+  if (canDrag) {
+    draggable(row, { kind: "link", id: link.id, wsId: ws.id });
+    dropTarget(
+      row,
+      (d) => d.kind === "link" && d.wsId === ws.id && d.id !== link.id,
+      (d, after) => act("moveLink", { wsId: ws.id, linkId: d.id, groupId: group.id, index: group.items.indexOf(link) + (after ? 1 : 0) })
+    );
+  }
+  return row;
+}
+
+// Archived workspaces: one closed-by-default list under the sections.
+function archivedBlock(query) {
+  const list = Object.values(state.workspaces)
+    .filter((w) => w.archived)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (!list.length) return null;
+  const collapsed = !query && state.collapsed.archived !== false;
+  const rows = list.map((ws) => workspaceRow(ws, { id: null, workspaces: [] }, query)).filter(Boolean);
+  if (query && !rows.length) return null;
+  const head = h(
+    "div",
+    { class: "section-head", onclick: () => act("setCollapsed", { sectionId: "archived", collapsed: !collapsed }) },
+    h("span", { class: `chev${collapsed ? "" : " open"}` }, "›"),
+    h("span", { class: "name ellipsis" }, "Archived"),
+    h("span", { class: "count" }, list.length)
+  );
+  return h("section", { class: "archived-list" }, head, collapsed ? [] : rows.flat());
 }
 
 function tabRow(ws, t, i, group) {
@@ -290,7 +527,7 @@ function tabRow(ws, t, i, group) {
 
 function sectionBlock(section, query, index) {
   const collapsed = !query && !!state.collapsed[section.id];
-  const list = section.workspaces.map((id) => state.workspaces[id]).filter(Boolean);
+  const list = section.workspaces.map((id) => state.workspaces[id]).filter((w) => w && !w.archived);
   const rows = list.map((ws) => workspaceRow(ws, section, query)).filter(Boolean);
   const adding = editing?.kind === "new-workspace" && editing.id === section.id;
   if (query && !rows.length) return null;
@@ -423,11 +660,11 @@ function render() {
   if (!state) return;
   const query = filterInput.value.trim().toLowerCase();
   const placed = new Set(state.layout.sections.flatMap((s) => s.workspaces));
-  const loose = Object.keys(state.workspaces).filter((id) => !placed.has(id));
+  const loose = Object.keys(state.workspaces).filter((id) => !placed.has(id) && !state.workspaces[id].archived);
   const sections = [...state.layout.sections];
   if (loose.length) sections.push({ id: null, name: "Unsorted", workspaces: loose });
 
-  const blocks = sections.map((s, i) => sectionBlock(s, query, i)).filter(Boolean);
+  const blocks = [...sections.map((s, i) => sectionBlock(s, query, i)), archivedBlock(query)].filter(Boolean);
   if (editing?.kind === "new-section") {
     blocks.push(
       h("div", { class: "section-head" }, h("span", { class: "chev open" }, "›"), inlineInput("", "New section name", (name) => act("addSection", { name })))

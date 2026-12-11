@@ -4,6 +4,9 @@ Workspaces for Brave / Chrome, with sync through a server you run yourself.
 
 - **Workspaces**: a window holds one workspace; switching swaps the window's tabs. Tabs come back unloaded and load when you click them.
 - **Tab groups**: the browser's own tab groups are saved with the workspace (name, colour, collapsed or not), come back when you switch to it, and sync.
+- **Saved links**: each workspace has its own list of links in named groups, separate from its open tabs. Save the current tab or type an address; a link opens as a tab in its workspace.
+- **Archive**: archive a workspace to put it away with its tabs and links; restore it later from the Archived list at the bottom of the side panel.
+- **Import from Workona**: Settings → Import from Workona takes Workona's JSON export and brings over sections, workspaces, tabs, resources (as saved links) and archived workspaces.
 - **Side panel**: workspaces grouped into sections. Drag to reorder, expand a workspace to see its tabs.
 - **Open / Find** (`⌘⇧2`, changeable, can be made global): jump to any workspace or tab, open an address, or search. Type the start of a search engine's name and press `Tab` (`eBa` → `Tab` → query), or use its keyword (`eb vintage lamp`).
 - **Tab suspension**: tabs you haven't looked at for a while are unloaded automatically.
