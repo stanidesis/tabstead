@@ -82,6 +82,8 @@ const CLOUDS = [
   { x: 0.93, y: 0.34, s: 0.9, t: 260 },
 ];
 
+let barnAt = null;
+
 function drawScene() {
   const w = innerWidth;
   const vh = innerHeight;
@@ -187,6 +189,9 @@ function drawScene() {
   const kb = 0.66 * u;
   const hx = Math.max(14, (w - 880) / 2 - 150 * kb) * 0.45; // left of the workspace cards
   const hy = farY(hx + 60 * kb) - 146 * kb;
+  // Where the barn is on the page, for the rancher who lives in it.
+  barnAt = { left: hx - 8 * kb, right: hx + 182 * kb, top: hy - 6 * kb, bottom: hy + 152 * kb, door: { x: hx + 60 * kb, y: hy + 148 * kb, scale: 0.85 * kb } };
+  globalThis.barnAt = barnAt;
   const windowGlow = dark ? "#ffe08a" : c("#ffe9a6");
   const barn = `<g transform="translate(${n(hx)} ${n(hy)}) scale(${n(kb)})">
       <g transform="translate(132 0)" stroke="${INK}" stroke-width="7" stroke-linejoin="round">
@@ -326,6 +331,13 @@ function setAnimals() {
   });
   globalThis.farm = farm;
 }
+
+// A secret: double-click the barn and the rancher comes out after the animals.
+document.addEventListener("dblclick", (e) => {
+  if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
+  if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
+  farm.chase(barnAt.door);
+});
 
 toggle.addEventListener("click", () => {
   localStorage.setItem("tabstead.animals", animalsOn() ? "off" : "on");

@@ -424,6 +424,107 @@ footer button:hover {
   animation: zzz 2.2s ease-out infinite;
 }
 
+/* running from the rancher: the nearer he is, the faster the legs go */
+.animal[data-state="flee"] .l1 {
+  animation: step var(--pace, 0.24s) ease-in-out infinite;
+}
+.animal[data-state="flee"] .l2 {
+  animation: step var(--pace, 0.24s) ease-in-out infinite reverse;
+}
+.animal[data-state="flee"] .whole {
+  animation: bob var(--pace, 0.24s) ease-in-out infinite;
+}
+.animal[data-state="flee"] .eye {
+  animation: none;
+  transform: scale(1.25);
+}
+.animal[data-state="flee"] .head {
+  transform: rotate(-6deg);
+}
+
+/* coming back, carefully */
+.animal[data-state="creep"] .l1 {
+  animation: step 0.9s ease-in-out infinite;
+}
+.animal[data-state="creep"] .l2 {
+  animation: step 0.9s ease-in-out -0.45s infinite;
+}
+.animal[data-state="creep"] .head {
+  transform: rotate(5deg);
+}
+
+/* the rancher */
+.animal.rancher {
+  width: calc(48px * var(--scale, 1));
+  height: calc(64px * var(--scale, 1));
+  pointer-events: none;
+}
+.rancher .arm {
+  transform-box: fill-box;
+}
+.rancher .arm.front {
+  transform-origin: 50% 92%;
+}
+.rancher .arm.back {
+  transform-origin: 50% 8%;
+}
+.rancher .sweat {
+  opacity: 0;
+}
+.rancher[data-state="out"] .l1,
+.rancher[data-state="chase"] .l1 {
+  animation: step 0.26s ease-in-out infinite;
+}
+.rancher[data-state="out"] .l2,
+.rancher[data-state="chase"] .l2 {
+  animation: step 0.26s ease-in-out infinite reverse;
+}
+.rancher[data-state="out"] .whole,
+.rancher[data-state="chase"] .whole {
+  animation: bob 0.26s ease-in-out infinite;
+}
+.rancher[data-state="out"] .arm.front,
+.rancher[data-state="chase"] .arm.front {
+  animation: shake 0.3s ease-in-out infinite alternate;
+}
+.rancher[data-state="out"] .arm.back,
+.rancher[data-state="chase"] .arm.back {
+  animation: step 0.26s ease-in-out infinite;
+}
+.rancher[data-state="tired"] .whole {
+  transform: translateY(1.5px) rotate(7deg);
+}
+.rancher[data-state="tired"] .head {
+  animation: pant 0.5s ease-in-out infinite alternate;
+  transform-origin: 50% 100%;
+}
+.rancher[data-state="tired"] .arm.front,
+.rancher[data-state="back"] .arm.front,
+.rancher[data-state="home"] .arm.front {
+  transform: rotate(168deg);
+}
+.rancher[data-state="tired"] .sweat,
+.rancher[data-state="back"] .sweat {
+  opacity: 1;
+}
+.rancher[data-state="tired"] .brow,
+.rancher[data-state="back"] .brow,
+.rancher[data-state="home"] .brow {
+  opacity: 0;
+}
+.rancher[data-state="back"] .l1,
+.rancher[data-state="home"] .l1 {
+  animation: step 0.7s ease-in-out infinite;
+}
+.rancher[data-state="back"] .l2,
+.rancher[data-state="home"] .l2 {
+  animation: step 0.7s ease-in-out -0.35s infinite;
+}
+@keyframes shake {
+  from { transform: rotate(-22deg); }
+  to { transform: rotate(26deg); }
+}
+
 /* falling, or dangling from your pointer */
 .animal[data-state="fall"] .l1,
 .animal[data-state="held"] .l1 {

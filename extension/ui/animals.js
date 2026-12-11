@@ -4,6 +4,10 @@
 // graze, look at you, hop or nap. You can pick one up and drop it, and
 // double-click one for a young one of its kind.
 //
+// There is also a rancher (chase()): he runs out of the barn after the
+// animals, which bolt for the edges of the page, the faster the nearer he
+// gets. With the field empty he tires and goes back in, and they creep back.
+//
 // The page marks elements animals may stand on with `data-perch`, and gives
 // the shape of the ground as a function of x.
 
@@ -178,6 +182,34 @@ export function draw(kind, skin = "0-plain-nothing") {
   </svg>`;
 }
 
+// The rancher, on a 48×64 frame, facing right, boots on y=62.
+function drawRancher() {
+  const o = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
+  const leg = (x, cls, fill) =>
+    `<g class="leg ${cls}"><rect x="${x}" y="43" width="6.5" height="19" rx="3.2" fill="${fill}" ${o}/><path d="M${x} 57.5 h6.5 v1.3 a3.2 3.2 0 0 1 -6.5 0 z" fill="#5b3216" ${o}/></g>`;
+  return `<svg xmlns="${NS}" viewBox="0 0 48 64" width="48" height="64" aria-hidden="true">
+    <g class="whole">
+      ${leg(15.5, "l2", "#34507c")}${leg(25, "l1", "#3f5c8a")}
+      <g class="arm back"><rect x="11" y="27" width="5.5" height="15" rx="2.7" fill="#b83a24" ${o}/><circle cx="13.7" cy="42" r="2.7" fill="#f2c79b" ${o}/></g>
+      <rect x="13" y="25" width="22" height="23" rx="7.5" fill="#d8432a" ${o}/>
+      <path d="M17.5 31 h13 v17 h-13 z" fill="#3f5c8a" ${o}/><path d="M18.5 31 l-2 -5.5 M29.5 31 l2 -5.5" fill="none" stroke="#3f5c8a" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="19.6" cy="33" r="1" fill="#ffb23e"/><circle cx="28.4" cy="33" r="1" fill="#ffb23e"/>
+      <g class="arm front"><rect x="30.5" y="11" width="5.5" height="18" rx="2.7" fill="#d8432a" ${o}/><circle cx="33.2" cy="11" r="3" fill="#f2c79b" ${o}/></g>
+      <g class="head">
+        <circle cx="25" cy="17" r="9.5" fill="#f2c79b" ${o}/>
+        <circle cx="19.5" cy="20" r="1.9" fill="#ff8fa3" opacity="0.55"/><circle cx="31.5" cy="20" r="1.9" fill="#ff8fa3" opacity="0.55"/>
+        <g class="eye"><circle cx="23" cy="16.5" r="1.5" fill="${INK}"/><circle cx="29.5" cy="16.5" r="1.5" fill="${INK}"/></g>
+        <path class="brow" d="M20.5 13.2 l4 1.6 M32 13.2 l-4 1.6" fill="none" ${o} stroke-width="1.4"/>
+        <path d="M20.5 21.5 q3 -2.4 5.7 0 q2.8 -2.4 5.8 0 q-3 3 -5.8 0.6 q-2.7 2.4 -5.7 -0.6 z" fill="#8a5433" ${o} stroke-width="1.1"/>
+        <path class="sweat" d="M37 14 q2.4 3.6 0 5 q-2.4 -1.4 0 -5 z" fill="#9fd8ff" ${o} stroke-width="0.9"/>
+        <ellipse cx="25" cy="10" rx="15.5" ry="3.6" fill="#b97b40" ${o}/>
+        <path d="M16 10 q-0.5 -10.5 9 -10.5 q9.5 0 9 10.5 z" fill="#d19455" ${o}/>
+        <path d="M16.2 7.6 q8.8 2.6 17.6 0" fill="none" stroke="#6b2647" stroke-width="2.2"/>
+      </g>
+    </g>
+  </svg>`;
+}
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -186,6 +218,8 @@ const GRAVITY = 1500; // px/s²
 const MAX_ANIMALS = 40; // the page stays smooth, and there is room to walk
 const YOUNG = 0.55; // how big a newborn is next to a grown one
 const GROW_SECONDS = 45;
+const SCARE = 460; // px: how near the rancher has to be for an animal to bolt
+const RANCHER = { w: 48, h: 64, scale: 1.12, speed: 175 };
 const W = 64;
 const H = 56;
 
@@ -222,7 +256,8 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     a.bubble.classList.add("show");
   }
 
-  function spawn(kind, { x, y, onGround = false, skin, young = false } = {}) {
+  function spawn(kind, { x, y, onGround = false, skin, young = false, grown } = {}) {
+    grown ??= young ? YOUNG : 1;
     kind ||= pick(SPECIES_NAMES);
     skin ||= pick(skins(kind));
     const species = SPECIES[kind];
@@ -237,8 +272,8 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       kind,
       skin,
       species,
-      grown: young ? YOUNG : 1, // 1 = full size
-      scale: species.scale * (young ? YOUNG : 1),
+      grown, // 1 = full size
+      scale: species.scale * grown,
       lastTap: 0,
       el,
       bubble,
@@ -404,6 +439,8 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       return;
     }
 
+    scare(a);
+
     // Standing on something: stay on it as it moves, fall if it goes away.
     if (a.perch) {
       const p = list.find((q) => q.el === a.perch);
@@ -413,6 +450,17 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
         return setState(a, "fall");
       }
       a.y = p.box.top;
+      if (a.state === "flee") {
+        // Straight off the end of whatever it is standing on.
+        a.x += a.dir * a.pace * dt;
+        if (a.x <= p.box.left + 4 || a.x >= p.box.right - 4) {
+          a.perch = null;
+          a.vx = a.dir * a.pace;
+          a.vy = -140;
+          return setState(a, "fall");
+        }
+        return;
+      }
       if (a.state === "walk") {
         a.x += a.dir * a.species.speed * dt;
         if (a.x <= p.box.left + 6 || a.x >= p.box.right - 6) {
@@ -428,6 +476,28 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
         }
       }
     } else {
+      if (a.state === "flee") {
+        a.x += a.dir * a.pace * dt;
+        a.y = groundY(a.x);
+        if (a.x < -W || a.x > innerWidth + W) {
+          // Gone, for now.
+          fled.push({ kind: a.kind, skin: a.skin, grown: a.grown, side: a.dir });
+          remove(a);
+        }
+        return;
+      }
+      if (a.state === "creep") {
+        a.x += a.dir * Math.max(a.species.speed * 0.6, 24) * dt;
+        a.y = groundY(a.x);
+        if ((a.creepTo - a.x) * a.dir <= 0) {
+          a.creepTo = null;
+          a.landed = a.clock;
+          return setState(a, "walk", rand(1.5, 4));
+        }
+        // Stop and look about before venturing further.
+        if (a.clock >= a.until) setState(a, "look", rand(0.6, 1.3));
+        return;
+      }
       if (a.state === "walk" || a.state === "leave") {
         a.x += a.dir * a.species.speed * (a.state === "leave" ? 1.5 : 1) * dt;
         const half = (W * a.scale) / 2;
@@ -451,7 +521,150 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
 
     if (a.clock >= a.until) {
       if (a.state === "land") return setState(a, "walk", rand(1.5, 5));
+      if (a.creepTo != null) return setState(a, "creep", rand(0.9, 1.8));
       decide(a);
+    }
+  }
+
+  // ---- the rancher -----------------------------------------------------------
+
+  let rancher = null;
+  const fled = []; // the animals that ran off, to come back later
+  let returns = []; // timers for their coming back
+  const hunting = () => !!rancher && (rancher.state === "out" || rancher.state === "chase");
+
+  // The rancher pushes animals away like the wrong end of a magnet: one that
+  // he is coming for bolts for the nearest edge of the page that isn't past
+  // him, and runs faster the nearer he is.
+  function scare(a) {
+    if (!hunting()) {
+      if (a.state === "flee") setState(a, "walk", rand(1, 3)); // he has given up
+      return;
+    }
+    const dx = a.x - rancher.x;
+    const near = Math.abs(dx);
+    if (a.state !== "flee") {
+      const coming = rancher.state === "out" || Math.sign(dx) === rancher.dir || near < 90;
+      if (near > SCARE || !coming) return;
+      a.creepTo = null;
+      setState(a, "flee");
+      say(a, "!");
+      const nearest = a.x < innerWidth / 2 ? -1 : 1;
+      face(a, Math.sign(rancher.x - a.x) === nearest && near < SCARE ? -nearest : nearest);
+    } else if (near < 70 && Math.sign(-dx) === a.dir) {
+      face(a, -a.dir); // he got in the way
+    }
+    const panic = clamp(1 - near / SCARE, 0, 1);
+    a.pace = Math.max(a.species.speed * 2.2, 70) + 300 * panic;
+    const beat = (0.34 - 0.2 * panic).toFixed(1) + "s";
+    if (a.beat !== beat) a.el.style.setProperty("--pace", (a.beat = beat));
+  }
+
+  function rancherSay(text) {
+    rancher.bubble.textContent = text;
+    rancher.bubble.classList.remove("show");
+    void rancher.bubble.offsetWidth;
+    rancher.bubble.classList.add("show");
+  }
+
+  function rancherState(state, seconds) {
+    rancher.state = state;
+    rancher.el.dataset.state = state;
+    rancher.until = seconds ? rancher.clock + seconds : Infinity;
+  }
+
+  // door: where the barn's door is on the page ({ x, y } of its foot) and how
+  // big the rancher is standing in it (scale). False if he is already out.
+  function chase(door) {
+    if (rancher || still) return false;
+    returns.forEach(clearTimeout);
+    returns = [];
+    const el = document.createElement("div");
+    el.className = "animal rancher";
+    el.innerHTML = drawRancher();
+    const bubble = document.createElement("span");
+    bubble.className = "says";
+    el.append(bubble);
+    layer.append(el);
+    const reach = clamp(door.x + 70, 40, innerWidth - 40); // where he gets to the field
+    rancher = { el, bubble, door, reach, x: door.x, y: door.y, scale: door.scale, dir: 1, clock: 0, until: Infinity, state: "out", shout: 1.2 };
+    el.dataset.dir = "right";
+    rancherState("out", 1.5);
+    rancherSay("hey!");
+    return true;
+  }
+
+  // Between the barn door (t = 0) and the field (t = 1): further is smaller.
+  function onPath(t) {
+    const r = rancher;
+    const ease = t * t * (3 - 2 * t);
+    r.x = r.door.x + (r.reach - r.door.x) * ease;
+    r.y = r.door.y + (groundY(r.reach) - r.door.y) * ease;
+    r.scale = r.door.scale + (RANCHER.scale - r.door.scale) * ease;
+  }
+
+  function stepRancher(dt) {
+    const r = rancher;
+    r.clock += dt;
+    if (r.state === "out") {
+      onPath(clamp(1 - (r.until - r.clock) / 1.5, 0, 1));
+      if (r.clock >= r.until) rancherState("chase");
+    } else if (r.state === "chase") {
+      const left = animals.filter((a) => a.state !== "held");
+      if (!left.length) {
+        rancherState("tired", 2.6);
+        rancherSay("phew…");
+      } else {
+        const target = left.reduce((best, a) => (Math.abs(a.x - r.x) < Math.abs(best.x - r.x) ? a : best));
+        if (Math.abs(target.x - r.x) > 6) r.dir = target.x > r.x ? 1 : -1;
+        r.el.dataset.dir = r.dir > 0 ? "right" : "left";
+        r.x = clamp(r.x + r.dir * RANCHER.speed * dt, 24, innerWidth - 24);
+        r.y = groundY(r.x);
+        if (r.clock >= r.shout) {
+          r.shout = r.clock + rand(2.2, 4);
+          rancherSay(pick(["git!", "shoo!", "hyah!", "come back here!"]));
+        }
+      }
+    } else if (r.state === "tired") {
+      if (r.clock >= r.until) rancherState("back");
+    } else if (r.state === "back") {
+      // Trudge to the foot of the path, then up it and in.
+      r.dir = r.reach > r.x ? 1 : -1;
+      r.el.dataset.dir = r.dir > 0 ? "right" : "left";
+      r.x += r.dir * RANCHER.speed * 0.45 * dt;
+      r.y = groundY(r.x);
+      if ((r.reach - r.x) * r.dir <= 0) {
+        r.el.dataset.dir = r.door.x > r.reach ? "right" : "left";
+        rancherState("home", 2.4);
+      }
+    } else if (r.state === "home") {
+      onPath(clamp((r.until - r.clock) / 2.4, 0, 1));
+      if (r.clock >= r.until) {
+        r.el.remove();
+        rancher = null;
+        comeBack();
+        return;
+      }
+    }
+    r.el.style.setProperty("--scale", r.scale.toFixed(3));
+    r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
+  }
+
+  // A little after he is gone, the animals creep back in from where they left.
+  function comeBack() {
+    let wait = 2200;
+    for (const f of fled.splice(0)) {
+      returns.push(
+        setTimeout(() => {
+          if (!running) return;
+          const a = spawn(f.kind, { skin: f.skin, grown: f.grown, x: f.side < 0 ? -W / 2 : innerWidth + W / 2, onGround: true });
+          face(a, -f.side);
+          const reach = rand(70, Math.min(280, innerWidth * 0.3)); // how far in it dares to come
+          a.creepTo = f.side < 0 ? reach : innerWidth - reach;
+          setState(a, "creep", rand(0.9, 1.8));
+        }, wait)
+      );
+      wait += rand(500, 1300);
     }
   }
 
@@ -471,6 +684,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       if (!still) step(a, dt, list);
       else if (!a.perch) a.y = groundY(a.x);
       place(a);
+      if (!animals.includes(a)) continue; // it ran off
       if (a.state === "look" || a.state === "held") {
         // Eyes follow the pointer.
         const dx = pointer.x - a.x;
@@ -483,6 +697,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
         a.el.style.removeProperty("--py");
       }
     }
+    if (rancher) stepRancher(dt);
     requestAnimationFrame(tick);
   }
 
@@ -503,9 +718,17 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
 
   return {
     animals,
+    fled,
     breed,
+    chase,
+    get rancher() {
+      return rancher;
+    },
     stop() {
       running = false;
+      returns.forEach(clearTimeout);
+      rancher?.el.remove();
+      rancher = null;
       removeEventListener("pointermove", onMove);
       for (const a of animals) a.el.remove();
       animals.length = 0;

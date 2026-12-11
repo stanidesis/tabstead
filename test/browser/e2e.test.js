@@ -771,11 +771,17 @@ test("new tab page", async (t) => {
 
     // Double-clicking an animal makes a young one of its kind, which grows up.
     await until(async () => page.evaluate(() => farm.animals.every((a) => a.onGround || !!a.perch)), "the animals to settle");
-    const parent = await page.evaluate(() => {
-      const a = farm.animals.find((x) => x.onGround) || farm.animals[0];
-      a.el.id = "parent";
-      return { kind: a.kind, skin: a.skin };
-    });
+    // One that stands clear of the others, so the clicks land on it.
+    const parent = await until(
+      () =>
+        page.evaluate(() => {
+          const a = farm.animals.find((x) => (x.onGround || x.perch) && farm.animals.every((y) => y === x || Math.hypot(y.x - x.x, y.y - x.y) > 110));
+          if (!a) return null;
+          a.el.id = "parent";
+          return { kind: a.kind, skin: a.skin };
+        }),
+      "an animal standing on its own"
+    );
     assert.match(parent.skin, /^[0-4]-(plain|socks|patch|saddle)-(nothing|bell|bow|flower|bandana|tag)$/);
     assert.equal(await page.locator("#parent").getAttribute("data-skin"), parent.skin);
     const youngOnes = () => page.evaluate(() => farm.animals.filter((a) => a.grown < 1).map((a) => ({ kind: a.kind, grown: a.grown, scale: a.scale, full: a.species.scale })));
@@ -807,6 +813,41 @@ test("new tab page", async (t) => {
     assert.equal(await page.locator(".animal").count(), 0);
     await page.locator("#toggle-animals").click();
     await page.locator(".animal").first().waitFor();
+  });
+
+  await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {
+    await until(
+      async () => page.evaluate(() => farm.animals.length === Math.max(4, Math.min(8, Math.round(innerWidth / 240))) && farm.animals.every((a) => a.onGround || !!a.perch)),
+      "all the animals to have dropped in",
+      30_000
+    );
+    const herd = await page.evaluate(() => farm.animals.map((a) => `${a.kind} ${a.skin}`).sort());
+    // Anywhere else does nothing.
+    await page.mouse.dblclick(5, 5);
+    assert.equal(await page.evaluate(() => farm.rancher), null);
+    const spot = await page.evaluate(() => ({ x: (barnAt.left + barnAt.right) / 2, y: barnAt.top + (barnAt.bottom - barnAt.top) * 0.3 }));
+    await page.mouse.dblclick(spot.x, spot.y);
+    await page.locator(".rancher").waitFor();
+    const start = await page.evaluate(() => ({ state: farm.rancher.state, scale: farm.rancher.scale, x: farm.rancher.x, door: barnAt.door }));
+    assert.equal(start.state, "out");
+    assert.ok(Math.abs(start.x - start.door.x) < 40, "he starts at the barn door");
+    assert.equal(await page.evaluate(() => farm.chase(barnAt.door)), false, "there is only one of him");
+
+    // An animal he is close to runs faster than one he is far from.
+    const paces = await until(async () => {
+      const list = await page.evaluate(() => farm.animals.filter((a) => a.state === "flee").map((a) => ({ near: Math.abs(a.x - farm.rancher?.x), pace: a.pace, extra: a.pace - Math.max(a.species.speed * 2.2, 70) })));
+      return list.length && list;
+    }, "an animal to bolt");
+    for (const a of paces) assert.ok(Math.abs(a.extra - 300 * Math.max(0, 1 - a.near / 460)) < 60, "panic grows as he nears");
+
+    await until(async () => page.evaluate(() => farm.animals.length === 0 && farm.rancher?.state !== "chase"), "the field to empty and the rancher to stop", 60_000);
+    assert.equal(await page.evaluate(() => farm.fled.length), herd.length);
+    await until(async () => page.evaluate(() => farm.rancher === null), "the rancher to go back in", 30_000);
+    assert.equal(await page.locator(".rancher").count(), 0);
+    await until(async () => page.evaluate(() => farm.animals.some((a) => a.state === "creep" || a.creepTo != null)), "an animal to creep back", 15_000);
+    await until(async () => page.evaluate((n) => farm.animals.length === n && farm.animals.every((a) => a.creepTo == null), herd.length), "all of them to be back", 60_000);
+    assert.deepEqual(await page.evaluate(() => farm.animals.map((a) => `${a.kind} ${a.skin}`).sort()), herd, "the same animals as before");
+    assert.ok(await page.evaluate(() => farm.animals.every((a) => a.x > 0 && a.x < innerWidth)));
   });
 
   await t.test("the search box is the same finder, and results load in the tab", async () => {
