@@ -11,7 +11,10 @@
   <body>
     <svg id="scene" aria-hidden="true"></svg>
     <main>
-      <img id="logo" src="logo.svg" alt="TabStead" draggable="false" />
+      <picture>
+        <source srcset="logo.svg" media="(prefers-reduced-motion: reduce)" />
+        <img id="logo" src="logo-animated.svg" alt="TabStead" draggable="false" />
+      </picture>
       <div id="bar" class="search" data-perch>
         <span id="chip" hidden></span>
         <input id="query" type="text" autocomplete="off" spellcheck="false" autofocus placeholder="Search, or find a workspace or tab" />
