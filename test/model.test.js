@@ -322,3 +322,14 @@ test("the moon's phase, the place for a time zone, and the look of the sky", () 
   assert.equal(skyAt(new Date("2026-06-21T09:40:00Z"), "America/New_York").name, "dawn");
   assert.equal(skyAt(new Date("2026-06-22T00:20:00Z"), "America/New_York").name, "dusk");
 });
+
+test("every animal has 120 skins, each drawn differently", async () => {
+  const { SPECIES_NAMES, SKIN_COUNT, skins, draw } = await import("../extension/ui/animals.js");
+  assert.equal(SKIN_COUNT, 120);
+  for (const kind of SPECIES_NAMES) {
+    const all = skins(kind);
+    assert.equal(new Set(all).size, 120, kind);
+    assert.equal(new Set(all.map((skin) => draw(kind, skin))).size, 120, `${kind}: no two skins draw the same`);
+    assert.equal(draw(kind), draw(kind, "0-plain-nothing"));
+  }
+});

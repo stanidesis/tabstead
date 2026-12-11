@@ -769,6 +769,40 @@ test("new tab page", async (t) => {
     await until(async () => page.evaluate(() => farm.animals[0].perch?.id !== "bar" && (farm.animals[0].onGround || !!farm.animals[0].perch)), "it to fall onto something below");
     await page.evaluate(() => (document.getElementById("bar").style.display = ""));
 
+    // Double-clicking an animal makes a young one of its kind, which grows up.
+    await until(async () => page.evaluate(() => farm.animals.every((a) => a.onGround || !!a.perch)), "the animals to settle");
+    const parent = await page.evaluate(() => {
+      const a = farm.animals.find((x) => x.onGround) || farm.animals[0];
+      a.el.id = "parent";
+      return { kind: a.kind, skin: a.skin };
+    });
+    assert.match(parent.skin, /^[0-4]-(plain|socks|patch|saddle)-(nothing|bell|bow|flower|bandana|tag)$/);
+    assert.equal(await page.locator("#parent").getAttribute("data-skin"), parent.skin);
+    const youngOnes = () => page.evaluate(() => farm.animals.filter((a) => a.grown < 1).map((a) => ({ kind: a.kind, grown: a.grown, scale: a.scale, full: a.species.scale })));
+    await page.locator("#parent").click({ force: true });
+    await page.waitForTimeout(700);
+    assert.equal((await youngOnes()).length, 0, "one click makes nothing");
+    await page.locator("#parent").dblclick({ force: true });
+    const [young] = await until(async () => {
+      const list = await youngOnes();
+      return list.length === 1 && list;
+    }, "a young one to appear");
+    assert.equal(young.kind, parent.kind);
+    assert.ok(young.grown < 1 && young.scale < young.full, "it starts small");
+    const later = await until(async () => {
+      const [now] = await youngOnes();
+      return now && now.grown > young.grown && now.grown;
+    }, "it to grow");
+    assert.ok(later <= 1);
+    assert.equal(
+      await page.evaluate(() => {
+        while (farm.animals.length < 40) farm.breed(farm.animals[0]);
+        return farm.breed(farm.animals[0]);
+      }),
+      null,
+      "the herd stops at forty"
+    );
+
     await page.locator("#toggle-animals").click();
     assert.equal(await page.locator(".animal").count(), 0);
     await page.locator("#toggle-animals").click();

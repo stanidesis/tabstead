@@ -1,7 +1,8 @@
 // Farm animals that drop in from the top of the page, land on whatever is
 // below them, and wander about: along the tops of the page's elements, off
 // their edges, and around the field at the bottom. Now and then one stops to
-// graze, look at you, hop or nap. You can pick one up and drop it.
+// graze, look at you, hop or nap. You can pick one up and drop it, and
+// double-click one for a young one of its kind.
 //
 // The page marks elements animals may stand on with `data-perch`, and gives
 // the shape of the ground as a function of x.
@@ -22,12 +23,85 @@ const SPECIES = {
 };
 export const SPECIES_NAMES = Object.keys(SPECIES);
 
-function draw(kind) {
-  const s = SPECIES[kind];
+// No two animals need look alike. A skin is a coat, a marking and something
+// worn: 5 × 4 × 6 = 120 of them per species, so in a herd of sixteen of a kind
+// you can expect to find about one pair of twins.
+const COATS = {
+  sheep: [
+    {},
+    { body: "#f3e6d0", head: "#2f2433", legs: "#2f2433", muzzle: "#4a3a4f" },
+    { body: "#e9e2da", head: "#7a5a48", legs: "#7a5a48", muzzle: "#9a7763" },
+    { body: "#5b4a52", head: "#2a1f2e", legs: "#2a1f2e", muzzle: "#4b3550" },
+    { body: "#fde3c8", head: "#c98f6a", legs: "#c98f6a", muzzle: "#e2b08c" },
+  ],
+  cow: [
+    {},
+    { spots: "#8a5433" },
+    { body: "#f6e3c5", head: "#f6e3c5", legs: "#f6e3c5", spots: "#a8672f" },
+    { body: "#3a2a3d", head: "#3a2a3d", legs: "#3a2a3d", spots: "#fffaf2" },
+    { body: "#d9a36a", head: "#d9a36a", legs: "#d9a36a", spots: "#fff4e2" },
+  ],
+  bull: [
+    {},
+    { body: "#3d2c33", head: "#3d2c33", legs: "#2c1f26" },
+    { body: "#b5653a", head: "#b5653a", legs: "#96502b" },
+    { body: "#d8c3a5", head: "#d8c3a5", legs: "#bfa888", muzzle: "#f3e3c3" },
+    { body: "#6a6570", head: "#6a6570", legs: "#55505b" },
+  ],
+  horse: [
+    {},
+    { body: "#7a4a2b", head: "#7a4a2b", legs: "#5f3820", mane: "#2a1b1e" },
+    { body: "#f1e6d6", head: "#f1e6d6", legs: "#d9cbb6", mane: "#bfae96", muzzle: "#e2c9b0" },
+    { body: "#3b3340", head: "#3b3340", legs: "#2b2530", mane: "#1c0e24", muzzle: "#6a5f70" },
+    { body: "#e8b04a", head: "#e8b04a", legs: "#cf9636", mane: "#fff1d6" },
+  ],
+  dog: [
+    {},
+    { body: "#fff4e2", head: "#fff4e2", legs: "#fff4e2", earColor: "#2a1b2e" },
+    { body: "#8a5433", head: "#8a5433", legs: "#8a5433", earColor: "#5b3216", muzzle: "#e9c9a0" },
+    { body: "#4a4350", head: "#4a4350", legs: "#4a4350", earColor: "#2a1f2e", muzzle: "#d8cfc4" },
+    { body: "#f5d9b0", head: "#f5d9b0", legs: "#f5d9b0", earColor: "#d19455" },
+  ],
+  pig: [
+    {},
+    { body: "#fcd0c0", head: "#fcd0c0", legs: "#f0b3a0", muzzle: "#f29a8a" },
+    { body: "#5a4650", head: "#5a4650", legs: "#473640", muzzle: "#8a6a78" },
+    { body: "#d98f6a", head: "#d98f6a", legs: "#c2784f", muzzle: "#eaa98a" },
+    { body: "#f9c6d8", head: "#f9c6d8", legs: "#f2a8c2", muzzle: "#ef8fb0" },
+  ],
+  goat: [
+    {},
+    { body: "#fffaf2", head: "#fffaf2", legs: "#ece2d2" },
+    { body: "#a8825f", head: "#a8825f", legs: "#8d6a4a", muzzle: "#e9d5b8" },
+    { body: "#4f4650", head: "#4f4650", legs: "#3d353f", muzzle: "#cfc5b6" },
+    { body: "#d6b48c", head: "#d6b48c", legs: "#bf9a70" },
+  ],
+};
+const MARKINGS = ["plain", "socks", "patch", "saddle"];
+const WEARS = ["nothing", "bell", "bow", "flower", "bandana", "tag"];
+export const SKIN_COUNT = COATS.sheep.length * MARKINGS.length * WEARS.length;
+
+// A skin is written "coat-marking-wear", e.g. "2-socks-bell"; "0-plain-nothing"
+// is the animal as first drawn.
+export function skins(kind) {
+  return COATS[kind].flatMap((_, coat) => MARKINGS.flatMap((marking) => WEARS.map((wear) => `${coat}-${marking}-${wear}`)));
+}
+
+function light(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.45;
+}
+
+export function draw(kind, skin = "0-plain-nothing") {
+  const [coat, marking, wear] = skin.split("-");
+  const s = { ...SPECIES[kind], ...COATS[kind][Number(coat)] };
+  // Markings are a shade off the coat: darker on a light coat, paler on a dark one.
+  const mark = light(s.body) ? `color-mix(in srgb, ${s.body} 58%, ${INK})` : `color-mix(in srgb, ${s.body} 45%, #fff4e2)`;
   const legH = s.tall ? 17 : 13;
   const legY = 54 - legH;
   const o = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
-  const leg = (x, cls, fill) => `<rect class="leg ${cls}" x="${x}" y="${legY}" width="6" height="${legH}" rx="3" fill="${fill}" ${o}/>`;
+  const sock = (x) => (marking === "socks" ? `<path d="M${x} 48.5 h6 v2.5 a3 3 0 0 1 -6 0 z" fill="${mark}" ${o}/>` : "");
+  const leg = (x, cls, fill) => `<g class="leg ${cls}"><rect x="${x}" y="${legY}" width="6" height="${legH}" rx="3" fill="${fill}" ${o}/>${sock(x)}</g>`;
   const far = `color-mix(in srgb, ${s.legs} 78%, ${INK})`;
   const by = s.tall ? 27 : 31; // body centre
 
@@ -47,6 +121,7 @@ function draw(kind) {
   const spots = s.spots
     ? `<g clip-path="url(#b-${kind})"><ellipse cx="22" cy="${by - 7}" rx="7" ry="5.5" fill="${s.spots}"/><ellipse cx="36" cy="${by + 6}" rx="8" ry="5" fill="${s.spots}"/><circle cx="14" cy="${by + 6}" r="4" fill="${s.spots}"/></g>`
     : "";
+  const saddle = marking === "saddle" ? `<g clip-path="url(#b-${kind})"><ellipse cx="29" cy="${by - 10}" rx="13" ry="8.5" fill="${mark}"/></g>` : "";
 
   const hy = s.tall ? 15 : 20; // head centre
   const ears = {
@@ -69,6 +144,18 @@ function draw(kind) {
     (s.ring ? `<path d="M47.5 ${hy + 8} a2.6 2.6 0 0 0 5 0" fill="none" stroke="#ffb23e" stroke-width="1.6" stroke-linecap="round"/>` : "") +
     (s.beard ? `<path d="M47 ${hy + 9} q3 7 6 0 z" fill="${s.muzzle}" ${o}/>` : "") +
     (s.tongue ? `<path class="tongue" d="M49 ${hy + 8} q1.5 5 3 0 z" fill="#f47c8e" ${o} stroke-width="1"/>` : "");
+  const patch = marking === "patch" ? `<path d="M59 ${hy - 4} q-4 -8 -10 -6 q1 7 6 8 z" fill="${mark}"/>` : "";
+  // Worn round the neck (drawn under the muzzle) or on the head (drawn over it).
+  const neck = {
+    bell: `<path d="M42.5 ${hy + 7.5} q7.5 5 15 0" fill="none" stroke="#e2522f" stroke-width="2.4" stroke-linecap="round"/><circle cx="50" cy="${hy + 12.5}" r="2.7" fill="#ffb23e" ${o} stroke-width="1.2"/>`,
+    bandana: `<path d="M42 ${hy + 7} q8 5 16 0 l-8 10 z" fill="#4a2466" ${o}/>`,
+  }[wear] || "";
+  const petals = [0, 72, 144, 216, 288].map((d) => `<circle cx="${58.5 + 2.7 * Math.cos((d * Math.PI) / 180)}" cy="${hy - 8 + 2.7 * Math.sin((d * Math.PI) / 180)}" r="2" fill="#fff4e2" ${o} stroke-width="0.9"/>`).join("");
+  const worn = {
+    bow: `<path d="M50 ${hy - 10.5} l-6.5 -4 v8 z M50 ${hy - 10.5} l6.5 -4 v8 z" fill="#e2522f" ${o} stroke-width="1.2"/><circle cx="50" cy="${hy - 10.5}" r="1.9" fill="#ffb23e" ${o} stroke-width="1"/>`,
+    flower: `${petals}<circle cx="58.5" cy="${hy - 8}" r="1.7" fill="#ffb23e" ${o} stroke-width="0.9"/>`,
+    tag: `<rect x="36.2" y="${hy - 2.5}" width="4.4" height="5.6" rx="1.2" fill="#ffb23e" ${o} stroke-width="1.1"/>`,
+  }[wear] || "";
   const eye = (x) =>
     `<g class="eye"><circle cx="${x}" cy="${hy - 1.5}" r="2.6" fill="#fff" ${o} stroke-width="1"/><circle class="pupil" cx="${x}" cy="${hy - 1.5}" r="1.5" fill="${INK}"/></g>`;
 
@@ -77,15 +164,15 @@ function draw(kind) {
     <g class="whole">
       ${leg(16, "l2", far)}${leg(37, "l1", far)}
       <g class="tail">${tail}</g>
-      ${body}${spots}
+      ${body}${spots}${saddle}
       ${leg(21, "l1", s.legs)}${leg(42, "l2", s.legs)}
       <g class="head">
         ${mane}${ears}${horns}
         <circle cx="50" cy="${hy}" r="10.5" fill="${s.head}" ${o}/>
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="${s.spots}"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
-        ${forelock}${eye(46)}${eye(54)}
-        ${muzzle}${extras}
+        ${patch}${forelock}${eye(46)}${eye(54)}
+        ${neck}${muzzle}${extras}${worn}
       </g>
     </g>
   </svg>`;
@@ -96,6 +183,9 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const GRAVITY = 1500; // px/s²
+const MAX_ANIMALS = 40; // the page stays smooth, and there is room to walk
+const YOUNG = 0.55; // how big a newborn is next to a grown one
+const GROW_SECONDS = 45;
 const W = 64;
 const H = 56;
 
@@ -132,19 +222,24 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     a.bubble.classList.add("show");
   }
 
-  function spawn(kind, { x, y, onGround = false } = {}) {
+  function spawn(kind, { x, y, onGround = false, skin, young = false } = {}) {
     kind ||= pick(SPECIES_NAMES);
+    skin ||= pick(skins(kind));
     const species = SPECIES[kind];
     const el = document.createElement("div");
     el.className = `animal ${kind}`;
-    el.innerHTML = draw(kind);
+    el.dataset.skin = skin;
+    el.innerHTML = draw(kind, skin);
     const bubble = document.createElement("span");
     bubble.className = "says";
     el.append(bubble);
-    el.style.setProperty("--scale", species.scale);
     const a = {
       kind,
+      skin,
       species,
+      grown: young ? YOUNG : 1, // 1 = full size
+      scale: species.scale * (young ? YOUNG : 1),
+      lastTap: 0,
       el,
       bubble,
       x: x ?? rand(40, innerWidth - 40),
@@ -159,6 +254,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       landed: 0,
       state: "fall",
     };
+    el.style.setProperty("--scale", a.scale.toFixed(3));
     face(a, Math.random() < 0.5 ? 1 : -1);
     if (onGround) {
       a.y = groundY(a.x);
@@ -180,7 +276,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
   }
 
   function place(a) {
-    const s = a.species.scale;
+    const s = a.scale;
     a.el.style.transform = `translate(${a.x - (W * s) / 2}px, ${a.y - H * s}px)`;
   }
 
@@ -193,13 +289,16 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     a.perch = null;
     a.onGround = false;
     setState(a, "held");
-    const s = a.species.scale;
+    const s = a.scale;
+    const down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    let moved = 0;
     const grip = { dx: a.x - e.clientX, dy: a.y - e.clientY };
     let track = { x: e.clientX, y: e.clientY, t: performance.now(), vx: 0, vy: 0 };
     const move = (ev) => {
       const now = performance.now();
       const dt = Math.max(1, now - track.t) / 1000;
       track = { x: ev.clientX, y: ev.clientY, t: now, vx: (ev.clientX - track.x) / dt, vy: (ev.clientY - track.y) / dt };
+      moved = Math.max(moved, Math.hypot(ev.clientX - down.x, ev.clientY - down.y));
       a.x = clamp(ev.clientX + grip.dx, (W * s) / 2, innerWidth - (W * s) / 2);
       a.y = ev.clientY + grip.dy;
       place(a);
@@ -211,10 +310,33 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       a.vx = clamp(track.vx * 0.6, -700, 700);
       a.vy = clamp(track.vy * 0.6, -900, 900);
       setState(a, "fall");
+      // A quick press without dragging is a click; two of them make a young one.
+      const now = performance.now();
+      if (moved > 6 || now - down.t > 350) return (a.lastTap = 0);
+      a.vx = 0;
+      a.vy = 0;
+      if (now - a.lastTap < 500) {
+        a.lastTap = 0;
+        breed(a);
+      } else a.lastTap = now;
     };
     a.el.addEventListener("pointermove", move);
     a.el.addEventListener("pointerup", drop);
     a.el.addEventListener("pointercancel", drop);
+  }
+
+  // A young one of the same kind hops out beside its parent, in a skin of its
+  // own, and grows up over the next while.
+  function breed(a) {
+    if (animals.length >= MAX_ANIMALS) {
+      say(a, "no room!");
+      return null;
+    }
+    say(a, "♥");
+    const young = spawn(a.kind, { x: clamp(a.x - a.dir * 14, 30, innerWidth - 30), y: a.y - 4, young: true });
+    young.vy = -rand(240, 340);
+    young.vx = -a.dir * rand(30, 90);
+    return young;
   }
 
   // ---- behaviour -------------------------------------------------------------
@@ -258,7 +380,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       a.vy = Math.min(a.vy + GRAVITY * dt, 950);
       a.y += a.vy * dt;
       a.x += a.vx * dt;
-      const half = (W * a.species.scale) / 2;
+      const half = (W * a.scale) / 2;
       if (a.x < half || a.x > innerWidth - half) {
         a.x = clamp(a.x, half, innerWidth - half);
         a.vx *= -0.5;
@@ -308,7 +430,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     } else {
       if (a.state === "walk" || a.state === "leave") {
         a.x += a.dir * a.species.speed * (a.state === "leave" ? 1.5 : 1) * dt;
-        const half = (W * a.species.scale) / 2;
+        const half = (W * a.scale) / 2;
         if (a.state === "leave") {
           if (a.x < -W || a.x > innerWidth + W) {
             remove(a);
@@ -341,13 +463,18 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     const list = perches();
     for (const a of [...animals]) {
       a.stay ??= rand(45, 110);
+      if (a.grown < 1 && !still) {
+        a.grown = Math.min(1, a.grown + ((1 - YOUNG) * dt) / GROW_SECONDS);
+        a.scale = a.species.scale * a.grown;
+        a.el.style.setProperty("--scale", a.scale.toFixed(3));
+      }
       if (!still) step(a, dt, list);
       else if (!a.perch) a.y = groundY(a.x);
       place(a);
       if (a.state === "look" || a.state === "held") {
         // Eyes follow the pointer.
         const dx = pointer.x - a.x;
-        const dy = pointer.y - (a.y - 34 * a.species.scale);
+        const dy = pointer.y - (a.y - 34 * a.scale);
         const d = Math.hypot(dx, dy) || 1;
         a.el.style.setProperty("--px", ((dx / d) * 1.1 * a.dir).toFixed(2) + "px");
         a.el.style.setProperty("--py", ((dy / d) * 1.1).toFixed(2) + "px");
@@ -376,6 +503,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
 
   return {
     animals,
+    breed,
     stop() {
       running = false;
       removeEventListener("pointermove", onMove);
