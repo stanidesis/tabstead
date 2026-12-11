@@ -21,6 +21,13 @@ function startSite() {
       hits.push(name);
       res.writeHead(200, { "content-type": "text/html" });
       const html = `<!doctype html><title>Page ${name}</title><h1>${name}</h1>`;
+      // A "hop" page sends the browser on at once, the way sign-in checks do.
+      if (name.startsWith("hop")) return res.end(`<!doctype html><title>Hop</title><script>location.replace("/heavy-after-${name}")</script>`);
+      // A "stuck" page never finishes arriving.
+      if (name.startsWith("stuck")) {
+        res.write(html + " ".repeat(2048));
+        return void setTimeout(() => res.end(), 60_000).unref();
+      }
       if (!name.startsWith("heavy")) return res.end(html);
       // A "heavy" page arrives in two parts like a real one, the second with a
       // script, so a test can tell whether the page got to run.
@@ -1144,6 +1151,34 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  await t.test("tabs that are sent on to another page as they open still end up asleep", async () => {
+    const wsId = await b.call("createWorkspace", { name: "Hops", open: false });
+    const urls = ["plain-first", "hop-1", "hop-2", "hop-3"].map(site.page);
+    await b.evaluate(
+      async ([wsId, urls]) => {
+        const rec = await self.tabstead.store.getRec(wsId);
+        const tabs = urls.map((url, i) => ({ url, title: `Kept title ${i}` }));
+        await self.tabstead.store.saveRec({ ...rec, data: { ...rec.data, tabs, activeUrl: urls[0] } });
+      },
+      [wsId, urls]
+    );
+    await b.call("open", { wsId, windowId: win.id, newWindow: true });
+    const hops = async () => {
+      const windowId = Number(Object.entries((await b.state()).bindings).find(([, id]) => id === wsId)[0]);
+      return (await b.evaluate((id) => chrome.tabs.query({ windowId: id }), windowId)).sort((x, y) => x.index - y.index);
+    };
+    await until(async () => (await hops()).filter((x) => x.discarded).length === 3, "all three to be asleep", 12_000);
+    const tabs = await hops();
+    for (const tab of tabs.slice(1)) {
+      assert.match(tab.favIconUrl || "", /^data:image\/png;base64,|icons\/asleep\.png$/, `a sleeping icon on ${tab.url}`);
+      assert.equal(tab.title.startsWith("Kept title"), true, `the kept title on ${tab.url}, not “${tab.title}”`);
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.deepEqual(site.hits.filter((x) => x.startsWith("script-of-heavy-after-hop")), [], "the pages they were sent to never ran");
+    assert.deepEqual((await b.state()).workspaces[wsId].tabs.map((x) => x.url), urls, "and the saved addresses are unchanged");
+    await b.evaluate((id) => chrome.windows.remove(id), tabs[0].windowId);
+  });
+
   await t.test("a tab that is put to sleep gets a sleeping favicon, and its own back when woken", async () => {
     await until(async () => {
       const tabs = await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: false }), win.id);
@@ -1180,6 +1215,20 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     const [tab] = (await b.evaluate((windowId) => chrome.tabs.query({ windowId }), win.id)).filter((x) => x.url === url);
     assert.equal(tab.discarded, true);
     assert.match(tab.favIconUrl || "", /^data:image\/png;base64,|icons\/asleep\.png$/, "and shows the sleeping icon");
+    await b.evaluate((id) => chrome.tabs.remove(id), tab.id);
+  });
+
+  await t.test("a tab that never finishes loading is unloaded all the same, with the moon", async () => {
+    const url = site.page("stuck-forever");
+    const id = await b.evaluate(([windowId, url]) => chrome.tabs.create({ windowId, url, active: false }).then((x) => x.id), [win.id, url]);
+    await until(async () => (await b.evaluate((id) => chrome.tabs.get(id), id)).url === url, "the page to start arriving");
+    assert.ok((await b.call("suspendOthers")) >= 1);
+    const [tab] = (await b.evaluate((windowId) => chrome.tabs.query({ windowId }), win.id)).filter((x) => x.url === url);
+    assert.equal(tab.discarded, true, "not left spinning");
+    assert.equal(tab.title, "Page stuck-forever");
+    assert.match(tab.favIconUrl || "", /^data:image\/png;base64,|icons\/asleep\.png$/);
+    const log = await b.call("sleepLog");
+    assert.ok(log.some((x) => x.path === "suspend others, still loading" && x.outcome.startsWith("asleep with moon")), JSON.stringify(log.slice(-3)));
     await b.evaluate((id) => chrome.tabs.remove(id), tab.id);
   });
 });

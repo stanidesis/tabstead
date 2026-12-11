@@ -171,39 +171,80 @@ async function wearIcon(tabId, icon) {
   return false;
 }
 
+// A short record of what happened to each tab, for when something looks
+// wrong: Settings can copy it.
+const LOG_MAX = 300;
+async function note(tab, path, outcome, started) {
+  let host = "";
+  try {
+    host = new URL(tab.url || tab.pendingUrl || "").hostname;
+  } catch {
+    // no address
+  }
+  const entry = { at: new Date().toISOString(), host, path, outcome, ms: Date.now() - started };
+  await sessUpdate("sleeplog", (list) => [...(Array.isArray(list) ? list : []), entry].slice(-LOG_MAX)).catch(() => {});
+}
+
+export async function sleepLog() {
+  return (await chrome.storage.session.get("sleeplog")).sleeplog || [];
+}
+
 // Unload a tab, sleeping icon first. Returns the tab as chrome.tabs.discard
-// does. A tab is never unloaded while it is still loading (the tab strip
-// would be left showing a stuck spinner): it is given `wait` ms to finish,
-// and is left alone if it doesn't.
-export async function putToSleep(tab, { wait = 0 } = {}) {
+// does. A tab that is still loading is given `wait` ms to finish; if it
+// hasn't by then, its page is emptied and it is unloaded anyway (it loads
+// afresh when woken). `path` says who asked, for the record.
+export async function putToSleep(tab, { wait = 0, path = "sleep" } = {}) {
+  const started = Date.now();
+  if (tab.active) throw new Error("The tab is in use.");
+  const canTouch = (t) => chrome.scripting && /^https?:/i.test(t.url || "");
   if (!loaded(tab)) {
-    tab = await waitTab(tab.id, loaded, wait);
-    if (!tab) throw new Error("The tab is still loading.");
+    const done = await waitTab(tab.id, loaded, wait);
+    if (!done) {
+      const now = await chrome.tabs.get(tab.id);
+      if (now.active) throw new Error("The tab is in use.");
+      if (now.discarded) return now;
+      if (canTouch(now)) {
+        const own = (await isSleepingIcon(now.favIconUrl)) ? "" : now.favIconUrl || "";
+        const icon = await sleepingIcon([browserIcon(now.url), now.favIconUrl]);
+        try {
+          return await sleepEarly(now.id, { title: now.title || "", icon, favIconUrl: own, path: `${path}, still loading` });
+        } catch {
+          // couldn't be emptied; unloaded as it is, below
+        }
+      }
+      const again = await chrome.tabs.get(tab.id);
+      if (again.active) throw new Error("The tab is in use.");
+      const after = again.discarded ? again : await chrome.tabs.discard(tab.id);
+      await note(again, path, "unloaded while loading, no moon", started);
+      return after;
+    }
+    tab = done;
   }
   const own = (await isSleepingIcon(tab.favIconUrl)) ? "" : tab.favIconUrl || "";
   let marked = false;
   try {
-    if (chrome.scripting && /^https?:/i.test(tab.url || "")) {
+    if (canTouch(tab)) {
       const icon = await sleepingIcon([browserIcon(tab.url), tab.favIconUrl]);
       marked = tab.favIconUrl === icon || (await wearIcon(tab.id, icon));
     }
   } catch {
     // a page we can't touch (the web store, a PDF…)
   }
-  const undo = () => marked && own && chrome.scripting.executeScript({ target: { tabId: tab.id }, func: setIcon, args: [own] }).catch(() => {});
   try {
     const now = await chrome.tabs.get(tab.id);
     if (now.active) throw new Error("The tab is in use.");
-    if (!loaded(now) && !(await waitTab(tab.id, loaded, 5000))) throw new Error("The tab is still loading.");
     const after = await chrome.tabs.discard(tab.id);
     if (marked) {
       await sessUpdate("asleep", (m) => {
         m[after?.id ?? tab.id] = own;
       });
     }
+    await note(tab, path, marked ? "asleep with moon" : "asleep, moon did not take", started);
     return after;
   } catch (err) {
-    undo(); // still awake after all: give it its own icon back
+    // still awake after all: give it its own icon back
+    if (marked && own) chrome.scripting.executeScript({ target: { tabId: tab.id }, func: setIcon, args: [own] }).catch(() => {});
+    await note(tab, path, `left awake: ${err.message}`, started);
     throw err;
   }
 }
@@ -234,18 +275,48 @@ export function sleepingIconFor(url, favIconUrl) {
   return sleepingIcon([favIconUrl, browserIcon(url)]).catch(() => sleepingIcon([]));
 }
 
-// Unload a tab whose page has only started loading, wearing its saved title
-// and a sleeping icon. Throws (with the real page loading again) where that
-// can't be done.
-export async function sleepEarly(tabId, { title, icon, favIconUrl }) {
-  const [done] = await chrome.scripting.executeScript({ target: { tabId }, func: dress, args: [title || "", icon], injectImmediately: true });
-  if (!done?.result) throw new Error("The page could not be dressed.");
+// Empty the tab's page and wait until it sits still wearing the title and
+// icon. A page may already have sent the browser on to another address (a
+// sign-in check, say); that page is emptied in turn when it arrives. Returns
+// whether the tab shows the sleeping icon.
+async function settle(tabId, title, icon) {
+  const here = (t) => !t.pendingUrl && /^https?:/i.test(t.url || "");
+  for (let round = 0; round < 6; round++) {
+    const { url } = await chrome.tabs.get(tabId);
+    const moved = (t) => !!t.pendingUrl || t.url !== url; // the next page is on its way, or here
+    let done;
+    try {
+      [done] = await chrome.scripting.executeScript({ target: { tabId }, func: dress, args: [title || "", icon], injectImmediately: true });
+    } catch (err) {
+      // "Frame was removed": the page was replaced under us by the next one. Go round again.
+      if (!/removed|detached|navigat/i.test(err.message)) throw err;
+      if (!(await waitTab(tabId, here, 8000))) break;
+      continue;
+    }
+    if (!done?.result) throw new Error("The page could not be emptied.");
+    const wearing = (t) => loaded(t) && t.favIconUrl === icon;
+    const tab = (await waitTab(tabId, (t) => moved(t) || wearing(t), 1200)) || (await chrome.tabs.get(tabId));
+    if (tab.active) throw new Error("You got there first.");
+    if (!moved(tab)) {
+      let marked = wearing(tab);
+      if (!marked && loaded(tab)) marked = await wearIcon(tabId, icon).catch(() => false);
+      // Still for a moment? Then nothing else is on its way.
+      if (!(await waitTab(tabId, (t) => moved(t) || !loaded(t), 250))) return marked;
+    }
+    if (!(await waitTab(tabId, here, 8000))) break;
+  }
+  return false;
+}
+
+// Unload a tab whose page is still arriving, wearing its saved title and a
+// sleeping icon. Throws (with the real page loading again) where the page
+// can't be touched or you went to the tab meanwhile.
+export async function sleepEarly(tabId, { title, icon, favIconUrl, path = "switch" }) {
+  const started = Date.now();
+  const before = await chrome.tabs.get(tabId).catch(() => ({}));
   try {
-    // Unloaded only once the emptied page has finished and shows our icon.
-    let marked = !!(await waitTab(tabId, (tab) => loaded(tab) && tab.favIconUrl === icon, 1200));
-    if (!marked) marked = await wearIcon(tabId, icon).catch(() => false);
-    const tab = await waitTab(tabId, loaded, 3000);
-    if (!tab) throw new Error("The tab is still loading.");
+    const marked = await settle(tabId, title, icon);
+    const tab = await chrome.tabs.get(tabId);
     if (tab.active) throw new Error("You got there first.");
     const after = await chrome.tabs.discard(tabId);
     if (!after?.discarded) throw new Error("The tab could not be unloaded.");
@@ -254,10 +325,12 @@ export async function sleepEarly(tabId, { title, icon, favIconUrl }) {
         m[after.id] = favIconUrl || "";
       });
     }
+    await note(tab, path, marked ? "asleep with moon, before its page ran" : "asleep, moon did not take", started);
     return after;
   } catch (err) {
     // It is showing the emptied page: bring the real one back.
     await chrome.tabs.reload(tabId).catch(() => {});
+    await note(before, path, `could not be put to sleep early: ${err.message}`, started);
     throw err;
   }
 }

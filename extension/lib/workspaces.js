@@ -28,7 +28,7 @@ import {
 } from "./model.js";
 
 const BUSY_TTL_MS = 30_000;
-const LAZY_TIMEOUT_MS = 20_000;
+const LAZY_TIMEOUT_MS = 10_000;
 
 // Set by background.js.
 export const hooks = {
@@ -287,7 +287,7 @@ function lazyDiscard(tabId, saved) {
   // Otherwise the page has to load once, for its title; then it is unloaded.
   committed(tabId)
     .then(() => chrome.tabs.get(tabId))
-    .then((tab) => (tab.active || tab.discarded ? null : putToSleep(tab, { wait: LAZY_TIMEOUT_MS })))
+    .then((tab) => (tab.active || tab.discarded ? null : putToSleep(tab, { wait: LAZY_TIMEOUT_MS, path: "switch, slow way" })))
     .then((after) => after && after.id !== tabId && moveIntended(tabId, after.id))
     .catch(() => {
       // gone, in use, or never finished loading: left as it is

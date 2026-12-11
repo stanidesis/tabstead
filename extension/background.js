@@ -6,7 +6,7 @@ import * as store from "./lib/store.js";
 import * as ws from "./lib/workspaces.js";
 import { login, logout, syncNow } from "./lib/sync.js";
 import { suspendOthers, sweep } from "./lib/suspend.js";
-import { forgetAsleep, movedAsleep, wokeUp } from "./lib/asleep.js";
+import { forgetAsleep, movedAsleep, sleepLog, wokeUp } from "./lib/asleep.js";
 import { syncNames } from "./lib/namer.js";
 import { SETTINGS_ID, savableUrl } from "./lib/model.js";
 import { readWorkona } from "./lib/workona.js";
@@ -286,6 +286,7 @@ const api = {
 
   renameWorkspace: ({ wsId, name }) => store.locked(() => ws.renameWorkspace(wsId, name)),
   setWorkspaceIcon: ({ wsId, icon }) => store.locked(() => ws.setWorkspaceIcon(wsId, icon)),
+  sleepLog: () => sleepLog(),
   nameIcons: () => store.locked(() => ws.adoptNameIcons({ all: true })),
   deleteWorkspace: ({ wsId }) => store.locked(() => ws.deleteWorkspace(wsId)),
   closeWorkspace: ({ wsId }) => store.locked(() => ws.closeWorkspace(wsId)),

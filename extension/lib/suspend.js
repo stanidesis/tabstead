@@ -44,12 +44,12 @@ export async function sweep() {
   if (minutes <= 0) return 0;
   const cutoff = Date.now() - minutes * 60_000;
   const tabs = await chrome.tabs.query({ discarded: false, active: false });
-  return discardAll(tabs.filter((t) => !isExempt(t, settings) && t.status === "complete" && (t.lastAccessed || 0) < cutoff));
+  return discardAll(tabs.filter((t) => !isExempt(t, settings) && t.status === "complete" && (t.lastAccessed || 0) < cutoff), { path: "timer" });
 }
 
 export async function suspendOthers() {
   const settings = await getSettings();
   const tabs = await chrome.tabs.query({ discarded: false, active: false });
-  // Tabs that are still loading get a while to finish; ones that don't are left awake.
-  return discardAll(tabs.filter((t) => !isExempt(t, settings)), { wait: 10_000 });
+  // Tabs that are still loading get a moment to finish, then are unloaded regardless.
+  return discardAll(tabs.filter((t) => !isExempt(t, settings)), { wait: 3000, path: "suspend others" });
 }

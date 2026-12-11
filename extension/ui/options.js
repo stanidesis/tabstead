@@ -209,6 +209,16 @@ $("site-access-allow").addEventListener("click", async () => {
 });
 checkSiteAccess();
 
+$("sleep-log").addEventListener("click", async () => {
+  const log = await send("sleepLog");
+  const { version } = chrome.runtime.getManifest();
+  const access = await chrome.permissions.contains(ALL_SITES);
+  const lines = log.map((x) => `${x.at.slice(11, 23)}  ${String(x.ms).padStart(5)} ms  ${x.path.padEnd(30)}  ${x.outcome}  (${x.host})`);
+  const text = [`TabStead ${version}, site access ${access ? "allowed" : "NOT allowed"}, ${log.length} entries`, ...lines].join("\n");
+  await navigator.clipboard.writeText(text);
+  $("sleep-log-result").textContent = `Copied ${log.length} entries.`;
+});
+
 $("name-icons").addEventListener("click", async () => {
   const out = $("name-icons-result");
   try {
