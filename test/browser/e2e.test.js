@@ -1097,4 +1097,18 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     await until(async () => (await b.evaluate((id) => chrome.tabs.get(id), woken.id)).favIconUrl !== sleeping, "the sleeping icon to go away");
     assert.deepEqual(errors, []);
   });
+
+  await t.test("a tab that is still loading is not unloaded until it has finished", async () => {
+    // TABSTEAD-ASLEEP-LOADING
+    const url = site.page("heavy-wait");
+    const id = await b.evaluate(([windowId, url]) => chrome.tabs.create({ windowId, url, active: false }).then((x) => x.id), [win.id, url]);
+    await until(async () => (await b.evaluate((id) => chrome.tabs.get(id), id)).url === url, "the page to start arriving");
+    assert.equal((await b.evaluate((id) => chrome.tabs.get(id), id)).status, "loading");
+    assert.ok((await b.call("suspendOthers")) >= 1);
+    assert.ok(site.hits.includes("script-of-heavy-wait"), "it was allowed to finish loading first");
+    const [tab] = (await b.evaluate((windowId) => chrome.tabs.query({ windowId }), win.id)).filter((x) => x.url === url);
+    assert.equal(tab.discarded, true);
+    assert.match(tab.favIconUrl || "", /^data:image\/png;base64,|icons\/asleep\.png$/, "and shows the sleeping icon");
+    await b.evaluate((id) => chrome.tabs.remove(id), tab.id);
+  });
 });

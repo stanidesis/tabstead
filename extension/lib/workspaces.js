@@ -28,7 +28,7 @@ import {
 } from "./model.js";
 
 const BUSY_TTL_MS = 30_000;
-const LAZY_TIMEOUT_MS = 8_000;
+const LAZY_TIMEOUT_MS = 20_000;
 
 // Set by background.js.
 export const hooks = {
@@ -284,32 +284,14 @@ function lazyDiscard(tabId, saved) {
     startAsleep(tabId, saved).catch(() => lazyDiscard(tabId));
     return;
   }
-  let done = false;
-  const finish = async () => {
-    if (done) return;
-    done = true;
-    chrome.tabs.onUpdated.removeListener(onUpdated);
-    clearTimeout(timer);
-    try {
-      const tab = await chrome.tabs.get(tabId);
-      if (tab.active || tab.discarded) return;
-      const after = await putToSleep(tab);
-      if (after && after.id !== tabId) await moveIntended(tabId, after.id);
-    } catch {
-      // tab is gone
-    }
-  };
-  const onUpdated = (id, info) => {
-    if (id !== tabId) return;
-    if ((info.title && !looksLikeUrl(info.title)) || info.status === "complete") finish();
-  };
-  chrome.tabs.onUpdated.addListener(onUpdated);
-  const timer = setTimeout(finish, LAZY_TIMEOUT_MS);
-  // It may have loaded already.
-  chrome.tabs.get(tabId).then(
-    (tab) => ((tab.title && !looksLikeUrl(tab.title)) || (tab.status === "complete" && savableUrl(tab.url))) && finish(),
-    () => finish()
-  );
+  // Otherwise the page has to load once, for its title; then it is unloaded.
+  committed(tabId)
+    .then(() => chrome.tabs.get(tabId))
+    .then((tab) => (tab.active || tab.discarded ? null : putToSleep(tab, { wait: LAZY_TIMEOUT_MS })))
+    .then((after) => after && after.id !== tabId && moveIntended(tabId, after.id))
+    .catch(() => {
+      // gone, in use, or never finished loading: left as it is
+    });
 }
 
 export async function moveIntended(fromTabId, toTabId) {

@@ -47,10 +47,13 @@ async function plainIcon() {
   return (plainUrl = await toDataUrl(canvas));
 }
 
+// Is this already one of our sleeping icons? The browser may hand it back
+// scaled, so the badge is recognised by colour in three places, with slack.
 function isOurs(ctx) {
   const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
-  const [r, g, b, a] = at(45, 61);
-  return a === 255 && r === NIGHT[0] && g === NIGHT[1] && b === NIGHT[2];
+  const dark = ([r, g, b, a]) => a > 200 && Math.abs(r - NIGHT[0]) < 48 && Math.abs(g - NIGHT[1]) < 48 && Math.abs(b - NIGHT[2]) < 48;
+  const amber = ([r, g, b, a]) => a > 200 && r > 190 && g > 120 && b < 130;
+  return dark(at(45, 61)) && dark(at(29, 45)) && amber(at(36, 47));
 }
 
 async function toDataUrl(canvas) {
@@ -60,35 +63,68 @@ async function toDataUrl(canvas) {
   return "data:image/png;base64," + btoa(text);
 }
 
-async function sleepingIcon(favIconUrl) {
-  const key = favIconUrl || "";
+// The icon the browser itself has on file for a page: works for every format
+// (SVG and .ico included) and needs no network. A page it has never seen gets
+// the browser's default globe.
+const browserIcon = (pageUrl) => chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${SIZE}`);
+
+async function loadImage(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`No icon at ${url}`);
+  return createImageBitmap(await res.blob());
+}
+
+const ours = new Set(); // sleeping icons made since the worker started
+
+// `sources`: addresses to take the tab's own icon from, best first.
+async function sleepingIcon(sources) {
+  sources = sources.filter(Boolean);
+  const key = sources.join("\n");
   if (cache.has(key)) return cache.get(key);
   const canvas = new OffscreenCanvas(SIZE, SIZE);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  let drawn = false;
-  if (/^(https?|data):/i.test(key)) {
+  let image = null;
+  for (const source of sources) {
     try {
-      const image = await createImageBitmap(await (await fetch(key)).blob());
-      ctx.drawImage(image, 0, 0, SIZE, SIZE);
-      if (isOurs(ctx)) return key; // already a sleeping icon
+      image = await loadImage(source);
+      break;
+    } catch {
+      // try the next one
+    }
+  }
+  let already = false;
+  if (image) {
+    ctx.drawImage(image, 0, 0, SIZE, SIZE);
+    already = isOurs(ctx); // the icon on file is a sleeping one: use it as it is
+    if (!already) {
       ctx.clearRect(0, 0, SIZE, SIZE);
       ctx.globalAlpha = 0.5;
       ctx.filter = "grayscale(0.8)";
       ctx.drawImage(image, 0, 0, SIZE, SIZE);
-      drawn = true;
-    } catch {
-      // no icon to be had; use the plain one
     }
-  }
-  if (!drawn) {
-    ctx.clearRect(0, 0, SIZE, SIZE);
+  } else {
     plain(ctx);
   }
-  badge(ctx);
+  if (!already) badge(ctx);
   const url = await toDataUrl(canvas);
   if (cache.size > 300) cache.clear();
   cache.set(key, url);
+  ours.add(url);
   return url;
+}
+
+async function isSleepingIcon(url) {
+  if (!url) return false;
+  if (ours.has(url) || url === STOCK) return true;
+  if (!url.startsWith("data:image/png;base64,")) return false;
+  try {
+    const canvas = new OffscreenCanvas(SIZE, SIZE);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(await loadImage(url), 0, 0, SIZE, SIZE);
+    return isOurs(ctx);
+  } catch {
+    return false;
+  }
 }
 
 function setIcon(href) {
@@ -99,46 +135,75 @@ function setIcon(href) {
   (document.head || document.documentElement).append(link);
 }
 
-function iconChanged(tabId, timeout) {
+// Resolves with the tab once it passes `test`, or with null when time is up
+// or the tab is gone.
+function waitTab(tabId, test, timeout) {
   return new Promise((resolve) => {
-    const done = () => {
+    const finish = (tab) => {
       chrome.tabs.onUpdated.removeListener(listener);
       clearTimeout(timer);
-      resolve();
+      resolve(tab);
     };
-    const listener = (id, info) => id === tabId && info.favIconUrl !== undefined && done();
-    const timer = setTimeout(done, timeout);
+    const listener = (id, _info, tab) => id === tabId && test(tab) && finish(tab);
     chrome.tabs.onUpdated.addListener(listener);
+    const timer = setTimeout(() => finish(null), timeout);
+    chrome.tabs.get(tabId).then(
+      (tab) => test(tab) && finish(tab),
+      () => finish(null)
+    );
   });
 }
 
-// Unload a tab, sleeping icon first. Returns the tab as chrome.tabs.discard does.
-export async function putToSleep(tab) {
+const loaded = (tab) => tab.status === "complete";
+
+// A sleeping icon that ships with the extension, for sites whose security
+// policy refuses an icon made on the spot (a data: address).
+const STOCK = chrome.runtime.getURL("icons/asleep.png");
+
+// Put the sleeping icon on a page and wait until the tab really shows it.
+// If it doesn't take (the site refuses it, or put its own back), the stock
+// one is tried. False if neither shows.
+async function wearIcon(tabId, icon) {
+  for (const href of [icon, STOCK]) {
+    await chrome.scripting.executeScript({ target: { tabId }, func: setIcon, args: [href] });
+    if (await waitTab(tabId, (tab) => tab.favIconUrl === href, 1200)) return true;
+  }
+  return false;
+}
+
+// Unload a tab, sleeping icon first. Returns the tab as chrome.tabs.discard
+// does. A tab is never unloaded while it is still loading (the tab strip
+// would be left showing a stuck spinner): it is given `wait` ms to finish,
+// and is left alone if it doesn't.
+export async function putToSleep(tab, { wait = 0 } = {}) {
+  if (!loaded(tab)) {
+    tab = await waitTab(tab.id, loaded, wait);
+    if (!tab) throw new Error("The tab is still loading.");
+  }
+  const own = (await isSleepingIcon(tab.favIconUrl)) ? "" : tab.favIconUrl || "";
   let marked = false;
   try {
     if (chrome.scripting && /^https?:/i.test(tab.url || "")) {
-      const icon = await sleepingIcon(tab.favIconUrl);
-      if (icon !== tab.favIconUrl) {
-        const changed = iconChanged(tab.id, 700);
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: setIcon, args: [icon] });
-        await changed;
-        marked = true;
-      }
+      const icon = await sleepingIcon([browserIcon(tab.url), tab.favIconUrl]);
+      marked = tab.favIconUrl === icon || (await wearIcon(tab.id, icon));
     }
   } catch {
     // a page we can't touch (the web store, a PDF…)
   }
+  const undo = () => marked && own && chrome.scripting.executeScript({ target: { tabId: tab.id }, func: setIcon, args: [own] }).catch(() => {});
   try {
+    const now = await chrome.tabs.get(tab.id);
+    if (now.active) throw new Error("The tab is in use.");
+    if (!loaded(now) && !(await waitTab(tab.id, loaded, 5000))) throw new Error("The tab is still loading.");
     const after = await chrome.tabs.discard(tab.id);
     if (marked) {
       await sessUpdate("asleep", (m) => {
-        m[after?.id ?? tab.id] = tab.favIconUrl || "";
+        m[after?.id ?? tab.id] = own;
       });
     }
     return after;
   } catch (err) {
-    // Still awake after all: give it its own icon back.
-    if (marked && tab.favIconUrl) chrome.scripting.executeScript({ target: { tabId: tab.id }, func: setIcon, args: [tab.favIconUrl] }).catch(() => {});
+    undo(); // still awake after all: give it its own icon back
     throw err;
   }
 }
@@ -164,39 +229,36 @@ function dress(title, icon) {
 }
 
 // The sleeping icon for a saved tab, made ahead of time. `favIconUrl` is the
-// icon it had when saved; without one, the site's /favicon.ico is tried.
+// icon it had when saved; failing that, the one the browser has on file.
 export function sleepingIconFor(url, favIconUrl) {
-  let source = favIconUrl || "";
-  if (!source) {
-    try {
-      source = new URL("/favicon.ico", url).href;
-    } catch {
-      // keep the plain icon
-    }
-  }
-  return sleepingIcon(source).catch(() => sleepingIcon(""));
+  return sleepingIcon([favIconUrl, browserIcon(url)]).catch(() => sleepingIcon([]));
 }
 
 // Unload a tab whose page has only started loading, wearing its saved title
-// and a sleeping icon. Throws where the page can't be touched.
+// and a sleeping icon. Throws (with the real page loading again) where that
+// can't be done.
 export async function sleepEarly(tabId, { title, icon, favIconUrl }) {
-  const changed = iconChanged(tabId, 1000);
   const [done] = await chrome.scripting.executeScript({ target: { tabId }, func: dress, args: [title || "", icon], injectImmediately: true });
   if (!done?.result) throw new Error("The page could not be dressed.");
-  await changed;
   try {
-    const tab = await chrome.tabs.get(tabId);
+    // Unloaded only once the emptied page has finished and shows our icon.
+    let marked = !!(await waitTab(tabId, (tab) => loaded(tab) && tab.favIconUrl === icon, 1200));
+    if (!marked) marked = await wearIcon(tabId, icon).catch(() => false);
+    const tab = await waitTab(tabId, loaded, 3000);
+    if (!tab) throw new Error("The tab is still loading.");
     if (tab.active) throw new Error("You got there first.");
     const after = await chrome.tabs.discard(tabId);
     if (!after?.discarded) throw new Error("The tab could not be unloaded.");
-    await sessUpdate("asleep", (m) => {
-      m[after.id] = favIconUrl || "";
-    });
+    if (marked) {
+      await sessUpdate("asleep", (m) => {
+        m[after.id] = favIconUrl || "";
+      });
+    }
     return after;
-  } catch {
+  } catch (err) {
     // It is showing the emptied page: bring the real one back.
     await chrome.tabs.reload(tabId).catch(() => {});
-    return chrome.tabs.get(tabId).catch(() => null);
+    throw err;
   }
 }
 
@@ -217,14 +279,12 @@ export async function wokeUp(tab) {
   await forgetAsleep(tab.id);
   if (!/^https?:/i.test(tab.url || "")) return;
   const own = asleep[tab.id] || new URL("/favicon.ico", tab.url).href;
-  const sleeping = await sleepingIcon(asleep[tab.id]);
-  const changed = iconChanged(tab.id, 1500);
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: restoreIcon, args: [own] }).catch(() => {});
-  await changed;
+  await waitTab(tab.id, (t) => t.favIconUrl !== tab.favIconUrl, 1500);
   // Some sites answer for an icon with something that isn't one, and the
   // browser then keeps showing the sleeping icon. Replace it with a plain one.
   const now = await chrome.tabs.get(tab.id).catch(() => null);
-  if (now && !now.discarded && now.favIconUrl === sleeping) {
+  if (now && !now.discarded && (await isSleepingIcon(now.favIconUrl))) {
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: setIcon, args: [await plainIcon()] }).catch(() => {});
   }
 }

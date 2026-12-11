@@ -7,6 +7,7 @@
   "minimum_chrome_version": "121",
   "permissions": ["tabs", "tabGroups", "bookmarks", "scripting", "storage", "unlimitedStorage", "alarms", "sidePanel", "favicon", "nativeMessaging"],
   "host_permissions": ["<all_urls>"],
+  "web_accessible_resources": [{ "resources": ["icons/asleep.png"], "matches": ["<all_urls>"] }],
   "background": {
     "service_worker": "background.js",
     "type": "module"

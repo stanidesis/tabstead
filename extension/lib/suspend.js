@@ -20,16 +20,21 @@ function isExempt(tab, settings) {
   return (settings.neverSuspend || []).some((h) => h && (host === h || host.endsWith("." + h)));
 }
 
-async function discardAll(tabs) {
+// A few at a time: each tab waits until it shows its sleeping icon.
+async function discardAll(tabs, options) {
   let count = 0;
-  for (const tab of tabs) {
-    try {
-      await putToSleep(tab);
-      count++;
-    } catch {
-      // can't be discarded right now
+  const queue = [...tabs];
+  const worker = async () => {
+    for (let tab = queue.shift(); tab; tab = queue.shift()) {
+      try {
+        await putToSleep(tab, options);
+        count++;
+      } catch {
+        // in use, still loading, or can't be discarded right now
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
   return count;
 }
 
@@ -45,5 +50,6 @@ export async function sweep() {
 export async function suspendOthers() {
   const settings = await getSettings();
   const tabs = await chrome.tabs.query({ discarded: false, active: false });
-  return discardAll(tabs.filter((t) => !isExempt(t, settings)));
+  // Tabs that are still loading get a while to finish; ones that don't are left awake.
+  return discardAll(tabs.filter((t) => !isExempt(t, settings)), { wait: 10_000 });
 }
