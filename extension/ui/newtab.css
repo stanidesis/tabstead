@@ -43,7 +43,15 @@ main {
   z-index: 1;
   width: min(880px, calc(100vw - 48px));
   margin: 0 auto;
-  padding-top: clamp(90px, 20vh, 210px);
+  padding-top: clamp(8px, 3vh, 40px);
+}
+
+#logo {
+  display: block;
+  height: clamp(150px, 27vh, 270px);
+  margin: 0 auto 44px; /* room for an animal standing on the search box */
+  pointer-events: none;
+  filter: drop-shadow(0 10px 18px rgba(28, 14, 36, 0.3));
 }
 
 /* ---- search ---------------------------------------------------------------- */
