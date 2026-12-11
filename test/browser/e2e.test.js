@@ -822,6 +822,22 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     await b.call("setWorkspaceIcon", { wsId: old, icon: "" });
     await b.evaluate(() => self.tabstead.store.locked(() => self.tabstead.ws.adoptNameIcons()));
     assert.equal((await b.state()).workspaces[old].icon, "", "a removed icon stays removed");
+
+    // Asked for by hand in settings, a name that still starts with an emoji is converted.
+    await b.evaluate(async (id) => {
+      const rec = await self.tabstead.store.getRec(id);
+      await self.tabstead.store.saveRec({ ...rec, data: { ...rec.data, name: "💰 Finances" } });
+    }, old);
+    const page = await b.context.newPage();
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/options.html`);
+    await page.click("#name-icons");
+    await page.waitForFunction(() => document.getElementById("name-icons-result").textContent.startsWith("Converted 1 workspace."));
+    const after = (await b.state()).workspaces[old];
+    assert.deepEqual([after.icon, after.name], ["💰", "Finances"]);
+    assert.equal((await b.state()).workspaces[house].icon, "🏠", "a workspace that has an icon is untouched");
+    await page.click("#name-icons");
+    await page.waitForFunction(() => document.getElementById("name-icons-result").textContent.startsWith("Nothing to convert"));
+    await page.close();
   });
 
   await t.test("Open/Find lists workspaces before anything else, bookmarks last", async () => {
@@ -861,6 +877,65 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Docs style guide"]);
     await page.keyboard.press("Enter");
     await until(async () => (await b.urls(win.id)).includes(site.page("docs") + "-bookmark"), "the bookmark to open");
+  });
+
+  await t.test("⌘/Ctrl+Enter opens a workspace in a new window, or switches to it if it is open", async () => {
+    const target = await b.call("createWorkspace", { name: "Quarterly", open: false });
+    // The finder closes itself once something is chosen, so each go gets its own.
+    const choose = async () => {
+      const page = await b.context.newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+      await page.waitForSelector(".item");
+      await page.locator("#query").fill("Quarterly");
+      await page.locator(".item.selected", { hasText: "Quarterly" }).waitFor();
+      await page.keyboard.press(`${mod}+Enter`);
+    };
+    const windowsBefore = (await b.windows()).length;
+    const boundTo = async (wsId) => Object.entries((await b.state()).bindings).filter(([, id]) => id === wsId).map(([w]) => Number(w));
+    const mod = process.platform === "darwin" ? "Meta" : "Control";
+
+    await choose();
+    await until(async () => (await boundTo(target)).length === 1, "the workspace to open");
+    const [opened] = await boundTo(target);
+    assert.notEqual(opened, win.id, "it got a window of its own");
+    assert.deepEqual(await boundTo(docs), [win.id], "the window you were in keeps its workspace");
+    assert.equal((await b.windows()).length, windowsBefore + 1);
+
+    // Again, now that it is open: no second window.
+    await choose();
+    await new Promise((r) => setTimeout(r, 600));
+    assert.equal((await b.windows()).length, windowsBefore + 1);
+    assert.deepEqual(await boundTo(target), [opened]);
+    await b.evaluate((id) => chrome.windows.remove(id), opened);
+  });
+
+  await t.test("Open/Find matches addresses too, and shows the address it matched", async () => {
+    await b.evaluate(() => chrome.bookmarks.create({ title: "Weekly numbers", url: "https://sheets.example.com/zebra-report" }));
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    await page.waitForSelector(".item");
+    // an open tab, by a word that is only in its address
+    await page.locator("#query").fill("127.0.0.1");
+    const tab = page.locator(".item", { hasText: "Page Docs-index" });
+    await tab.waitFor();
+    assert.match(await tab.locator(".subtitle").innerText(), /127\.0\.0\.1:\d+\/Docs-index/);
+    // a bookmark, by its address alone and by words spread over title and address
+    for (const query of ["zebra", "weekly sheets"]) {
+      await page.locator("#query").fill(query);
+      const row = page.locator(".item", { hasText: "Weekly numbers" });
+      await row.waitFor();
+      assert.match(await row.locator(".subtitle").innerText(), /sheets\.example\.com\/zebra-report/);
+    }
+    // and in bookmarks-only search
+    await page.locator("#query").fill("bookm");
+    await page.locator(".item", { hasText: "Search bookmarks" }).waitFor();
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("zebra");
+    await until(async () => (await page.locator(".item").count()) === 1, "only the matching bookmark");
+    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Weekly numbers"]);
+    await page.close();
   });
 
   await t.test("a page that is open and bookmarked is one row with both labels", async () => {

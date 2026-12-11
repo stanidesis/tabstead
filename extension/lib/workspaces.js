@@ -563,11 +563,13 @@ export async function setWorkspaceIcon(wsId, icon) {
 }
 
 // Workspaces named "🏠 House" from before icons existed: move the emoji into
-// the icon. Ones whose icon was set or removed on purpose are left alone.
-export async function adoptNameIcons() {
+// the icon. Ones whose icon was set or removed on purpose are left alone,
+// unless asked for by hand (all): then every workspace without an icon whose
+// name starts with an emoji is converted, archived ones included.
+export async function adoptNameIcons({ all = false } = {}) {
   let changed = 0;
   for (const rec of await store.getWorkspaces()) {
-    if (rec.data.icon !== undefined) continue;
+    if (all ? rec.data.icon : rec.data.icon !== undefined) continue;
     const { icon, name } = splitIcon(rec.data.name);
     if (!icon) continue;
     await store.saveRec({ ...rec, data: { ...rec.data, name, icon } });

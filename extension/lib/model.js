@@ -27,7 +27,7 @@ export function looksLikeUrl(title) {
 // A workspace's icon is one emoji. Typed at the start of a name ("🏠 House")
 // it is taken off the name and becomes the icon.
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+const EMOJI = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u; // \u20e3: keycaps such as 1️⃣
 
 export function asIcon(text) {
   const first = [...graphemes.segment((text || "").trim())][0]?.segment || "";

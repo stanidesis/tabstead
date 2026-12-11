@@ -16,7 +16,7 @@ import {
   sameStructure,
   savableUrl,
 } from "../extension/lib/model.js";
-import { asUrl, engineUrl, keywordQuery, matchEngines, rank, score } from "../extension/lib/search.js";
+import { asUrl, engineUrl, foundByUrl, keywordQuery, matchEngines, rank, score, scoreItem } from "../extension/lib/search.js";
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { readWorkona } from "../extension/lib/workona.js";
@@ -256,11 +256,23 @@ test("readWorkona keeps sections, tabs and resources and nothing else", () => {
   assert.throws(() => readWorkona({ exportedAt: "x", workspaces: [] }), /Workona export/);
 });
 
+test("search matches addresses, and words spread over title and address", () => {
+  const item = { title: "Pull requests", subtitle: "Acme redesign", url: "https://www.git.example.com/acme/pulls" };
+  assert.ok(scoreItem("git.example", item) > 0, "address without scheme or www");
+  assert.ok(scoreItem("example requests", item) > 0, "one word in the address, one in the title");
+  assert.equal(scoreItem("example zebra", item), 0, "every word has to match somewhere");
+  assert.ok(scoreItem("pull requests", item) > scoreItem("example requests", item), "all in the title beats spread out");
+  assert.equal(foundByUrl("git.example", item), true);
+  assert.equal(foundByUrl("pull", item), false);
+  assert.equal(foundByUrl("pull", { title: "Pull" }), false);
+});
+
 test("splitIcon takes a leading emoji off a name", () => {
   assert.deepEqual(splitIcon("🏠 House"), { icon: "🏠", name: "House" });
   assert.deepEqual(splitIcon("👨‍👩‍👧Family"), { icon: "👨‍👩‍👧", name: "Family" });
   assert.deepEqual(splitIcon("⚒️ Toolbox"), { icon: "⚒️", name: "Toolbox" });
   assert.deepEqual(splitIcon("🇫🇷 Paris trip"), { icon: "🇫🇷", name: "Paris trip" });
+  assert.deepEqual(splitIcon("1️⃣ First things"), { icon: "1️⃣", name: "First things" });
   assert.deepEqual(splitIcon("  Plain name "), { icon: "", name: "Plain name" });
   assert.deepEqual(splitIcon("2024 taxes"), { icon: "", name: "2024 taxes" });
   assert.deepEqual(splitIcon("🎉"), { icon: "", name: "🎉" }, "a name that is only an emoji stays a name");

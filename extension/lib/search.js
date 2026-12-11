@@ -39,9 +39,42 @@ export function score(query, text) {
   return result - Math.min(t.length, 80) * 0.05; // prefer shorter texts on ties
 }
 
+// An address as you would type it: no scheme, no "www.".
+export const bareUrl = (url) => (url || "").replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").replace(/^www\./i, "");
+
+const fieldsOf = (item) => [
+  [item.title, 1],
+  [item.subtitle, 0.55],
+  [bareUrl(item.url), 0.6],
+];
+
+// Matches on the title, on where the item lives, or on its address. The words
+// of a query may be spread over them ("acme pulls": one in the address, one
+// in the title), which counts for a little less than all in one place.
 export function scoreItem(query, item) {
-  const s = Math.max(score(query, item.title), score(query, item.subtitle) * 0.55, score(query, item.url) * 0.6);
-  return s ? s + (item.boost || 0) : 0;
+  const fields = fieldsOf(item);
+  let s = Math.max(...fields.map(([text, weight]) => score(query, text) * weight));
+  if (!s) {
+    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length < 2) return 0;
+    let total = 0;
+    for (const token of tokens) {
+      const best = Math.max(...fields.map(([text, weight]) => tokenScore(token, (text || "").toLowerCase()) * weight));
+      if (!best) return 0;
+      total += best;
+    }
+    s = (total / tokens.length) * 0.85;
+  }
+  return s + (item.boost || 0);
+}
+
+// True when an item was found by its address and its title doesn't show why.
+export function foundByUrl(query, item) {
+  if (!item.url) return false;
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const title = (item.title || "").toLowerCase();
+  const url = bareUrl(item.url).toLowerCase();
+  return tokens.some((token) => !tokenScore(token, title) && tokenScore(token, url) > 0);
 }
 
 export function rank(query, items, limit = 40) {

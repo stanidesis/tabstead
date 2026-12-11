@@ -286,6 +286,7 @@ const api = {
 
   renameWorkspace: ({ wsId, name }) => store.locked(() => ws.renameWorkspace(wsId, name)),
   setWorkspaceIcon: ({ wsId, icon }) => store.locked(() => ws.setWorkspaceIcon(wsId, icon)),
+  nameIcons: () => store.locked(() => ws.adoptNameIcons({ all: true })),
   deleteWorkspace: ({ wsId }) => store.locked(() => ws.deleteWorkspace(wsId)),
   closeWorkspace: ({ wsId }) => store.locked(() => ws.closeWorkspace(wsId)),
   moveWorkspace: ({ wsId, sectionId, index }) => store.locked(() => ws.moveWorkspace(wsId, sectionId, index)),

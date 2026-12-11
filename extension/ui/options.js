@@ -197,6 +197,16 @@ $("export").addEventListener("click", async () => {
 });
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+$("name-icons").addEventListener("click", async () => {
+  const out = $("name-icons-result");
+  try {
+    const n = await send("nameIcons");
+    out.textContent = n ? `Converted ${plural(n, "workspace")}.` : "Nothing to convert: no workspace without an icon has a name starting with an emoji.";
+  } catch (err) {
+    out.textContent = err.message;
+  }
+});
+
 $("import-workona").addEventListener("click", () => $("import-file").click());
 $("import-file").addEventListener("change", async (e) => {
   const [file] = e.target.files;

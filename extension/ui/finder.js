@@ -2,7 +2,7 @@
 // engines and addresses. Used by the Open/Find window and the new tab page.
 
 import { favicon, h, send } from "./dom.js";
-import { asUrl, engineUrl, keywordQuery, matchEngines, rank, scoreItem } from "../lib/search.js";
+import { asUrl, bareUrl, engineUrl, foundByUrl, keywordQuery, matchEngines, rank, scoreItem } from "../lib/search.js";
 
 const STRONG = 95; // a workspace/tab match this good outranks engine suggestions
 
@@ -23,6 +23,10 @@ let bookmarks = []; // { kind: "bookmark", url, title, subtitle }
 
 // Bookmarks work like a search engine you Tab into, except that it searches as you type.
 const BOOKMARKS = { id: "bookmarks", name: "Bookmarks", local: true };
+
+// Enter with ⌘ / Ctrl (or Shift) opens in a new window; a workspace that is
+// already open somewhere is switched to as usual.
+const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
 goTo ||= (url, newWindow) => send("openUrl", { url, windowId: targetWindow, newWindow });
 
@@ -80,6 +84,14 @@ const COMMANDS = [
   { kind: "command", title: "Suspend other tabs", subtitle: "Free memory now", run: () => send("suspendOthers") },
   { kind: "command", title: "Settings", subtitle: "Sync, search engines, tab suspension", run: () => chrome.runtime.openOptionsPage() },
 ];
+
+// What a row says after its title. An item found by its address shows the
+// address, since the title alone wouldn't explain why it is listed.
+function detail(item) {
+  const text = input.value.trim();
+  if (!text || !["tab", "saved", "link", "page", "bookmark"].includes(item.kind) || !foundByUrl(text, item)) return item.subtitle || "";
+  return [item.subtitle, bareUrl(item.url).replace(/\/$/, "")].filter(Boolean).join(" · ");
+}
 
 function compute() {
   const q = input.value;
@@ -154,7 +166,7 @@ function render() {
           "div",
           {
             class: `item${i === selected ? " selected" : ""}`,
-            onclick: (e) => run(item, e.shiftKey),
+            onclick: (e) => run(item, e.shiftKey || e.metaKey || e.ctrlKey),
             onmousemove: () => {
               if (selected !== i) {
                 selected = i;
@@ -163,7 +175,7 @@ function render() {
             },
           },
           glyph(item),
-          h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, item.subtitle || "")),
+          h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, detail(item))),
           (item.tags || []).map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
           item.hint ? h("span", { class: "hint" }, item.hint) : null
         )
@@ -172,8 +184,8 @@ function render() {
   }
   hints.replaceChildren(
     ...(engine
-      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, "⇧↵ in a new window"), h("span", {}, "⌫ back")]
-      : [h("span", {}, "↵ open"), h("span", {}, "⇧↵ in a new window"), h("span", {}, "⇥ search engine or bookmarks"), h("span", {}, "esc close")])
+      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⌫ back")]
+      : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⇥ search engine or bookmarks"), h("span", {}, "esc close")])
   );
 }
 
@@ -233,7 +245,7 @@ input.addEventListener("keydown", (e) => {
     mark();
   } else if (e.key === "Enter") {
     e.preventDefault();
-    run(items[selected], e.shiftKey);
+    run(items[selected], e.shiftKey || e.metaKey || e.ctrlKey);
   } else if (e.key === "Tab") {
     e.preventDefault();
     if (engine) return;
