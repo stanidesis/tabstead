@@ -166,3 +166,22 @@ a {
   white-space: nowrap;
   min-width: 0;
 }
+
+/* Half of a split view: a small window with the tab's half filled in. */
+.split-mark {
+  flex: none;
+  width: 16px;
+  height: 12px;
+  border: 1.5px solid var(--muted);
+  border-radius: 3px;
+  box-sizing: border-box;
+  opacity: 0.85;
+}
+
+.split-mark.left {
+  background: linear-gradient(to right, var(--muted) 50%, transparent 50%);
+}
+
+.split-mark.right {
+  background: linear-gradient(to left, var(--muted) 50%, transparent 50%);
+}

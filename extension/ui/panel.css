@@ -423,3 +423,17 @@ footer a {
   background: var(--active);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+
+/* The two rows of a split pair sit together. */
+.tab.split-left {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: inset 2px 0 0 var(--line);
+}
+
+.tab.split-right {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  box-shadow: inset 2px 0 0 var(--line);
+}

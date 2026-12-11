@@ -75,6 +75,14 @@ export function normalizeSplits(tabs = []) {
   return out;
 }
 
+// Which half of a split view the tab at `i` is: "left", "right" or "".
+export function splitSide(tabs, i) {
+  const id = tabs[i]?.split;
+  if (!id) return "";
+  if (tabs[i + 1]?.split === id) return "left";
+  return tabs[i - 1]?.split === id ? "right" : "";
+}
+
 // Tab groups first (which can move tabs), then split views.
 export const normalizeTabs = (tabs = []) => normalizeSplits(normalizeGroups(tabs));
 

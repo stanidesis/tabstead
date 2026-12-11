@@ -519,6 +519,34 @@ test("split views", async (t) => {
     assert.deepEqual(await savedSplits(a, one), [pair]);
   });
 
+  await t.test("the side panel and Open/Find say which half of the split a tab is", async () => {
+    const panel = await a.context.newPage();
+    await panel.goto(`chrome-extension://${EXTENSION_ID}/ui/panel.html`);
+    await panel.locator(".ws", { hasText: "Side by side" }).locator(".chev").click();
+    const sides = async () => panel.locator(".tab").evaluateAll((rows) => rows.map((row) => [row.querySelector(".title").textContent, row.querySelector(".split-mark")?.title || ""]));
+    await until(async () => (await sides()).length === 4, "the tabs to be listed");
+    assert.deepEqual(await sides(), [
+      ["Page a", ""],
+      ["Page b", "Left side of a split view"],
+      ["Page c", "Right side of a split view"],
+      ["Page d", ""],
+    ]);
+    await panel.close();
+
+    const finder = await a.context.newPage();
+    await finder.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${winA.id}&stay=1`);
+    await finder.waitForSelector(".item");
+    await finder.locator("#query").fill("Page");
+    await finder.locator(".item", { hasText: "Page c" }).waitFor();
+    // the same half-window mark as in the side panel
+    const mark = (name) => finder.locator(".item", { hasText: name }).locator(".split-mark").evaluateAll((els) => els.map((el) => el.title));
+    assert.deepEqual(await mark("Page b"), ["Left side of a split view"]);
+    assert.deepEqual(await mark("Page c"), ["Right side of a split view"]);
+    assert.deepEqual(await mark("Page a"), []);
+    assert.deepEqual(await finder.locator(".item", { hasText: "Page b" }).locator(".tag").allInnerTexts(), ["Open tab"]);
+    await finder.close();
+  });
+
   await t.test("switching away and back brings the split back, its tabs asleep", async () => {
     other = await a.call("createWorkspace", { name: "Other", windowId: winA.id });
     await until(async () => (await a.urls(winA.id)).length === 0, "window to be emptied");

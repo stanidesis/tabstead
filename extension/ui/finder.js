@@ -3,6 +3,7 @@
 
 import { favicon, h, send } from "./dom.js";
 import { asUrl, bareUrl, engineUrl, foundByUrl, keywordQuery, matchEngines, rank, scoreItem } from "../lib/search.js";
+import { splitSide } from "../lib/model.js";
 
 const STRONG = 95; // a workspace/tab match this good outranks engine suggestions
 
@@ -20,6 +21,9 @@ let items = [];
 let selected = 0;
 let engine = null; // set while typing a query for one search engine, or for bookmarks only
 let bookmarks = []; // { kind: "bookmark", url, title, subtitle }
+
+// A tab that is half of a split view says which half.
+const SIDES = { left: "Left side of a split view", right: "Right side of a split view" };
 
 // Bookmarks work like a search engine you Tab into, except that it searches as you type.
 const BOOKMARKS = { id: "bookmarks", name: "Bookmarks", local: true };
@@ -49,8 +53,8 @@ function buildIndex() {
     });
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
-    for (const t of w.tabs) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, tags: ["Closed tab"] });
+    for (const [i, t] of w.tabs.entries()) {
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, tags: ["Closed tab"], side: splitSide(w.tabs, i) });
     }
     for (const g of w.links) {
       for (const l of g.items) {
@@ -60,7 +64,7 @@ function buildIndex() {
     }
   }
   for (const t of data.liveTabs) {
-    index.push({ kind: "tab", tabId: t.tabId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", boost: 5 });
+    index.push({ kind: "tab", tabId: t.tabId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", side: t.side, boost: 5 });
   }
   return index;
 }
@@ -180,6 +184,7 @@ function render() {
           },
           glyph(item),
           h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, detail(item))),
+          item.side ? h("span", { class: `split-mark ${item.side}`, title: SIDES[item.side], role: "img", "aria-label": SIDES[item.side] }) : null,
           (item.tags || []).map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
           item.hint ? h("span", { class: "hint" }, item.hint) : null
         )

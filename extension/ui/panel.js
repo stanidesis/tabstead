@@ -3,6 +3,7 @@
 
 import { ago, debounce, favicon, h, send } from "./dom.js";
 import { EMOJI, firstEmoji } from "./emoji.js";
+import { splitSide } from "../lib/model.js";
 
 const root = document.getElementById("root");
 const statusBar = document.getElementById("status");
@@ -338,7 +339,7 @@ function workspaceRow(ws, section, query) {
       tabs.push(h("div", { class: "group-head", "data-color": group.color }, h("span", { class: "dot" }), h("span", { class: "ellipsis" }, group.title || "Group")));
     }
     lastGroup = t.group;
-    tabs.push(tabRow(ws, t, i, group));
+    tabs.push(tabRow(ws, t, i, group, splitSide(ws.tabs, i)));
   }
   if (!tabs.length && !query) tabs.push(h("div", { class: "empty" }, "No tabs"));
   return [row, h("div", { class: "tabs" }, tabs, linksBlock(ws, query ? linkMatches : null))];
@@ -553,17 +554,20 @@ function archivedBlock(query) {
   return h("section", { class: "archived-list" }, head, collapsed ? [] : rows.flat());
 }
 
-function tabRow(ws, t, i, group) {
+const SPLIT_SIDES = { left: "Left side of a split view", right: "Right side of a split view" };
+
+function tabRow(ws, t, i, group, side) {
   return h(
       "div",
       {
-        class: group ? "tab grouped" : "tab",
+        class: `tab${group ? " grouped" : ""}${side ? ` split-${side}` : ""}`,
         ...(group ? { "data-color": group.color } : {}),
         title: t.url,
         onclick: () => act("open", { wsId: ws.id, windowId, url: t.url }),
       },
       favicon(t.url),
       h("span", { class: "title ellipsis" }, t.title || t.url),
+      side ? h("span", { class: `split-mark ${side}`, title: SPLIT_SIDES[side], role: "img", "aria-label": SPLIT_SIDES[side] }) : null,
       h(
         "button",
         {

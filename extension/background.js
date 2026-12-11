@@ -240,13 +240,18 @@ const api = {
     const savedTitle = {};
     for (const w of Object.values(workspaces)) for (const t of w.tabs) savedTitle[t.url] = t.title;
 
-    const live = await chrome.tabs.query({ windowType: "normal" });
+    const live = (await chrome.tabs.query({ windowType: "normal" })).sort((x, y) => x.windowId - y.windowId || x.index - y.index);
     const liveTabs = [];
-    for (const tab of live) {
+    const noSplit = chrome.tabs.SPLIT_VIEW_ID_NONE ?? -1;
+    const inSplit = (t) => t && t.splitViewId !== undefined && t.splitViewId !== noSplit;
+    for (const [at, tab] of live.entries()) {
       const url = intended[tab.id] || tab.pendingUrl || tab.url;
       if (!savableUrl(url)) continue;
       const wsId = bindings[tab.windowId] || null;
-      liveTabs.push({ tabId: tab.id, url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId });
+      // Which half of a split view it is, going by its neighbour in the window.
+      const pairs = (other) => inSplit(other) && other.windowId === tab.windowId && other.splitViewId === tab.splitViewId;
+      const side = !inSplit(tab) ? "" : pairs(live[at + 1]) ? "left" : pairs(live[at - 1]) ? "right" : "";
+      liveTabs.push({ tabId: tab.id, url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side });
     }
     return {
       workspaces: Object.values(workspaces).map((w) => ({
