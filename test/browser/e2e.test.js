@@ -667,3 +667,97 @@ test("saved links, archive and Workona import", async (t) => {
 
   await t.test("no page errors", () => assert.deepEqual(errors, []));
 });
+
+test("new tab page", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const [win] = await b.windows();
+  const errors = [];
+  let one, two, page;
+
+  await t.test("replaces the browser's new tab and lists recent workspaces", async () => {
+    await b.openTab(win.id, site.page("a"));
+    await b.openTab(win.id, site.page("b"));
+    await until(async () => (await b.state(win.id)).unsavedTabs === 2, "tabs to open");
+    one = await b.call("adoptWindow", { windowId: win.id, name: "One" });
+    two = await b.call("createWorkspace", { name: "Two", open: false });
+    await b.call("addLink", { wsId: two, url: site.page("saved"), title: "Saved page" });
+    await b.call("archiveWorkspace", { wsId: await b.call("createWorkspace", { name: "Put away", open: false }) });
+
+    page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("chrome://newtab");
+    await page.locator(".card").first().waitFor();
+    assert.match(page.url(), /newtab/);
+    assert.ok(await page.evaluate(() => !!document.getElementById("scene") && location.protocol === "chrome-extension:"), "our page is the new tab");
+
+    const cards = await page.locator(".card").evaluateAll((els) => els.map((el) => [...el.children].map((c) => c.textContent)));
+    assert.deepEqual(cards, [
+      ["One", "2 tabs open", "Open in this window"],
+      ["Two", "0 tabs · 1 saved link", "Workspaces"],
+    ]);
+    assert.deepEqual(await b.saved(one), [site.page("a"), site.page("b")], "the new tab page is not saved as a tab");
+  });
+
+  await t.test("animals drop in, land and move about", async () => {
+    await until(async () => page.evaluate(() => farm.animals.length >= 4 && farm.animals.every((a) => a.state !== "fall")), "the animals to land");
+    const spots = await page.evaluate(() => farm.animals.map((a) => ({ kind: a.kind, x: a.x, y: a.y, perched: !!a.perch, ground: a.onGround })));
+    assert.ok(spots.every((a) => a.perched || a.ground), "every animal stands on something");
+    assert.ok(new Set(spots.map((a) => a.kind)).size >= 4, "a mix of species");
+    await until(
+      async () => {
+        const now = await page.evaluate(() => farm.animals.map((a) => a.x));
+        return now.some((x, i) => Math.abs(x - spots[i]?.x) > 8);
+      },
+      "an animal to walk"
+    );
+
+    // One standing on the search box is carried along and dropped when the box goes away.
+    await page.evaluate(() => {
+      const box = document.getElementById("bar").getBoundingClientRect();
+      const a = farm.animals[0];
+      Object.assign(a, { x: box.left + box.width / 2, y: box.top - 40, vx: 0, vy: 0, perch: null, onGround: false, state: "fall" });
+    });
+    await until(async () => page.evaluate(() => farm.animals[0].perch?.id === "bar"), "it to land on the search box");
+    await page.evaluate(() => (document.getElementById("bar").style.display = "none"));
+    await until(async () => page.evaluate(() => farm.animals[0].perch?.id !== "bar" && (farm.animals[0].onGround || !!farm.animals[0].perch)), "it to fall onto something below");
+    await page.evaluate(() => (document.getElementById("bar").style.display = ""));
+
+    await page.locator("#toggle-animals").click();
+    assert.equal(await page.locator(".animal").count(), 0);
+    await page.locator("#toggle-animals").click();
+    await page.locator(".animal").first().waitFor();
+  });
+
+  await t.test("the search box is the same finder, and results load in the tab", async () => {
+    assert.equal(await page.locator("#panel").isVisible(), false);
+    await page.locator("#query").fill("Saved pa");
+    const hit = page.locator(".item", { hasText: "Saved page" }).first();
+    await hit.waitFor();
+    assert.match(await hit.innerText(), /Two/);
+    await page.locator("#query").fill("");
+    assert.equal(await page.locator("#panel").isVisible(), false);
+
+    await page.locator("#query").fill("put aw");
+    assert.match(await page.locator(".item", { hasText: "Put away" }).first().innerText(), /Archived/);
+
+    await page.locator("#query").fill(site.page("typed"));
+    await page.keyboard.press("Enter");
+    await page.waitForURL(site.page("typed"));
+    await until(async () => (await b.saved(one)).includes(site.page("typed")), "the page to join the workspace");
+  });
+
+  await t.test("a card opens its workspace in place", async () => {
+    const again = await b.context.newPage();
+    again.on("pageerror", (e) => errors.push(e.message));
+    await again.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html`);
+    await again.locator(".card", { hasText: "Two" }).click();
+    await until(async () => (await b.state(win.id)).currentWorkspace === two, "the window to switch to Two");
+    assert.equal((await b.saved(one)).length, 3, "One keeps its tabs");
+    assert.deepEqual(errors, []);
+  });
+});

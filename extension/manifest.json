@@ -16,6 +16,9 @@
   "side_panel": {
     "default_path": "ui/panel.html"
   },
+  "chrome_url_overrides": {
+    "newtab": "ui/newtab.html"
+  },
   "options_ui": {
     "page": "ui/options.html",
     "open_in_tab": true

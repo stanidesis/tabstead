@@ -1,0 +1,444 @@
+/* New tab page: the icon's dusk scene, a search box, recent workspaces, and
+   the animals. The scene is the same in light and dark appearance. */
+:root {
+  color-scheme: dark;
+  --bg: #2a1638;
+  --surface: #fff8ea;
+  --hover: rgba(255, 233, 166, 0.12);
+  --active: rgba(255, 178, 62, 0.24);
+  --line: rgba(255, 233, 166, 0.16);
+  --text: #f7eee2;
+  --muted: #cdb9cf;
+  --link: #ffc56b;
+  --focus: var(--amber);
+  --glass: rgba(28, 14, 36, 0.78);
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: block;
+  overflow: hidden;
+  user-select: none;
+  background: linear-gradient(180deg, #2a1440 0%, var(--plum) 16%, var(--ember) 50%, var(--amber) 74%, var(--amber) 100%) fixed;
+}
+
+body::before {
+  display: none;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  width: min(880px, calc(100vw - 48px));
+  margin: 0 auto;
+  padding-top: clamp(90px, 20vh, 210px);
+}
+
+/* ---- search ---------------------------------------------------------------- */
+
+#bar.search {
+  background: var(--surface);
+  color: var(--aubergine);
+  border: none;
+  border-radius: 18px;
+  padding: 16px 22px;
+  width: min(640px, 100%);
+  margin: 0 auto;
+  box-shadow: 0 10px 34px rgba(28, 14, 36, 0.35), 0 0 0 1px rgba(28, 14, 36, 0.08);
+}
+
+#bar.search:focus-within {
+  box-shadow: 0 10px 34px rgba(28, 14, 36, 0.4), 0 0 0 3px var(--amber);
+}
+
+#bar.search #query {
+  color: var(--aubergine);
+  font-size: 19px;
+}
+
+#bar.search #query::placeholder {
+  color: #8f7b92;
+}
+
+#panel {
+  width: min(640px, 100%);
+  margin: 10px auto 0;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+#panel #results {
+  max-height: min(46vh, 420px);
+  padding: 8px;
+}
+
+#panel #hints {
+  padding: 9px 18px;
+}
+
+/* ---- recent workspaces ----------------------------------------------------- */
+
+#grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 60px 16px; /* room for an animal to stand on the row below */
+  margin-top: 54px;
+}
+
+.card {
+  text-align: left;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px 13px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  transition: transform 0.12s, border-color 0.12s, background 0.12s;
+}
+
+.card:hover,
+.card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--amber);
+  background: rgba(28, 14, 36, 0.9);
+  outline: none;
+}
+
+.card .name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.card .info {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.card .where {
+  margin-top: 5px;
+  align-self: flex-start;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.card.here .where {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--aubergine);
+}
+
+.card.open:not(.here) .where {
+  border-color: var(--amber);
+  color: var(--sun);
+}
+
+.empty-grid {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--sun);
+  text-shadow: 0 1px 8px rgba(28, 14, 36, 0.6);
+}
+
+footer {
+  position: fixed;
+  right: 14px;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+
+footer button {
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 12px;
+  color: rgba(255, 233, 166, 0.62);
+}
+
+footer button:hover {
+  color: var(--sun);
+  background: rgba(255, 233, 166, 0.1);
+}
+
+/* ---- animals --------------------------------------------------------------- */
+
+#animals {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.animal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(64px * var(--scale, 1));
+  height: calc(56px * var(--scale, 1));
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+}
+
+.animal[data-state="held"] {
+  cursor: grabbing;
+}
+
+.animal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(28, 14, 36, 0.28));
+}
+
+.animal[data-dir="left"] svg {
+  transform: scaleX(-1);
+}
+
+.animal .leg,
+.animal .head,
+.animal .tail,
+.animal .whole,
+.animal .eye,
+.animal .tongue {
+  transform-box: fill-box;
+}
+
+.animal .leg {
+  transform-origin: 50% 12%;
+}
+
+.animal .head {
+  transform-origin: 18% 92%;
+  transition: transform 0.3s;
+}
+
+.animal .whole {
+  transform-origin: 50% 100%;
+}
+
+.animal .tail {
+  transform-origin: 100% 40%;
+  animation: swish 2.6s ease-in-out infinite;
+}
+
+.animal.dog .tail {
+  transform-origin: 100% 100%;
+  animation: swish 0.32s ease-in-out infinite;
+}
+
+.animal .tongue {
+  transform-origin: 50% 0;
+  animation: pant 0.36s ease-in-out infinite alternate;
+}
+
+.animal .eye {
+  transform-origin: 50% 50%;
+  animation: blink 4.2s infinite;
+}
+
+.animal .pupil {
+  transform: translate(var(--px, 0), var(--py, 0));
+  transition: transform 0.15s;
+}
+
+/* walking */
+.animal[data-state="walk"] .l1,
+.animal[data-state="leave"] .l1 {
+  animation: step 0.46s ease-in-out infinite;
+}
+.animal[data-state="walk"] .l2,
+.animal[data-state="leave"] .l2 {
+  animation: step 0.46s ease-in-out -0.23s infinite;
+}
+.animal[data-state="walk"] .whole,
+.animal[data-state="leave"] .whole {
+  animation: bob 0.46s ease-in-out infinite;
+}
+
+/* grazing: head down, chewing; a tuft of grass in front */
+.animal[data-state="graze"] .head {
+  animation: munch 0.42s ease-in-out infinite alternate;
+}
+.animal[data-state="graze"]::before {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  right: -3px;
+  width: 16px;
+  height: 9px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Cpath d='M2 9 Q1 4 0 1 Q4 4 5 9 M6 9 Q7 3 8 0 Q10 4 10 9 M11 9 Q13 4 16 2 Q15 6 14 9' fill='%2379b356' stroke='%231c0e24' stroke-width='.8'/%3E%3C/svg%3E") no-repeat;
+}
+.animal[data-state="graze"][data-dir="left"]::before {
+  right: auto;
+  left: -3px;
+  transform: scaleX(-1);
+}
+
+/* looking at you */
+.animal[data-state="look"] .head {
+  animation: tilt 1.8s ease-in-out infinite alternate;
+}
+.animal[data-state="look"] .eye {
+  animation: blink 2.2s infinite;
+}
+
+/* napping */
+.animal[data-state="nap"] .whole {
+  transform: translateY(7px);
+  transition: transform 0.4s;
+}
+.animal[data-state="nap"] .leg {
+  transform: scaleY(0.42);
+  transition: transform 0.4s;
+}
+.animal[data-state="nap"] .eye {
+  animation: none;
+  transform: scaleY(0.12);
+}
+.animal[data-state="nap"] .head {
+  transform: rotate(10deg) translateY(2px);
+}
+.animal[data-state="nap"]::after {
+  content: "z";
+  position: absolute;
+  top: -6px;
+  right: 2px;
+  font: 700 12px var(--font);
+  color: var(--sun);
+  text-shadow: 0 1px 3px rgba(28, 14, 36, 0.8);
+  animation: zzz 2.2s ease-out infinite;
+}
+
+/* falling, or dangling from your pointer */
+.animal[data-state="fall"] .l1,
+.animal[data-state="held"] .l1 {
+  animation: flail 0.22s ease-in-out infinite alternate;
+}
+.animal[data-state="fall"] .l2,
+.animal[data-state="held"] .l2 {
+  animation: flail 0.22s ease-in-out -0.11s infinite alternate-reverse;
+}
+.animal[data-state="fall"] .eye,
+.animal[data-state="held"] .eye {
+  animation: none;
+  transform: scale(1.18);
+}
+.animal[data-state="fall"] .head {
+  transform: rotate(-8deg);
+}
+
+/* landing */
+.animal[data-state="land"] .whole {
+  animation: squash 0.28s ease-out;
+}
+
+.animal .says {
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  transform: translateX(-50%) scale(0.6);
+  opacity: 0;
+  background: var(--sun);
+  color: var(--aubergine);
+  font: 700 11px var(--font);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.animal .says.show {
+  animation: say 1.7s ease-out;
+}
+
+@keyframes step {
+  0%, 100% { transform: rotate(20deg); }
+  50% { transform: rotate(-20deg); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.4px); }
+}
+@keyframes munch {
+  from { transform: rotate(40deg) translate(1px, 5px); }
+  to { transform: rotate(47deg) translate(1px, 6px); }
+}
+@keyframes tilt {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(5deg); }
+}
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes swish {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(11deg); }
+}
+@keyframes pant {
+  from { transform: scaleY(0.75); }
+  to { transform: scaleY(1.15); }
+}
+@keyframes flail {
+  from { transform: rotate(34deg); }
+  to { transform: rotate(-34deg); }
+}
+@keyframes squash {
+  0% { transform: scale(1.16, 0.78); }
+  60% { transform: scale(0.96, 1.05); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes zzz {
+  0% { opacity: 0; transform: translate(0, 4px) scale(0.7); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(8px, -14px) scale(1.25); }
+}
+@keyframes say {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  12%, 70% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-6px) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animal *,
+  .animal::after {
+    animation: none !important;
+  }
+  .card {
+    transition: none;
+  }
+}
+
+/* A dog sniffs rather than grazes. */
+.animal.dog[data-state="graze"]::before {
+  display: none;
+}

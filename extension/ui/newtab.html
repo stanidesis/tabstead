@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>New Tab</title>
+    <link rel="icon" href="../icons/32.png" />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="palette.css" />
+    <link rel="stylesheet" href="newtab.css" />
+  </head>
+  <body>
+    <svg id="scene" aria-hidden="true"></svg>
+    <main>
+      <div id="bar" class="search" data-perch>
+        <span id="chip" hidden></span>
+        <input id="query" type="text" autocomplete="off" spellcheck="false" autofocus placeholder="Search, or find a workspace or tab" />
+      </div>
+      <div id="panel" hidden>
+        <div id="results"></div>
+        <div id="hints"></div>
+      </div>
+      <div id="grid"></div>
+    </main>
+    <div id="animals"></div>
+    <footer>
+      <button id="toggle-animals"></button>
+      <button id="open-settings">Settings</button>
+    </footer>
+    <script type="module" src="newtab.js"></script>
+  </body>
+</html>

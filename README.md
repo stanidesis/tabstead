@@ -9,6 +9,7 @@ Workspaces for Brave / Chrome, with sync through a server you run yourself.
 - **Import from Workona**: Settings → Import from Workona takes Workona's JSON export and brings over sections, workspaces, tabs, resources (as saved links) and archived workspaces.
 - **Side panel**: workspaces grouped into sections. Drag to reorder, expand a workspace to see its tabs.
 - **Open / Find** (`⌘⇧2`, changeable, can be made global): jump to any workspace or tab, open an address, or search. Type the start of a search engine's name and press `Tab` (`eBa` → `Tab` → query), or use its keyword (`eb vintage lamp`).
+- **New tab page**: the finder in the middle, your most recently used workspaces below it (tab and saved-link counts, and whether each is open here or in another window), on the icon's dusk scene. Farm animals drop in, walk along the search box and cards, step off onto whatever is below, and wander the field; they graze, nap, hop and look at you, and you can pick one up. "Hide animals" in the corner turns them off.
 - **Tab suspension**: tabs you haven't looked at for a while are unloaded automatically.
 - **Window names**: each window is named after its workspace (macOS, needs the helper below).
 - **Sync**: optional. Username + password against your own server; changes made in two browsers are merged.
