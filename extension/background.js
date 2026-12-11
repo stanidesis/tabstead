@@ -63,7 +63,7 @@ store.onDirty(() => syncSoon());
 chrome.tabs.onCreated.addListener((tab) => snapshotLater(tab.windowId));
 chrome.tabs.onUpdated.addListener((_id, info, tab) => {
   if (info.status === "complete") wokeUp(tab).catch(() => {});
-  if (info.url !== undefined || info.pinned !== undefined || info.groupId !== undefined) snapshotLater(tab.windowId);
+  if (info.url !== undefined || info.pinned !== undefined || info.groupId !== undefined || info.splitViewId !== undefined) snapshotLater(tab.windowId);
   else if (info.title !== undefined) snapshotLater(tab.windowId, 5000);
 });
 chrome.tabs.onRemoved.addListener((tabId, info) => {

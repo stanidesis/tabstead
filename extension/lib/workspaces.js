@@ -13,7 +13,7 @@ import {
   looksLikeUrl,
   moveSection as moveSectionIn,
   GROUP_COLORS,
-  normalizeGroups,
+  normalizeTabs,
   overlap,
   placeWorkspace,
   pruneGroups,
@@ -214,6 +214,7 @@ export async function snapshotWindow(windowId) {
   const live = await liveGroups(windowId);
   const keys = await groupKeys(live, tabs, intended, old);
   const next = [];
+  const views = []; // the browser's split view of each tab in `next`, or null
   const seen = {};
   let activeUrl = rec.data.activeUrl;
   let titlesChanged = false;
@@ -232,7 +233,17 @@ export async function snapshotWindow(windowId) {
       seen[group] = { title: g.title || "", color: g.color, collapsed: !!g.collapsed };
     }
     next.push({ url, title, pinned: !!tab.pinned, ...(group ? { group } : {}), ...(fav ? { fav } : {}) });
+    views.push(isSplit(tab) ? tab.splitViewId : null);
     if (tab.active) activeUrl = url;
+  }
+  // Split views: two neighbours the browser shows side by side. A pair that
+  // was saved as one keeps its id, so two browsers agree on it.
+  const oldSplit = new Map(old.filter((t) => t.split).map((t) => [t.url, t.split]));
+  for (let i = 0; i + 1 < next.length; i++) {
+    if (views[i] === null || views[i] !== views[i + 1]) continue;
+    const kept = oldSplit.get(next[i].url);
+    next[i].split = next[i + 1].split = kept && kept === oldSplit.get(next[i + 1].url) ? kept : uid("s");
+    i++;
   }
 
   const oldGroups = pruneGroups(rec.data.groups, old);
@@ -330,10 +341,12 @@ async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
   const made = new Map(); // our group id → the browser's
   for (let i = 0; i < tabs.length; i++) {
     try {
-      const tab =
-        i === activeIndex
-          ? await chrome.tabs.create({ windowId, url: tabs[i].url, pinned: !!tabs[i].pinned, active: true })
-          : await createLazyTab(windowId, tabs[i]);
+      // The tab you land on loads, and so does the one it shares a split
+      // view with: that one is on screen too.
+      const shown = i === activeIndex || (!!tabs[i].split && tabs[i].split === tabs[activeIndex]?.split);
+      const tab = shown
+        ? await chrome.tabs.create({ windowId, url: tabs[i].url, pinned: !!tabs[i].pinned, active: i === activeIndex })
+        : await createLazyTab(windowId, tabs[i]);
       const group = tabs[i].group;
       if (group && !tabs[i].pinned && chrome.tabGroups) {
         if (made.has(group)) await chrome.tabs.group({ tabIds: [tab.id], groupId: made.get(group) });
@@ -341,7 +354,7 @@ async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
       }
       // The tab is where it belongs; nothing below needs its id again, so it
       // can be put to sleep right away, before its page gets far.
-      if (i !== activeIndex) lazyDiscard(tab.id, tabs[i]);
+      if (!shown) lazyDiscard(tab.id, tabs[i]);
     } catch (err) {
       console.warn("Could not open", tabs[i].url, err);
     }
@@ -355,6 +368,50 @@ async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
   }
   if (made.size) await rememberGroups(remember);
   if (removeIds.length) await chrome.tabs.remove(removeIds).catch(() => {});
+  await applySplits(windowId, tabs);
+}
+
+const isSplit = (tab) => tab.splitViewId !== undefined && tab.splitViewId !== (chrome.tabs.SPLIT_VIEW_ID_NONE ?? -1);
+
+// Make the window's split views match the saved tabs: pair up the tabs saved
+// as a split, and part any pair that isn't one. Only when the window's tabs
+// are the saved ones, in order. Sleeping tabs can be paired; a tab that is
+// just being put to sleep changes its id, hence the second look.
+async function applySplits(windowId, saved) {
+  if (!chrome.tabs.createSplit) return;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const intended = await store.sess("intended");
+    let live;
+    try {
+      live = (await chrome.tabs.query({ windowId })).sort((a, b) => a.index - b.index).filter((t) => savableUrl(liveUrl(t, intended)));
+    } catch {
+      return;
+    }
+    if (live.length !== saved.length || live.some((t, i) => liveUrl(t, intended) !== saved[i].url)) return;
+    let retry = false;
+    const parted = new Set();
+    const part = async (tab) => {
+      if (!isSplit(tab) || parted.has(tab.splitViewId)) return;
+      parted.add(tab.splitViewId);
+      await chrome.tabs.unsplit(tab.splitViewId).catch(() => {});
+    };
+    for (let i = 0; i < live.length; i++) {
+      const a = live[i];
+      const b = live[i + 1];
+      const want = !!saved[i].split && saved[i + 1]?.split === saved[i].split;
+      const have = isSplit(a) && b?.splitViewId === a.splitViewId;
+      if (want && !have) {
+        await part(a);
+        await part(b);
+        await chrome.tabs.createSplit([a.id, b.id]).catch(() => (retry = true));
+      } else if (!want) {
+        await part(a);
+      }
+      if (want) i++;
+    }
+    if (!retry) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 }
 
 // Put the tabs in `plan` ([{ want, tab }]) into the groups they should be in.
@@ -445,7 +502,7 @@ export async function openWorkspace(wsId, { windowId, newWindow = false, url } =
     win = await chrome.windows.create({ focused: true, ...like }).catch(() => chrome.windows.create({ focused: true }));
   }
 
-  const tabs = normalizeGroups(rec.data.tabs || []);
+  const tabs = normalizeTabs(rec.data.tabs || []);
   const wanted = url || rec.data.activeUrl;
   let activeIndex = tabs.findIndex((t) => t.url === wanted);
   if (activeIndex < 0) activeIndex = tabs.findIndex((t) => !t.pinned);
@@ -466,7 +523,7 @@ export async function openWorkspace(wsId, { windowId, newWindow = false, url } =
 // Make an open window match a workspace that changed somewhere else: close
 // what's gone, open what's new (unloaded), fix the order and the tab groups.
 export async function reconcileWindow(windowId, data) {
-  const target = normalizeGroups(data?.tabs || []);
+  const target = normalizeTabs(data?.tabs || []);
   const groups = pruneGroups(data?.groups, target);
   let tabs;
   try {
@@ -479,7 +536,7 @@ export async function reconcileWindow(windowId, data) {
 
   const live = await liveGroups(windowId);
   const keys = await groupKeys(live, current, intended, target);
-  const shape = (t) => ({ url: liveUrl(t, intended), pinned: t.pinned, group: t.pinned ? undefined : keys.get(t.groupId) });
+  const shape = (t) => ({ url: liveUrl(t, intended), pinned: t.pinned, group: t.pinned ? undefined : keys.get(t.groupId), ...(isSplit(t) ? { split: `live${t.splitViewId}` } : {}) });
   const now = current.map(shape);
   const nowGroups = {};
   for (const [id, g] of live) nowGroups[keys.get(id)] = { title: g.title || "", color: g.color };
@@ -493,6 +550,7 @@ export async function reconcileWindow(windowId, data) {
   try {
     if (sameOrder) {
       await applyGroups(windowId, target.map((want, i) => ({ want, tab: current[i] })), groups, keys);
+      await applySplits(windowId, target);
       return;
     }
     // Tabs are about to move around; take them out of their groups first so
@@ -530,6 +588,7 @@ export async function reconcileWindow(windowId, data) {
       }
     }
     await applyGroups(windowId, plan, groups, new Map());
+    await applySplits(windowId, target);
   } finally {
     lazy.forEach(([id, saved]) => lazyDiscard(id, saved));
     await clearBusy(windowId);

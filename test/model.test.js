@@ -7,6 +7,8 @@ import {
   mergeTabs,
   moveSection,
   normalizeGroups,
+  normalizeSplits,
+  normalizeTabs,
   overlap,
   splitIcon,
   placeWorkspace,
@@ -161,6 +163,23 @@ test("tab groups: a different group is a different structure", () => {
   assert.equal(sameStructure([a], [{ url: "a", group: "g1" }]), true);
   assert.equal(sameStructure([a], [{ url: "a" }]), false);
   assert.equal(sameStructure([a], [{ url: "a", group: "g2" }]), false);
+});
+
+test("normalizeSplits keeps only whole, neighbouring pairs", () => {
+  const T = (url, extra = {}) => ({ url, ...extra });
+  const pair = [T("a", { split: "s1" }), T("b", { split: "s1" })];
+  assert.deepEqual(normalizeSplits([T("x"), ...pair]), [T("x"), ...pair]);
+  assert.deepEqual(normalizeSplits([T("a", { split: "s1" }), T("x"), T("b", { split: "s1" })]), [T("a"), T("x"), T("b")], "not neighbours");
+  assert.deepEqual(normalizeSplits([T("a", { split: "s1" })]), [T("a")], "partner gone");
+  assert.deepEqual(normalizeSplits([T("a", { split: "s1", group: "g" }), T("b", { split: "s1" })]), [T("a", { group: "g" }), T("b")], "in different groups");
+  assert.deepEqual(normalizeSplits([T("a", { split: "s1", pinned: true }), T("b", { split: "s1" })]), [T("a", { pinned: true }), T("b")], "one pinned");
+  assert.deepEqual(normalizeSplits([T("a", { split: "s1" }), T("b", { split: "s1" }), T("c", { split: "s1" })]), [T("a", { split: "s1" }), T("b", { split: "s1" }), T("c")], "never three");
+  // which tabs are paired is part of a workspace's structure; the ids are not
+  assert.equal(sameStructure(pair, [T("a", { split: "other" }), T("b", { split: "other" })]), true);
+  assert.equal(sameStructure(pair, [T("a"), T("b")]), false);
+  // a merge that loses one of a pair leaves the other unsplit
+  const merged = normalizeTabs(mergeTabs([T("x"), ...pair], [T("x"), ...pair], [T("x"), pair[0]]));
+  assert.deepEqual(merged, [T("x"), T("a")]);
 });
 
 test("normalizeGroups keeps a group's tabs together and pinned tabs out of groups", () => {

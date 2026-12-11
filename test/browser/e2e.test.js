@@ -58,8 +58,9 @@ async function until(check, what, timeout = 15_000) {
 
 async function launch() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tabstead-browser-"));
+  // TABSTEAD_BROWSER=/path/to/a/Chromium-based/browser runs the tests in that one.
   const context = await chromium.launchPersistentContext(dir, {
-    channel: "chromium",
+    ...(process.env.TABSTEAD_BROWSER ? { executablePath: process.env.TABSTEAD_BROWSER } : { channel: "chromium" }),
     headless: true,
     args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
   });
@@ -457,6 +458,120 @@ test("tab groups", async (t) => {
     await syncBoth();
     const after = (await server.post("/api/sync", { since: 0, changes: [] }, token)).body.rev;
     assert.equal(after, before, "no further writes");
+  });
+});
+
+test("split views", async (t) => {
+  const site = await startSite();
+  const server = await startServer();
+  const a = await launch();
+  const b = await launch();
+  t.after(async () => {
+    await a.close();
+    await b.close();
+    server.stop();
+    site.stop();
+  });
+  const signIn = (browser, deviceName) => browser.call("login", { serverUrl: server.url, username: "tester", password: server.password, deviceName });
+  const syncBoth = async () => {
+    for (const browser of [a, b, a, b]) assert.equal(await browser.call("syncNow"), null);
+  };
+  // The window's split views as lists of addresses, left to right.
+  const splits = (browser, windowId) =>
+    browser.evaluate(async (id) => {
+      const tabs = (await chrome.tabs.query({ windowId: id })).sort((x, y) => x.index - y.index);
+      const out = new Map();
+      for (const tab of tabs) {
+        if (tab.splitViewId === undefined || tab.splitViewId === chrome.tabs.SPLIT_VIEW_ID_NONE) continue;
+        if (!out.has(tab.splitViewId)) out.set(tab.splitViewId, []);
+        out.get(tab.splitViewId).push(tab.pendingUrl || tab.url);
+      }
+      return [...out.values()];
+    }, windowId);
+  const split = (browser, windowId, urls) =>
+    browser.evaluate(
+      async ([id, wanted]) => {
+        const tabs = await chrome.tabs.query({ windowId: id });
+        return chrome.tabs.createSplit(wanted.map((url) => tabs.find((x) => (x.pendingUrl || x.url) === url).id));
+      },
+      [windowId, urls]
+    );
+  const savedSplits = async (browser, wsId) => {
+    const out = new Map();
+    for (const tab of (await browser.state()).workspaces[wsId].tabs) {
+      if (!tab.split) continue;
+      if (!out.has(tab.split)) out.set(tab.split, []);
+      out.get(tab.split).push(tab.url);
+    }
+    return [...out.values()];
+  };
+  const [winA] = await a.windows();
+  const pair = [site.page("b"), site.page("c")];
+  const all = ["a", "b", "c", "d"].map(site.page);
+  let one, other, winB;
+
+  await t.test("a split made in the browser is saved with the workspace", async () => {
+    for (const name of ["a", "b", "c", "d"]) await a.openTab(winA.id, site.page(name));
+    await until(async () => (await a.state(winA.id)).unsavedTabs === 4, "tabs to open");
+    one = await a.call("adoptWindow", { windowId: winA.id, name: "Side by side" });
+    await split(a, winA.id, pair);
+    await until(async () => (await savedSplits(a, one)).length === 1, "the split to be saved");
+    assert.deepEqual(await savedSplits(a, one), [pair]);
+  });
+
+  await t.test("switching away and back brings the split back, its tabs asleep", async () => {
+    other = await a.call("createWorkspace", { name: "Other", windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).length === 0, "window to be emptied");
+    await a.call("open", { wsId: one, windowId: winA.id });
+    await until(async () => (await splits(a, winA.id)).length === 1, "the split to come back");
+    assert.deepEqual(await splits(a, winA.id), [pair]);
+    assert.deepEqual(await a.urls(winA.id), all);
+    await until(async () => (await a.evaluate((id) => chrome.tabs.query({ windowId: id, discarded: true }), winA.id)).length === 3, "the other tabs to be asleep");
+    assert.deepEqual(await splits(a, winA.id), [pair], "still split once asleep");
+
+    // Land on one tab of the pair: its partner is on screen too, so it loads, and stays awake.
+    await a.call("open", { wsId: other, windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).length === 0, "window to be emptied");
+    await a.call("open", { wsId: one, windowId: winA.id, url: pair[0] });
+    await until(async () => (await splits(a, winA.id)).length === 1, "the split to come back");
+    await until(async () => (await a.evaluate((id) => chrome.tabs.query({ windowId: id, discarded: true }), winA.id)).length === 2, "only the tabs out of view to be asleep");
+    const awake = async () => (await a.evaluate((id) => chrome.tabs.query({ windowId: id, discarded: false }), winA.id)).map((x) => x.url).sort();
+    assert.deepEqual(await awake(), pair);
+    await a.call("suspendOthers");
+    assert.deepEqual(await awake(), pair, "Suspend other tabs leaves the visible partner alone");
+    await new Promise((r) => setTimeout(r, 2500)); // the follow-up snapshot
+    assert.deepEqual(await savedSplits(a, one), [pair]);
+    assert.deepEqual((await a.state()).workspaces[one].tabs.map((x) => x.url), all);
+  });
+
+  await t.test("a split reaches another browser, and so does undoing it", async () => {
+    assert.equal(await signIn(a, "Laptop"), null);
+    assert.equal(await signIn(b, "Desktop"), null);
+    await syncBoth();
+    const [first] = await b.windows();
+    winB = await b.call("open", { wsId: one, windowId: first.id });
+    await until(async () => (await splits(b, winB)).length === 1, "B to show the split");
+    assert.deepEqual(await splits(b, winB), [pair]);
+
+    // A parts the pair and splits two others; B, which has the workspace open, follows.
+    await a.evaluate(async (id) => {
+      const tab = (await chrome.tabs.query({ windowId: id })).find((x) => x.splitViewId !== chrome.tabs.SPLIT_VIEW_ID_NONE);
+      await chrome.tabs.unsplit(tab.splitViewId);
+    }, winA.id);
+    await until(async () => (await savedSplits(a, one)).length === 0, "the saved split to go");
+    await split(a, winA.id, [site.page("c"), site.page("d")]);
+    await until(async () => (await savedSplits(a, one)).length === 1, "the new split to be saved");
+    await syncBoth();
+    await until(async () => JSON.stringify(await splits(b, winB)) === JSON.stringify([[site.page("c"), site.page("d")]]), "B to follow");
+  });
+
+  await t.test("when one tab of a split is closed elsewhere, the other is an ordinary tab", async () => {
+    await b.evaluate(async ([id, url]) => chrome.tabs.remove((await chrome.tabs.query({ windowId: id })).find((x) => (x.pendingUrl || x.url) === url).id), [winB, site.page("d")]);
+    await until(async () => (await b.saved(one)).length === 3, "B to save it");
+    await syncBoth();
+    await until(async () => (await a.urls(winA.id)).length === 3, "A to close the tab");
+    assert.deepEqual(await splits(a, winA.id), []);
+    assert.deepEqual(await savedSplits(a, one), []);
   });
 });
 

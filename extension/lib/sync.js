@@ -7,7 +7,7 @@
 
 import * as store from "./store.js";
 import * as ws from "./workspaces.js";
-import { mergeLayouts, mergeTabs, normalizeGroups, pruneGroups, sameGroups, sameStructure } from "./model.js";
+import { mergeLayouts, mergeTabs, normalizeTabs, pruneGroups, sameGroups, sameStructure } from "./model.js";
 
 export class SyncError extends Error {}
 
@@ -89,7 +89,7 @@ async function applyRemote(changes) {
     if (!local || !local.dirty) {
       next = take(remote);
     } else if (remote.kind === "workspace" && !remote.deleted && !local.deleted) {
-      const tabs = normalizeGroups(mergeTabs(local.base || [], local.data.tabs || [], remote.data.tabs || []));
+      const tabs = normalizeTabs(mergeTabs(local.base || [], local.data.tabs || [], remote.data.tabs || []));
       const [older, newer] = remote.updatedAt > local.updatedAt ? [local, remote] : [remote, local];
       const groups = pruneGroups({ ...older.data.groups, ...newer.data.groups }, tabs);
       // Saved links and the archived flag each carry their own time stamp, so

@@ -48,8 +48,35 @@ export function sameStructure(a = [], b = []) {
     if (a[i].url !== b[i].url || !!a[i].pinned !== !!b[i].pinned) return false;
     if ((a[i].group || "") !== (b[i].group || "")) return false;
   }
-  return true;
+  // Split views: the same tabs are paired (the ids themselves don't matter).
+  const pairs = (list) => list.map((t, i) => (t.split && list[i + 1]?.split === t.split ? "1" : "0")).join("");
+  return pairs(normalizeSplits(a)) === pairs(normalizeSplits(b));
 }
+
+// ---- split views -----------------------------------------------------------
+//
+// Two tabs shown side by side carry the same `split: <id>`. The browser's
+// rules: exactly two tabs, next to each other, both pinned or neither, and in
+// the same tab group (or both in none). A tab whose partner is gone, or that
+// no longer sits next to it, is an ordinary tab again.
+export function normalizeSplits(tabs = []) {
+  const out = [];
+  for (let i = 0; i < tabs.length; i++) {
+    const a = tabs[i];
+    const b = tabs[i + 1];
+    if (a.split && b && b.split === a.split && !!a.pinned === !!b.pinned && (a.group || "") === (b.group || "")) {
+      out.push(a, b);
+      i++;
+    } else if (a.split) {
+      const { split: _dropped, ...rest } = a;
+      out.push(rest);
+    } else out.push(a);
+  }
+  return out;
+}
+
+// Tab groups first (which can move tabs), then split views.
+export const normalizeTabs = (tabs = []) => normalizeSplits(normalizeGroups(tabs));
 
 // ---- tab groups ------------------------------------------------------------
 //
