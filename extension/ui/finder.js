@@ -27,6 +27,9 @@ const SIDES = { left: "Left side of a split view", right: "Right side of a split
 
 // Bookmarks work like a search engine you Tab into, except that it searches as you type.
 const BOOKMARKS = { id: "bookmarks", name: "Bookmarks", local: true };
+// The way into it is a result like any other: it is found by typing (part
+// of) its name and ranked against tabs and the rest. Enter or Tab takes it.
+const BOOKMARKS_ITEM = { kind: "engine", engine: BOOKMARKS, title: "Bookmarks", subtitle: "Search bookmarks and saved links", hint: "Tab" };
 
 // Enter with ⌘ / Ctrl (or Shift) opens in a new window; a workspace that is
 // already open somewhere is switched to as usual.
@@ -117,7 +120,7 @@ function compute() {
     const recent = data.index
       .filter((i) => i.kind === "workspace" && !i.archived)
       .sort((a, b) => Number(a.current) - Number(b.current) || b.recent - a.recent || a.title.localeCompare(b.title));
-    return [...recent, ...COMMANDS];
+    return [...recent, BOOKMARKS_ITEM, ...COMMANDS];
   }
 
   const out = [];
@@ -127,13 +130,10 @@ function compute() {
   const keyword = keywordQuery(q.trimStart(), engines);
   if (keyword) out.push({ kind: "search", ...keyword, title: `Search ${keyword.engine.name} for “${keyword.query}”` });
 
-  const ranked = rank(text, [...data.index, ...COMMANDS]);
+  const ranked = rank(text, [...data.index, BOOKMARKS_ITEM, ...COMMANDS]);
   const suggestions = matchEngines(text, engines)
     .slice(0, 3)
     .map((e) => ({ kind: "engine", engine: e, title: `Search ${e.name}`, subtitle: "then type your query", hint: "Tab" }));
-  if (!/\s/.test(text) && text.length >= 2 && "bookmarks".startsWith(text.toLowerCase())) {
-    suggestions.unshift({ kind: "engine", engine: BOOKMARKS, title: "Search bookmarks", subtitle: "then type your query", hint: "Tab" });
-  }
   // Workspaces first: that is most likely what you are after. Then tabs and
   // saved links, and bookmarks last.
   const workspaces = ranked.filter((i) => i.kind === "workspace");

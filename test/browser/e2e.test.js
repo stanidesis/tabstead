@@ -1166,8 +1166,38 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     await b.call("addLink", { wsId: docs, url: "https://kept.example.com/handbook", title: "Docs handbook" });
     await page.reload();
     await page.waitForSelector(".item");
+    // The bookmarks filter is a result like any other: found by any part of
+    // its name, and ranked among tabs and the rest (workspaces still first).
+    await b.call("createWorkspace", { name: "Bookkeeping", open: false });
+    await b.openTab(win.id, site.page("Book-club"));
+    await until(async () => (await b.urls(win.id)).includes(site.page("Book-club")), "the tab to open");
+    await page.reload();
+    await page.waitForSelector(".item");
+    const filter = page.locator(".item", { hasText: "Search bookmarks and saved links" });
+    assert.equal(await filter.count(), 1, "listed before anything is typed");
+    await page.locator("#query").fill("book");
+    await filter.waitFor();
+    const order = await page.locator(".item .title").allInnerTexts();
+    assert.equal(order[0], "Bookkeeping", "a workspace still comes first");
+    assert.ok(order.includes("Page Book-club") && order.includes("Bookmarks"), order.join(" | "));
+    for (const typed of ["marks", "bkm", "bookmarks"]) {
+      await page.locator("#query").fill(typed);
+      await filter.waitFor();
+    }
+    await page.locator("#query").fill("zebra");
+    await until(async () => (await filter.count()) === 0, "the filter to go when it doesn't match");
+
+    // Enter on it goes in, as Tab does.
+    await page.locator("#query").fill("bookmarks");
+    await filter.waitFor();
+    await filter.hover();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("#chip").innerText(), "Bookmarks");
+    await page.keyboard.press("Backspace");
+    await until(async () => !(await page.locator("#chip").isVisible()), "the filter to be left");
+
     await page.locator("#query").fill("bookm");
-    await page.locator(".item", { hasText: "Search bookmarks" }).waitFor();
+    await filter.waitFor();
     await page.keyboard.press("Tab");
     assert.equal(await page.locator("#chip").innerText(), "Bookmarks");
     await page.locator(".item", { hasText: "Unrelated recipe" }).waitFor();
