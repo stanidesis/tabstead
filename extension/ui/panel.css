@@ -34,7 +34,7 @@ footer {
 }
 
 footer a {
-  color: var(--accent);
+  color: var(--link);
   cursor: pointer;
   text-decoration: none;
 }
@@ -128,6 +128,7 @@ footer a {
 }
 
 .ws.current {
+  box-shadow: inset 3px 0 0 var(--accent);
   background: var(--active);
   font-weight: 600;
 }
@@ -147,7 +148,7 @@ footer a {
 
 .ws.open .dot {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--ember);
   opacity: 1;
 }
 
@@ -194,11 +195,11 @@ footer a {
 }
 
 .drop-before {
-  box-shadow: 0 -2px 0 var(--accent);
+  box-shadow: 0 -2px 0 var(--focus);
 }
 
 .drop-after {
-  box-shadow: 0 2px 0 var(--accent);
+  box-shadow: 0 2px 0 var(--focus);
 }
 
 .drop-into {
@@ -240,7 +241,7 @@ footer a {
   right: 8px;
   bottom: 52px;
   background: var(--danger);
-  color: #fff;
+  color: var(--danger-text);
   padding: 7px 10px;
   border-radius: 8px;
   box-shadow: var(--shadow);
