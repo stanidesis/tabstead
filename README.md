@@ -1,6 +1,19 @@
+<p align="center"><img src="extension/ui/logo.svg" alt="TabStead" width="360" /></p>
+
 # TabStead
 
-Workspaces for Brave / Chrome, with sync through a server you run yourself.
+Workspaces for Chrome, Brave and other Chromium browsers: a tab manager where each window holds one workspace, with a quick finder, tab suspension, saved links, and optional sync through a server you run yourself. No account, no cloud service, no tracking.
+
+![The new tab page: the finder, recent workspaces, and farm animals wandering over them](docs/screenshots/newtab.png)
+
+<p>
+  <img src="docs/screenshots/panel.png" alt="The side panel: workspaces in sections, with tabs and saved links" width="270" />
+  <img src="docs/screenshots/palette-find.png" alt="Open/Find: workspaces first, then tabs, saved links and bookmarks" width="560" />
+</p>
+
+TabStead is a personal project, built as a replacement for Workona (it can import a Workona export). It is not in the Chrome Web Store; you install it from this repository, which takes about a minute. Everything stays in your browser unless you set up your own sync server.
+
+## Features
 
 - **Workspaces**: a window holds one workspace; switching swaps the window's tabs. Every tab but the one you land on comes back asleep: it is unloaded the moment its address is known, before its page runs, and shows its saved title and a sleeping icon. It loads when you click it.
 - **Icons**: every workspace can have an emoji as its icon. Type one in front of the name, or pick one from the workspace's menu or by clicking the icon. Uses the system's own emoji. Names that already start with an emoji are converted.
@@ -18,10 +31,17 @@ Workspaces for Brave / Chrome, with sync through a server you run yourself.
 
 ## Install the extension
 
-1. `sh install.sh` — registers the window-naming helper (macOS; skip it and everything else still works).
-2. Open `brave://extensions`, enable Developer mode, **Load unpacked**, pick the `extension/` folder.
+Needs Chrome 121 or newer, or a browser built on it (Brave, Edge, Vivaldi, Arc).
+
+1. Get the code: `git clone https://github.com/stanidesis/tabstead.git`, or **Code → Download ZIP** on GitHub and unpack it.
+2. Open `chrome://extensions` (`brave://extensions`, `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the `extension/` folder.
 3. Click the TabStead toolbar button to open the side panel. In a window with tabs, use **Save as workspace**.
-4. Shortcuts: `brave://extensions/shortcuts`. Set Open/Find to **Global** to use it from other apps.
+4. Shortcuts are at `chrome://extensions/shortcuts`. Set Open/Find to **Global** to use it from other apps.
+5. Optional, macOS only: `sh install.sh` registers a small helper that names each window after its workspace. Everything else works without it.
+
+To update, `git pull` (or download again) and press the reload button on the extension's card.
+
+The extension asks for access to all sites. It uses that for one thing: giving a tab a sleeping icon and its saved title just before unloading it. It sends nothing anywhere except to the sync server you configure, if you configure one.
 
 ## Run the server
 
@@ -91,3 +111,11 @@ npm test               # logic and server
 npm install && npx playwright install chromium
 npm run test:browser   # loads the extension into Chromium: switching, Open/Find, two-browser sync
 ```
+
+## Contributing
+
+Bug reports and ideas are welcome as [issues](https://github.com/stanidesis/tabstead/issues). This is maintained in spare time, so replies may be slow. For a code change, open an issue first unless it is small; run `npm test` and `npm run test:browser` before sending a pull request. There is no build step: the extension is plain JavaScript modules.
+
+## License
+
+[MIT](LICENSE)

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Browser workspaces with self-hosted sync",
+  "license": "MIT",
   "scripts": {
     "server": "node server/server.js",
     "test": "node --test test/*.test.js",

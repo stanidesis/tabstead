@@ -27,10 +27,10 @@ const make = async (name, sectionId, tabs) => {
 };
 const T = (title, url) => ({ title, url });
 const clients = await call("addSection", { name: "Clients" });
-const inbox = await make("Inbox & admin", "default", [T("Calendar", "https://calendar.example.com/"), T("Mail", "https://mail.example.com/")]);
-await make("Reading list", "default", [T("Long article about tabs", "https://blog.example.com/tabs")]);
-await make("Acme redesign", clients, [T("Design brief", "https://docs.example.com/brief"), T("Acme staging", "https://staging.acme.example/"), T("Pull requests", "https://git.example.com/acme/pulls")]);
-await make("Globex audit", clients, []);
+const inbox = await make("📥 Inbox & admin", "default", [T("Calendar", "https://calendar.example.com/"), T("Mail", "https://mail.example.com/")]);
+await make("📚 Reading list", "default", [T("Long article about tabs", "https://blog.example.com/tabs")]);
+await make("🎨 Acme redesign", clients, [T("Design brief", "https://docs.example.com/brief"), T("Acme staging", "https://staging.acme.example/"), T("Pull requests", "https://git.example.com/acme/pulls")]);
+await make("🔍 Globex audit", clients, []);
 const acme = Object.values((await call("state", {})).workspaces).find((w) => w.name === "Acme redesign").id;
 await call("addLink", { wsId: acme, url: "https://brand.acme.example/guidelines", title: "Brand guidelines" });
 await call("addLink", { wsId: acme, url: "https://figma.example.com/acme", title: "Design file" });
@@ -66,6 +66,13 @@ await options.goto(`chrome-extension://${id}/ui/options.html`);
 await options.waitForSelector(".engine");
 await options.waitForTimeout(300);
 await options.screenshot({ path: `${out}/options.png`, fullPage: true });
+
+const newtab = await ctx.newPage();
+await newtab.setViewportSize({ width: 1280, height: 800 });
+await newtab.goto(`chrome-extension://${id}/ui/newtab.html`);
+await newtab.waitForSelector(".card");
+await newtab.waitForTimeout(6000); // let a few animals drop in and settle
+await newtab.screenshot({ path: `${out}/newtab.png` });
 
 await ctx.close();
 fs.rmSync(dir, { recursive: true, force: true });
