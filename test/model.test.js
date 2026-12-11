@@ -19,6 +19,7 @@ import {
 import { asUrl, engineUrl, foundByUrl, keywordQuery, matchEngines, rank, score, scoreItem } from "../extension/lib/search.js";
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
+import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
 
@@ -277,4 +278,45 @@ test("splitIcon takes a leading emoji off a name", () => {
   assert.deepEqual(splitIcon("2024 taxes"), { icon: "", name: "2024 taxes" });
   assert.deepEqual(splitIcon("🎉"), { icon: "", name: "🎉" }, "a name that is only an emoji stays a name");
   assert.deepEqual(splitIcon("Party 🎉"), { icon: "", name: "Party 🎉" });
+});
+
+test("the sun is where it should be", () => {
+  const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a.toFixed(2)} vs ${b}`);
+  // London, midsummer, solar noon: 90 - 51.5 + 23.4, due south.
+  let s = sunAt(new Date("2026-06-21T12:02:00Z"), 51.5, -0.1);
+  near(s.altitude, 61.9, 0.6, "London noon altitude");
+  near(s.azimuth, 180, 2, "London noon azimuth");
+  // New York, midwinter, solar noon: 90 - 40.7 - 23.4.
+  s = sunAt(new Date("2026-12-21T16:54:00Z"), 40.7, -74);
+  near(s.altitude, 25.9, 0.6, "New York winter noon");
+  // Sydney, the same day: high summer, sun to the north.
+  s = sunAt(new Date("2026-12-21T02:00:00Z"), -33.9, 151.2);
+  near(s.altitude, 79.5, 1.5, "Sydney summer noon");
+  assert.ok(s.azimuth < 60 || s.azimuth > 300, "the Sydney sun is in the north");
+  // Morning in the east, evening in the west, night below the horizon.
+  assert.ok(sunAt(new Date("2026-03-20T07:00:00Z"), 51.5, -0.1).azimuth < 180);
+  assert.ok(sunAt(new Date("2026-03-20T17:00:00Z"), 51.5, -0.1).azimuth > 180);
+  assert.ok(sunAt(new Date("2026-03-20T00:00:00Z"), 51.5, -0.1).altitude < -30);
+  // Sunrise on the equinox is about six in the morning, local solar time.
+  near(sunAt(new Date("2026-03-20T06:07:00Z"), 51.5, -0.1).altitude, 0, 1.5, "equinox sunrise");
+});
+
+test("the moon's phase, the place for a time zone, and the look of the sky", () => {
+  assert.ok(Math.min(moonPhase(new Date("2024-04-08T18:21:00Z")), 1 - moonPhase(new Date("2024-04-08T18:21:00Z"))) < 0.02, "new moon of the 2024 eclipse");
+  assert.ok(Math.abs(moonPhase(new Date("2024-04-23T23:49:00Z")) - 0.5) < 0.02, "full moon");
+
+  assert.deepEqual(placeFor("America/New_York"), { lat: 40.7, lon: -74 });
+  const boise = placeFor("America/Boise", new Date("2026-06-01T00:00:00Z")); // not listed: UTC-7 in winter
+  assert.deepEqual(boise, { lat: 38, lon: -105 });
+  assert.ok(placeFor("Antarctica/McMurdo", new Date("2026-06-01T00:00:00Z")).lat < 0);
+  assert.equal(typeof placeFor("Nowhere/Nothing").lon, "number");
+
+  assert.equal(lookFor(1).sky[2], "#e2522f", "the icon's dusk at the horizon");
+  assert.equal(lookFor(-40).stars, 1);
+  assert.equal(lookFor(60).stars, 0);
+  assert.match(lookFor(4).far, /^#[0-9a-f]{6}$/);
+  assert.equal(skyAt(new Date("2026-06-21T16:00:00Z"), "America/New_York").name, "day");
+  assert.equal(skyAt(new Date("2026-06-21T05:00:00Z"), "America/New_York").name, "night");
+  assert.equal(skyAt(new Date("2026-06-21T09:40:00Z"), "America/New_York").name, "dawn");
+  assert.equal(skyAt(new Date("2026-06-22T00:20:00Z"), "America/New_York").name, "dusk");
 });

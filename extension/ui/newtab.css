@@ -1,5 +1,6 @@
-/* New tab page: the icon's dusk scene, a search box, recent workspaces, and
-   the animals. The scene is the same in light and dark appearance. */
+/* New tab page: the icon's scene under the real sky (newtab.js sets the sky's
+   colours for the time of day), a search box, recent workspaces, and the
+   animals. The scene is the same in light and dark appearance. */
 :root {
   color-scheme: dark;
   --bg: #2a1638;
@@ -28,6 +29,22 @@ body {
 
 body::before {
   display: none;
+}
+
+#stars .twinkle {
+  animation: twinkle 5s ease-in-out infinite;
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stars .twinkle {
+    animation: none;
+  }
 }
 
 #scene {

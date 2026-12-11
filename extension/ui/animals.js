@@ -102,7 +102,7 @@ const H = 56;
 // layer: an element covering the page that the animals are put in.
 // groundY(x): the y of the field's surface at x.
 // count: how many animals to keep around. still: no movement at all.
-export function startAnimals({ layer, groundY, count = 6, still = false }) {
+export function startAnimals({ layer, groundY, count = 6, still = false, sleepy = () => false }) {
   const animals = [];
   let pointer = { x: innerWidth / 2, y: innerHeight / 2 };
   let running = true;
@@ -229,6 +229,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false }) {
   }
 
   function decide(a) {
+    if (sleepy() && Math.random() < 0.4) return setState(a, "nap", rand(9, 22)); // it's night
     const roll = Math.random();
     if (roll < 0.24) return setState(a, "graze", rand(2.5, 6));
     if (roll < 0.44) {
