@@ -87,6 +87,37 @@ function label() {
   }
 }
 
+// Sending the tab you were on somewhere: first pick a workspace, then a
+// section in it. `task` is { verb: "move" | "save", ws } while that goes on.
+let task = null;
+const TASKS = {
+  move: { kind: "task", verb: "move", title: "Move tab", subtitle: "Send the tab you are on to another workspace" },
+  save: { kind: "task", verb: "save", title: "Save tab", subtitle: "Keep the tab you are on as a saved link in a workspace" },
+};
+const taskItems = () => (data.currentTab ? [TASKS.move, TASKS.save] : []);
+
+function computeTask(text) {
+  const exact = (list) => list.some((i) => i.title.trim().toLowerCase() === text.toLowerCase());
+  if (!task.ws) {
+    const pool = data.workspaces
+      .filter((w) => !w.archived && !(task.verb === "move" && w.id === data.currentWorkspace))
+      .sort((a, b) => b.recent - a.recent || a.name.localeCompare(b.name))
+      .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, subtitle: [w.section, w.open ? "open" : ""].filter(Boolean).join(" · ") }));
+    return text ? rank(text, pool, 60) : pool;
+  }
+  if (task.verb === "save") {
+    const sections = (task.ws.links || []).map((g) => ({ kind: "pick-section", groupId: g.id, title: g.name, subtitle: `${g.items.length} saved link${g.items.length === 1 ? "" : "s"}` }));
+    if (!text) return sections.length ? sections : [{ kind: "pick-section", groupName: "Saved links", title: "Saved links", subtitle: "New section" }];
+    const found = rank(text, sections, 60);
+    return exact(sections) ? found : [...found, { kind: "pick-section", groupName: text, title: `New section “${text}”` }];
+  }
+  const groups = Object.entries(task.ws.groups || {}).map(([id, g]) => ({ kind: "pick-section", group: id, title: g.title || "Unnamed group", subtitle: "Tab group" }));
+  const loose = { kind: "pick-section", title: "No group", subtitle: "With the workspace's other tabs" };
+  if (!text) return [loose, ...groups];
+  const found = rank(text, [...groups, loose], 60);
+  return exact(groups) ? found : [...found, { kind: "pick-section", groupName: text, title: `New tab group “${text}”` }];
+}
+
 const COMMANDS = [
   { kind: "command", title: "Suspend other tabs", subtitle: "Free memory now", run: () => send("suspendOthers") },
   { kind: "command", title: "Settings", subtitle: "Sync, search engines, tab suspension", run: () => chrome.runtime.openOptionsPage() },
@@ -106,6 +137,7 @@ function compute() {
   const engines = data.settings.engines || [];
   const fallback = engines.find((e) => e.id === data.settings.defaultEngine) || engines[0];
 
+  if (task) return computeTask(text);
   if (engine === BOOKMARKS) {
     // Everything you have kept: links saved in workspaces, then the browser's bookmarks.
     const kept = [...data.index.filter((i) => (i.tags || []).includes("Saved link")), ...bookmarks];
@@ -120,7 +152,7 @@ function compute() {
     const recent = data.index
       .filter((i) => i.kind === "workspace" && !i.archived)
       .sort((a, b) => Number(a.current) - Number(b.current) || b.recent - a.recent || a.title.localeCompare(b.title));
-    return [...recent, BOOKMARKS_ITEM, ...COMMANDS];
+    return [...recent, ...taskItems(), BOOKMARKS_ITEM, ...COMMANDS];
   }
 
   const out = [];
@@ -130,7 +162,7 @@ function compute() {
   const keyword = keywordQuery(q.trimStart(), engines);
   if (keyword) out.push({ kind: "search", ...keyword, title: `Search ${keyword.engine.name} for “${keyword.query}”` });
 
-  const ranked = rank(text, [...data.index, BOOKMARKS_ITEM, ...COMMANDS]);
+  const ranked = rank(text, [...data.index, ...taskItems(), BOOKMARKS_ITEM, ...COMMANDS]);
   const suggestions = matchEngines(text, engines)
     .slice(0, 3)
     .map((e) => ({ kind: "engine", engine: e, title: `Search ${e.name}`, subtitle: "then type your query", hint: "Tab" }));
@@ -152,7 +184,7 @@ function compute() {
 function glyph(item) {
   if (item.url && item.kind !== "url") return favicon(item.url);
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
-  const symbol = { workspace: "▦", engine: "⌕", search: "⌕", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
+  const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", task: item.verb === "move" ? "→" : "★", engine: "⌕", search: "⌕", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
 
@@ -160,13 +192,21 @@ function render() {
   if (!data) return; // still loading; what was typed is picked up when it arrives
   items = compute();
   selected = Math.min(selected, Math.max(0, items.length - 1));
-  chip.hidden = !engine;
-  chip.textContent = engine ? engine.name : "";
-  input.placeholder = engine ? `Search ${engine.local ? engine.name.toLowerCase() : engine.name}…` : "Find a workspace or tab, or name a search engine";
+  chip.hidden = !engine && !task;
+  chip.textContent = task ? [TASKS[task.verb].title, task.ws?.name].filter(Boolean).join(" › ") : engine ? engine.name : "";
+  input.placeholder = task
+    ? !task.ws
+      ? "Which workspace?"
+      : task.verb === "save"
+        ? "Which section? Type a name for a new one"
+        : "Which tab group? Type a name for a new one"
+    : engine
+      ? `Search ${engine.local ? engine.name.toLowerCase() : engine.name}…`
+      : "Find a workspace or tab, or name a search engine";
 
-  changed({ active: !!engine || !!input.value.trim() });
+  changed({ active: !!engine || !!task || !!input.value.trim() });
   if (!items.length) {
-    results.replaceChildren(h("div", { class: "none" }, engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
+    results.replaceChildren(h("div", { class: "none" }, task ? "No workspace matches" : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
   } else {
     results.replaceChildren(
       ...items.map((item, i) =>
@@ -192,7 +232,9 @@ function render() {
     );
   }
   hints.replaceChildren(
-    ...(engine
+    ...(task
+      ? [h("span", {}, task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
+      : engine
       ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⌫ back")]
       : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⇥ search engine or bookmarks"), h("span", {}, "esc close")])
   );
@@ -213,7 +255,18 @@ function enterEngine(e) {
 async function run(item, newWindow = false) {
   if (!item) return;
   if (item.kind === "engine") return enterEngine(item.engine);
+  if (item.kind === "task" || item.kind === "pick-ws") {
+    task = item.kind === "task" ? { verb: item.verb, ws: null } : { ...task, ws: item.ws };
+    input.value = "";
+    selected = 0;
+    return render();
+  }
   try {
+    if (item.kind === "pick-section") {
+      const where = { tabId: data.currentTab.tabId, wsId: task.ws.id, groupName: item.groupName };
+      if (task.verb === "save") await send("saveTabTo", { ...where, groupId: item.groupId });
+      else await send("moveTabTo", { ...where, group: item.group });
+    }
     if (item.kind === "workspace") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow });
     else if (item.kind === "saved") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
     else if (item.kind === "link") await send("openLink", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
@@ -238,8 +291,9 @@ input.addEventListener("input", () => {
 
 input.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    if (!escapeClears || (!engine && !input.value)) return cancel();
+    if (!escapeClears || (!engine && !task && !input.value)) return cancel();
     engine = null;
+    task = null;
     input.value = "";
     selected = 0;
     return render();
@@ -257,13 +311,16 @@ input.addEventListener("keydown", (e) => {
     run(items[selected], e.shiftKey || e.metaKey || e.ctrlKey);
   } else if (e.key === "Tab") {
     e.preventDefault();
-    if (engine) return;
+    if (engine || task) return;
     // Tab takes the selected engine suggestion, or the first one on the list.
     const pick = items[selected]?.kind === "engine" ? items[selected] : items.find((i) => i.kind === "engine");
     if (pick) enterEngine(pick.engine);
-  } else if (e.key === "Backspace" && engine && !input.value) {
+  } else if (e.key === "Backspace" && (engine || task) && !input.value) {
     e.preventDefault();
-    engine = null;
+    // One step back: from the section to the workspace, then out.
+    if (task?.ws) task = { ...task, ws: null };
+    else task = engine = null;
+    selected = 0;
     render();
   }
 });

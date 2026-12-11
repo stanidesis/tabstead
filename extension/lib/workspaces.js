@@ -791,6 +791,83 @@ export const renameLinkGroup = (wsId, groupId, name) => editLinks(wsId, (links) 
 export const removeLinkGroup = (wsId, groupId) => editLinks(wsId, (links) => linkOps.removeLinkGroup(links, groupId));
 export const moveLinkGroup = (wsId, groupId, index) => editLinks(wsId, (links) => linkOps.moveLinkGroup(links, groupId, index));
 
+// ---- sending a tab somewhere else ------------------------------------------
+
+async function tabToSend(tabId) {
+  const tab = await chrome.tabs.get(tabId);
+  const intended = await store.sess("intended");
+  const url = liveUrl(tab, intended);
+  if (!savableUrl(url)) throw new Error("This tab can't be saved.");
+  const from = (await getBindings())[tab.windowId] || null;
+  const saved = from && (await store.getRec(from))?.data.tabs?.find((t) => t.url === url);
+  // A tab we opened asleep shows a stand-in title; the saved one is the real one.
+  const title = (intended[tab.id] || looksLikeUrl(tab.title) ? saved?.title : tab.title) || tab.title || url;
+  return { tab, url, title, fav: saved?.fav, from };
+}
+
+// Keep the tab as a saved link in a workspace: in the section `groupId`, or
+// in a new one called `groupName`. The tab itself stays where it is.
+export async function saveTabTo(tabId, wsId, { groupId, groupName } = {}) {
+  const { url, title } = await tabToSend(tabId);
+  if (!groupId && (groupName || "").trim()) {
+    groupId = uid("lg_");
+    await editLinks(wsId, (links) => linkOps.addLinkGroup(links, groupName, groupId));
+  }
+  await addLink(wsId, { url, title, groupId });
+}
+
+// Move the tab to another workspace: into its window if it is open, else
+// onto its list of tabs. `group` is one of that workspace's tab groups;
+// `groupName` makes a new one.
+export async function moveTabTo(tabId, wsId, { group, groupName } = {}) {
+  const { tab, url, title, fav, from } = await tabToSend(tabId);
+  if (from === wsId) throw new Error("The tab is already in that workspace.");
+  const rec = await store.getRec(wsId);
+  if (!rec || rec.deleted) throw new Error("That workspace no longer exists.");
+  if (rec.data.archived) throw new Error("That workspace is archived.");
+  const groups = { ...(rec.data.groups || {}) };
+  if (!group && (groupName || "").trim()) {
+    group = uid("g");
+    groups[group] = { title: groupName.trim(), color: GROUP_COLORS[Object.keys(groups).length % GROUP_COLORS.length], collapsed: false };
+  }
+  if (group && !groups[group]) group = undefined;
+
+  // The window the tab leaves must not close with it.
+  const siblings = await chrome.tabs.query({ windowId: tab.windowId });
+  if (siblings.length === 1) await chrome.tabs.create({ windowId: tab.windowId, active: true });
+
+  const target = await windowOf(wsId);
+  if (target !== null) {
+    await setBusy(target);
+    try {
+      await chrome.tabs.move(tabId, { windowId: target, index: -1 });
+      if (group && chrome.tabGroups) {
+        const intended = await store.sess("intended");
+        const there = await chrome.tabs.query({ windowId: target });
+        const keys = await groupKeys(await liveGroups(target), there, intended, rec.data.tabs || []);
+        const live = [...keys].find(([, key]) => key === group)?.[0];
+        if (live !== undefined) await chrome.tabs.group({ tabIds: [tabId], groupId: live });
+        else {
+          const made = await chrome.tabs.group({ tabIds: [tabId], createProperties: { windowId: target } });
+          await chrome.tabGroups.update(made, groupLook(groups[group])).catch(() => {});
+          await rememberGroups({ [made]: group });
+        }
+      }
+    } finally {
+      await clearBusy(target);
+    }
+    await snapshotWindow(target);
+  } else {
+    const tabs = rec.data.tabs || [];
+    if (!tabs.some((t) => t.url === url)) {
+      const next = normalizeTabs([...tabs, { url, title, pinned: false, ...(group ? { group } : {}), ...(fav ? { fav } : {}) }]);
+      await store.saveRec({ ...rec, data: { ...rec.data, tabs: next, groups: pruneGroups(groups, next) } });
+    }
+    await chrome.tabs.remove(tabId);
+  }
+  await snapshotWindow(tab.windowId);
+}
+
 // Open a saved link as a tab in its workspace (going to the tab if the page
 // is already open there).
 export async function openLink(wsId, url, { windowId, newWindow } = {}) {

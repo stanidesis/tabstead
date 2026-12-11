@@ -603,6 +603,108 @@ test("split views", async (t) => {
   });
 });
 
+test("move or save the tab you are on, from Open/Find", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const errors = [];
+  const [win] = await b.windows();
+  const urls = ["a", "b", "c", "d"].map(site.page);
+  let home, closed, open, openWin;
+
+  // Open/Find as it really is: a window of its own, beside the one you were in.
+  const finder = async () => {
+    const before = new Set(b.context.pages());
+    await b.evaluate((url) => chrome.windows.create({ url, type: "popup", width: 760, height: 532 }), `chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    const page = await until(async () => b.context.pages().find((x) => !before.has(x) && x.url().includes("/ui/palette.html")), "Open/Find to open");
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.waitForSelector(".item");
+    return page;
+  };
+  const choose = async (page, typed, expected) => {
+    await page.locator("#query").fill(typed);
+    await page.locator(".item.selected", { hasText: expected }).waitFor();
+    await page.keyboard.press("Enter");
+  };
+  const goTo = (url) => b.evaluate(async ([id, url]) => chrome.tabs.update((await chrome.tabs.query({ windowId: id })).find((x) => x.url === url).id, { active: true }), [win.id, url]);
+  const ws = async (id) => (await b.state()).workspaces[id];
+
+  await t.test("setting up", async () => {
+    for (const url of urls) await b.openTab(win.id, url);
+    await until(async () => (await b.state(win.id)).unsavedTabs === 4, "tabs to open");
+    home = await b.call("adoptWindow", { windowId: win.id, name: "Home" });
+    closed = await b.call("createWorkspace", { name: "Reading room", open: false });
+    await b.call("addLinkGroup", { wsId: closed, name: "Articles" });
+    open = await b.call("createWorkspace", { name: "Workbench", open: false });
+    openWin = await b.call("open", { wsId: open, newWindow: true });
+    await until(async () => (await b.state()).bindings[openWin] === open, "the second workspace to open");
+  });
+
+  await t.test("Save tab: pick a workspace, then a section; the tab stays", async () => {
+    await goTo(urls[1]);
+    const page = await finder();
+    assert.equal(await page.locator(".item", { hasText: "Save tab" }).count(), 1, "offered before anything is typed");
+    await choose(page, "save t", "Save tab");
+    assert.equal(await page.locator("#chip").innerText(), "Save tab");
+    await choose(page, "read", "Reading room");
+    assert.equal(await page.locator("#chip").innerText(), "Save tab › Reading room");
+    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Articles"]);
+    // Backspace goes back a step, and the workspace can be picked again.
+    await page.keyboard.press("Backspace");
+    assert.equal(await page.locator("#chip").innerText(), "Save tab");
+    await choose(page, "read", "Reading room");
+    await page.locator(".item.selected", { hasText: "Articles" }).waitFor();
+    await page.keyboard.press("Enter");
+    await until(async () => (await ws(closed)).links[0].items.length === 1, "the link to be saved");
+    assert.deepEqual((await ws(closed)).links[0].items.map((x) => [x.url, x.title]), [[urls[1], "Page b"]]);
+    assert.deepEqual(await b.urls(win.id), urls, "the tab is still open");
+  });
+
+  await t.test("Save tab into a section made on the spot", async () => {
+    await goTo(urls[2]);
+    const page = await finder();
+    await choose(page, "save", "Save tab");
+    await choose(page, "reading", "Reading room");
+    await choose(page, "Later", "New section “Later”");
+    await until(async () => (await ws(closed)).links.length === 2, "the section to be made");
+    const later = (await ws(closed)).links[1];
+    assert.deepEqual([later.name, later.items.map((x) => x.url)], ["Later", [urls[2]]]);
+  });
+
+  await t.test("Move tab to a workspace that is closed, into a new tab group", async () => {
+    await goTo(urls[1]);
+    const page = await finder();
+    await choose(page, "move", "Move tab");
+    assert.equal(await page.locator(".item", { hasText: "Home" }).count(), 0, "not the workspace it is already in");
+    await choose(page, "reading", "Reading room");
+    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["No group"]);
+    await choose(page, "Research", "New tab group “Research”");
+    await until(async () => (await ws(closed)).tabs.length === 1, "the tab to arrive");
+    const there = await ws(closed);
+    assert.deepEqual(there.tabs.map((x) => [x.url, x.title]), [[urls[1], "Page b"]]);
+    assert.equal(there.groups[there.tabs[0].group].title, "Research");
+    await until(async () => (await b.urls(win.id)).length === 3, "the tab to leave the window");
+    await until(async () => (await ws(home)).tabs.length === 3, "and the workspace it was in");
+    assert.deepEqual((await ws(home)).tabs.map((x) => x.url), [urls[0], urls[2], urls[3]]);
+  });
+
+  await t.test("Move tab to a workspace that is open: it goes to that window", async () => {
+    await goTo(urls[3]);
+    const page = await finder();
+    await choose(page, "move tab", "Move tab");
+    await choose(page, "bench", "Workbench");
+    await page.locator(".item.selected", { hasText: "No group" }).waitFor();
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.urls(openWin)).includes(urls[3]), "the tab to arrive");
+    await until(async () => (await ws(open)).tabs.some((x) => x.url === urls[3]) && (await ws(home)).tabs.length === 2, "both workspaces to be saved");
+    assert.deepEqual(await b.urls(win.id), [urls[0], urls[2]]);
+    assert.deepEqual(errors, []);
+  });
+});
+
 test("saved links, archive and Workona import", async (t) => {
   const site = await startSite();
   const server = await startServer();

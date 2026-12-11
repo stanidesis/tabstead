@@ -264,9 +264,12 @@ const api = {
         recent: cfg.recent?.[w.id] || 0,
         tabs: openIds.has(w.id) ? [] : w.tabs,
         links: w.links,
+        groups: w.groups || {},
         archived: w.archived,
       })),
       liveTabs,
+      // The tab you were on when you opened this, if it is one that can be kept.
+      currentTab: liveTabs.find((t) => live.some((x) => x.id === t.tabId && x.active && x.windowId === windowId)) || null,
       settings,
       currentWorkspace: bindings[windowId] || null,
     };
@@ -292,6 +295,8 @@ const api = {
   renameWorkspace: ({ wsId, name }) => store.locked(() => ws.renameWorkspace(wsId, name)),
   setWorkspaceIcon: ({ wsId, icon }) => store.locked(() => ws.setWorkspaceIcon(wsId, icon)),
   sleepLog: () => sleepLog(),
+  saveTabTo: ({ tabId, wsId, groupId, groupName }) => store.locked(() => ws.saveTabTo(tabId, wsId, { groupId, groupName })),
+  moveTabTo: ({ tabId, wsId, group, groupName }) => store.locked(() => ws.moveTabTo(tabId, wsId, { group, groupName })),
   nameIcons: () => store.locked(() => ws.adoptNameIcons({ all: true })),
   deleteWorkspace: ({ wsId }) => store.locked(() => ws.deleteWorkspace(wsId)),
   closeWorkspace: ({ wsId }) => store.locked(() => ws.closeWorkspace(wsId)),
