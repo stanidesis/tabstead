@@ -10,9 +10,13 @@ import {
   LAYOUT_ID,
   looksLikeUrl,
   moveSection as moveSectionIn,
+  GROUP_COLORS,
+  normalizeGroups,
   overlap,
   placeWorkspace,
+  pruneGroups,
   removeFromLayout,
+  sameGroups,
   sameStructure,
   savableUrl,
   uid,
@@ -115,6 +119,66 @@ function liveUrl(tab, intended) {
   return intended[tab.id] || tab.pendingUrl || tab.url;
 }
 
+// ---- tab groups ------------------------------------------------------------
+//
+// The browser's group ids only last for a session, so each group gets an id
+// of ours; the session map "groups" remembers which is which.
+
+async function liveGroups(windowId) {
+  if (!chrome.tabGroups) return new Map();
+  const list = await chrome.tabGroups.query({ windowId }).catch(() => []);
+  return new Map(list.map((g) => [g.id, g]));
+}
+
+// browser group id → our id, for every group in `live`. A group we haven't
+// seen before (new, or the browser restarted) is recognised by the saved
+// group of the pages in it; otherwise it gets a new id.
+async function groupKeys(live, tabs, intended, saved) {
+  const known = await store.sess("groups");
+  const keys = new Map();
+  const used = new Set();
+  for (const id of live.keys()) {
+    if (!known[id] || used.has(known[id])) continue;
+    keys.set(id, known[id]);
+    used.add(known[id]);
+  }
+  const savedGroup = new Map(saved.filter((t) => t.group).map((t) => [t.url, t.group]));
+  const fresh = {};
+  for (const id of live.keys()) {
+    if (keys.has(id)) continue;
+    const votes = new Map();
+    for (const tab of tabs) {
+      if (tab.groupId !== id) continue;
+      const g = savedGroup.get(liveUrl(tab, intended));
+      if (g && !used.has(g)) votes.set(g, (votes.get(g) || 0) + 1);
+    }
+    const best = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] || uid("g_");
+    keys.set(id, best);
+    used.add(best);
+    fresh[id] = best;
+  }
+  if (Object.keys(fresh).length) await rememberGroups(fresh);
+  return keys;
+}
+
+async function rememberGroups(map) {
+  await store.sessUpdate("groups", (m) => {
+    Object.assign(m, map);
+  });
+}
+
+export async function forgetGroup(groupId) {
+  if (!((await store.sess("groups"))[groupId])) return;
+  await store.sessUpdate("groups", (m) => {
+    delete m[groupId];
+  });
+}
+
+const groupLook = (meta) => ({
+  title: meta?.title || "",
+  ...(GROUP_COLORS.includes(meta?.color) ? { color: meta.color } : {}),
+});
+
 // Copy the window's tabs into its workspace. Returns true if the tab list
 // itself changed (as opposed to just titles / the active tab).
 export async function snapshotWindow(windowId) {
@@ -140,7 +204,10 @@ export async function snapshotWindow(windowId) {
   const intended = await store.sess("intended");
   const old = rec.data.tabs || [];
   const oldTitle = new Map(old.map((t) => [t.url, t.title]));
+  const live = await liveGroups(windowId);
+  const keys = await groupKeys(live, tabs, intended, old);
   const next = [];
+  const seen = {};
   let activeUrl = rec.data.activeUrl;
   let titlesChanged = false;
   for (const tab of tabs.sort((a, b) => a.index - b.index)) {
@@ -149,13 +216,20 @@ export async function snapshotWindow(windowId) {
     let title = tab.title;
     if (intended[tab.id] || looksLikeUrl(title)) title = oldTitle.get(url) || (looksLikeUrl(title) ? url : title);
     if (oldTitle.get(url) !== title) titlesChanged = true;
-    next.push({ url, title, pinned: !!tab.pinned });
+    const group = tab.pinned ? undefined : keys.get(tab.groupId);
+    if (group) {
+      const g = live.get(tab.groupId);
+      seen[group] = { title: g.title || "", color: g.color, collapsed: !!g.collapsed };
+    }
+    next.push({ url, title, pinned: !!tab.pinned, ...(group ? { group } : {}) });
     if (tab.active) activeUrl = url;
   }
 
-  const structural = !sameStructure(old, next);
-  if (!structural && !titlesChanged && activeUrl === rec.data.activeUrl) return false;
-  await store.saveRec({ ...rec, data: { ...rec.data, tabs: next, activeUrl } }, { touch: structural });
+  const oldGroups = pruneGroups(rec.data.groups, old);
+  const structural = !sameStructure(old, next) || !sameGroups(oldGroups, seen);
+  const folded = Object.keys(seen).some((id) => !!oldGroups[id]?.collapsed !== seen[id].collapsed);
+  if (!structural && !titlesChanged && !folded && activeUrl === rec.data.activeUrl) return false;
+  await store.saveRec({ ...rec, data: { ...rec.data, tabs: next, groups: seen, activeUrl } }, { touch: structural });
   return structural;
 }
 
@@ -189,6 +263,11 @@ function lazyDiscard(tabId) {
   };
   chrome.tabs.onUpdated.addListener(onUpdated);
   const timer = setTimeout(finish, LAZY_TIMEOUT_MS);
+  // It may have loaded already.
+  chrome.tabs.get(tabId).then(
+    (tab) => ((tab.title && !looksLikeUrl(tab.title)) || (tab.status === "complete" && savableUrl(tab.url))) && finish(),
+    () => finish()
+  );
 }
 
 export async function moveIntended(fromTabId, toTabId) {
@@ -209,27 +288,90 @@ export async function forgetIntended(tabId) {
   return true;
 }
 
+// Open a tab that will be unloaded again. Unloading can give the tab a new
+// id, so the caller starts it (lazyDiscard) only when it is done moving and
+// grouping the tab.
 async function createLazyTab(windowId, tab, extra = {}) {
   const created = await chrome.tabs.create({ windowId, url: tab.url, pinned: !!tab.pinned, active: false, ...extra });
   await store.sessUpdate("intended", (m) => {
     m[created.id] = tab.url;
   });
-  lazyDiscard(created.id);
   return created;
 }
 
-// Open `tabs` in the window, then close `removeIds` (the tabs that were there).
-async function fillWindow(windowId, tabs, activeIndex, removeIds) {
+// Open `tabs` in the window, grouped as saved, then close `removeIds` (the
+// tabs that were there).
+async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
   if (!tabs.length) await chrome.tabs.create({ windowId, active: true });
+  const made = new Map(); // our group id → the browser's
+  const lazy = [];
   for (let i = 0; i < tabs.length; i++) {
     try {
-      if (i === activeIndex) await chrome.tabs.create({ windowId, url: tabs[i].url, pinned: !!tabs[i].pinned, active: true });
-      else await createLazyTab(windowId, tabs[i]);
+      const tab =
+        i === activeIndex
+          ? await chrome.tabs.create({ windowId, url: tabs[i].url, pinned: !!tabs[i].pinned, active: true })
+          : await createLazyTab(windowId, tabs[i]);
+      if (i !== activeIndex) lazy.push(tab.id);
+      const group = tabs[i].group;
+      if (!group || tabs[i].pinned || !chrome.tabGroups) continue;
+      if (made.has(group)) await chrome.tabs.group({ tabIds: [tab.id], groupId: made.get(group) });
+      else made.set(group, await chrome.tabs.group({ tabIds: [tab.id], createProperties: { windowId } }));
     } catch (err) {
       console.warn("Could not open", tabs[i].url, err);
     }
   }
+  const remember = {};
+  for (const [group, id] of made) {
+    remember[id] = group;
+    // A group can't stay collapsed around the tab you are looking at.
+    const collapsed = !!groups[group]?.collapsed && tabs[activeIndex]?.group !== group;
+    await chrome.tabGroups.update(id, { ...groupLook(groups[group]), collapsed }).catch(() => {});
+  }
+  if (made.size) await rememberGroups(remember);
   if (removeIds.length) await chrome.tabs.remove(removeIds).catch(() => {});
+  lazy.forEach(lazyDiscard);
+}
+
+// Put the tabs in `plan` ([{ want, tab }]) into the groups they should be in.
+// `keys` says which of our groups the window's current groups are.
+async function applyGroups(windowId, plan, groups, keys) {
+  if (!chrome.tabGroups) return;
+  const now = new Map((await chrome.tabs.query({ windowId })).map((t) => [t.id, t]));
+  const steps = plan.filter((s) => s.tab && now.has(s.tab.id));
+  const wantOf = (s) => (s.want.pinned ? undefined : s.want.group);
+
+  const leave = steps.filter((s) => now.get(s.tab.id).groupId > -1 && keys.get(now.get(s.tab.id).groupId) !== wantOf(s));
+  if (leave.length) await chrome.tabs.ungroup(leave.map((s) => s.tab.id)).catch(() => {});
+
+  const browserId = new Map([...keys].map(([id, group]) => [group, id]));
+  const wanted = new Map();
+  for (const s of steps) {
+    const group = wantOf(s);
+    if (!group) continue;
+    if (!wanted.has(group)) wanted.set(group, []);
+    wanted.get(group).push(s.tab.id);
+  }
+  const remember = {};
+  for (const [group, ids] of wanted) {
+    try {
+      let id = browserId.get(group);
+      const existing = id === undefined ? null : await chrome.tabGroups.get(id).catch(() => null);
+      if (existing) {
+        const add = ids.filter((tabId) => now.get(tabId).groupId !== id);
+        if (add.length) await chrome.tabs.group({ tabIds: add, groupId: id });
+        const look = groupLook(groups[group]);
+        if ((existing.title || "") !== look.title || (look.color && existing.color !== look.color)) await chrome.tabGroups.update(id, look);
+      } else {
+        id = await chrome.tabs.group({ tabIds: ids, createProperties: { windowId } });
+        const collapsed = !!groups[group]?.collapsed && !ids.some((tabId) => now.get(tabId).active);
+        await chrome.tabGroups.update(id, { ...groupLook(groups[group]), collapsed });
+      }
+      remember[id] = group;
+    } catch (err) {
+      console.warn("Could not restore a tab group", err);
+    }
+  }
+  if (Object.keys(remember).length) await rememberGroups(remember);
 }
 
 async function focusWindow(windowId, url) {
@@ -274,7 +416,7 @@ export async function openWorkspace(wsId, { windowId, newWindow = false, url } =
     win = await chrome.windows.create({ focused: true, ...like }).catch(() => chrome.windows.create({ focused: true }));
   }
 
-  const tabs = rec.data.tabs || [];
+  const tabs = normalizeGroups(rec.data.tabs || []);
   const wanted = url || rec.data.activeUrl;
   let activeIndex = tabs.findIndex((t) => t.url === wanted);
   if (activeIndex < 0) activeIndex = tabs.findIndex((t) => !t.pinned);
@@ -284,7 +426,7 @@ export async function openWorkspace(wsId, { windowId, newWindow = false, url } =
   try {
     const removeIds = (await chrome.tabs.query({ windowId: win.id })).map((t) => t.id);
     await bind(win.id, wsId);
-    await fillWindow(win.id, tabs, activeIndex, removeIds);
+    await fillWindow(win.id, tabs, rec.data.groups || {}, activeIndex, removeIds);
     if (inPlace) await chrome.windows.update(win.id, { focused: true }).catch(() => {});
   } finally {
     await clearBusy(win.id);
@@ -292,9 +434,11 @@ export async function openWorkspace(wsId, { windowId, newWindow = false, url } =
   return win.id;
 }
 
-// Make an open window match a tab list that changed somewhere else: close
-// what's gone, open what's new (unloaded), fix the order.
-export async function reconcileWindow(windowId, target) {
+// Make an open window match a workspace that changed somewhere else: close
+// what's gone, open what's new (unloaded), fix the order and the tab groups.
+export async function reconcileWindow(windowId, data) {
+  const target = normalizeGroups(data?.tabs || []);
+  const groups = pruneGroups(data?.groups, target);
   let tabs;
   try {
     tabs = (await chrome.tabs.query({ windowId })).sort((a, b) => a.index - b.index);
@@ -303,10 +447,30 @@ export async function reconcileWindow(windowId, target) {
   }
   const intended = await store.sess("intended");
   const current = tabs.filter((t) => savableUrl(liveUrl(t, intended)));
-  if (sameStructure(current.map((t) => ({ url: liveUrl(t, intended), pinned: t.pinned })), target)) return;
 
+  const live = await liveGroups(windowId);
+  const keys = await groupKeys(live, current, intended, target);
+  const shape = (t) => ({ url: liveUrl(t, intended), pinned: t.pinned, group: t.pinned ? undefined : keys.get(t.groupId) });
+  const now = current.map(shape);
+  const nowGroups = {};
+  for (const [id, g] of live) nowGroups[keys.get(id)] = { title: g.title || "", color: g.color };
+  if (sameStructure(now, target) && sameGroups(pruneGroups(nowGroups, now), groups)) return;
+
+  const flat = (t) => ({ url: t.url, pinned: t.pinned });
+  const sameOrder = sameStructure(now.map(flat), target.map(flat));
+
+  const lazy = [];
   await setBusy(windowId);
   try {
+    if (sameOrder) {
+      await applyGroups(windowId, target.map((want, i) => ({ want, tab: current[i] })), groups, keys);
+      return;
+    }
+    // Tabs are about to move around; take them out of their groups first so
+    // the browser doesn't regroup them on the way, and rebuild the groups after.
+    const grouped = current.filter((t) => t.groupId > -1).map((t) => t.id);
+    if (grouped.length) await chrome.tabs.ungroup(grouped).catch(() => {});
+
     const pool = new Map();
     for (const tab of current) {
       const url = liveUrl(tab, intended);
@@ -317,7 +481,9 @@ export async function reconcileWindow(windowId, target) {
     const toClose = [...pool.values()].flat().map((t) => t.id);
 
     for (const step of plan) {
-      if (!step.tab) step.tab = await createLazyTab(windowId, step.want).catch(() => null);
+      if (step.tab) continue;
+      step.tab = await createLazyTab(windowId, step.want).catch(() => null);
+      if (step.tab) lazy.push(step.tab.id);
     }
     if (toClose.length) {
       if (toClose.length === tabs.length && !plan.some((s) => s.tab)) await chrome.tabs.create({ windowId });
@@ -334,7 +500,9 @@ export async function reconcileWindow(windowId, target) {
         // closed meanwhile
       }
     }
+    await applyGroups(windowId, plan, groups, new Map());
   } finally {
+    lazy.forEach(lazyDiscard);
     await clearBusy(windowId);
   }
 }

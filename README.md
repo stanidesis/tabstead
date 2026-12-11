@@ -3,6 +3,7 @@
 Workspaces for Brave / Chrome, with sync through a server you run yourself.
 
 - **Workspaces**: a window holds one workspace; switching swaps the window's tabs. Tabs come back unloaded and load when you click them.
+- **Tab groups**: the browser's own tab groups are saved with the workspace (name, colour, collapsed or not), come back when you switch to it, and sync.
 - **Side panel**: workspaces grouped into sections. Drag to reorder, expand a workspace to see its tabs.
 - **Open / Find** (`⌘⇧2`, changeable, can be made global): jump to any workspace or tab, open an address, or search. Type the start of a search engine's name and press `Tab` (`eBa` → `Tab` → query), or use its keyword (`eb vintage lamp`).
 - **Tab suspension**: tabs you haven't looked at for a while are unloaded automatically.

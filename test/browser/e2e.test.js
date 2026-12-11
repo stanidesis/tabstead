@@ -63,6 +63,29 @@ async function launch() {
     },
     openTab: (windowId, url) => browser.evaluate(([id, u]) => chrome.tabs.create({ windowId: id, url: u }).then((t) => t.id), [windowId, url]),
     state: (windowId) => browser.call("state", { windowId }),
+    // The window's tab groups as [{ title, color, collapsed, urls }], left to right.
+    groups: async (windowId) =>
+      browser.evaluate(async (id) => {
+        const tabs = (await chrome.tabs.query({ windowId: id })).sort((x, y) => x.index - y.index);
+        const out = [];
+        for (const g of await chrome.tabGroups.query({ windowId: id })) {
+          const mine = tabs.filter((t) => t.groupId === g.id);
+          out.push({ title: g.title, color: g.color, collapsed: g.collapsed, urls: mine.map((t) => t.pendingUrl || t.url), at: mine[0]?.index });
+        }
+        return out.sort((x, y) => x.at - y.at).map(({ at, ...g }) => g);
+      }, windowId),
+    // Put the tabs showing `urls` into a new group.
+    group: (windowId, urls, look) =>
+      browser.evaluate(
+        async ([id, wanted, props]) => {
+          const tabs = await chrome.tabs.query({ windowId: id });
+          const tabIds = tabs.filter((t) => wanted.includes(t.pendingUrl || t.url)).map((t) => t.id);
+          const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId: id } });
+          await chrome.tabGroups.update(groupId, props);
+          return groupId;
+        },
+        [windowId, urls, look]
+      ),
     saved: async (wsId) => ((await browser.state()).workspaces[wsId]?.tabs || []).map((t) => t.url),
     close: async () => {
       await context.close();
@@ -319,5 +342,105 @@ test("sync between two browsers", async (t) => {
     assert.equal(state.workspaces[wsId], undefined);
     assert.equal(state.currentWorkspace, null, "the window stays, but is no longer a workspace");
     assert.equal((await b.urls(winB)).length, 4);
+  });
+});
+
+test("tab groups", async (t) => {
+  const site = await startSite();
+  const server = await startServer();
+  const a = await launch();
+  const b = await launch();
+  t.after(async () => {
+    await a.close();
+    await b.close();
+    server.stop();
+    site.stop();
+  });
+  const signIn = (browser, deviceName) => browser.call("login", { serverUrl: server.url, username: "tester", password: server.password, deviceName });
+  const syncBoth = async () => {
+    for (const browser of [a, b, a, b]) assert.equal(await browser.call("syncNow"), null);
+  };
+  const savedGroups = async (browser, wsId) => {
+    const ws = (await browser.state()).workspaces[wsId];
+    return Object.entries(ws.groups).map(([id, g]) => ({ title: g.title, color: g.color, urls: ws.tabs.filter((x) => x.group === id).map((x) => x.url) }));
+  };
+  const [winA] = await a.windows();
+  const docs = { title: "Docs", color: "purple", urls: [site.page("b"), site.page("c")] };
+  let one, other, winB;
+
+  await t.test("a group made in the browser is saved with its name and colour", async () => {
+    for (const name of ["a", "b", "c", "d"]) await a.openTab(winA.id, site.page(name));
+    await until(async () => (await a.state(winA.id)).unsavedTabs === 4, "tabs to open");
+    one = await a.call("adoptWindow", { windowId: winA.id, name: "Grouped" });
+    await a.group(winA.id, docs.urls, { title: "Docs", color: "purple" });
+    await until(async () => (await savedGroups(a, one)).length === 1, "the group to be saved");
+    assert.deepEqual(await savedGroups(a, one), [docs]);
+  });
+
+  await t.test("switching away and back brings the group back", async () => {
+    other = await a.call("createWorkspace", { name: "Other", windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).length === 0, "window to be emptied");
+    assert.deepEqual(await a.groups(winA.id), []);
+    await a.call("open", { wsId: one, windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).length === 4, "tabs to come back");
+    assert.deepEqual(await a.groups(winA.id), [{ ...docs, collapsed: false }]);
+    assert.deepEqual(await a.urls(winA.id), ["a", "b", "c", "d"].map(site.page));
+    await new Promise((r) => setTimeout(r, 2500)); // the follow-up snapshot
+    assert.deepEqual(await savedGroups(a, one), [docs], "still one group, not a copy");
+  });
+
+  await t.test("a collapsed group comes back collapsed", async () => {
+    await a.evaluate(async (id) => {
+      const [g] = await chrome.tabGroups.query({ windowId: id });
+      const tabs = await chrome.tabs.query({ windowId: id });
+      await chrome.tabs.update(tabs.find((x) => x.groupId === -1).id, { active: true });
+      await chrome.tabGroups.update(g.id, { collapsed: true });
+    }, winA.id);
+    await until(async () => Object.values((await a.state()).workspaces[one].groups)[0].collapsed, "collapse to be saved");
+    await a.call("open", { wsId: other, windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).length === 0, "window to be emptied");
+    await a.call("open", { wsId: one, windowId: winA.id });
+    await until(async () => (await a.urls(winA.id)).length === 4, "tabs to come back");
+    assert.deepEqual(await a.groups(winA.id), [{ ...docs, collapsed: true }]);
+  });
+
+  await t.test("groups reach another browser, including one that has the workspace open", async () => {
+    assert.equal(await signIn(a, "Laptop"), null);
+    assert.equal(await signIn(b, "Desktop"), null);
+    assert.deepEqual(await savedGroups(b, one), [docs]);
+    const [first] = await b.windows();
+    winB = await b.call("open", { wsId: one, windowId: first.id });
+    await until(async () => (await b.urls(winB)).length === 4, "B to open the workspace");
+    assert.deepEqual((await b.groups(winB)).map(({ collapsed, ...g }) => g), [docs]);
+
+    // Rename and recolour on A, then ungroup on B.
+    await a.evaluate(async (id) => {
+      const [g] = await chrome.tabGroups.query({ windowId: id });
+      await chrome.tabGroups.update(g.id, { title: "Reading", color: "green", collapsed: false });
+    }, winA.id);
+    await until(async () => (await savedGroups(a, one))[0].title === "Reading", "A to save the rename");
+    await syncBoth();
+    await until(async () => (await b.groups(winB))[0]?.title === "Reading", "B's group to be renamed");
+    assert.equal((await b.groups(winB))[0].color, "green");
+
+    await b.evaluate(async (id) => {
+      const tabs = await chrome.tabs.query({ windowId: id });
+      await chrome.tabs.ungroup(tabs.filter((x) => x.groupId > -1).map((x) => x.id));
+    }, winB);
+    await until(async () => (await savedGroups(b, one)).length === 0, "B to save the ungrouping");
+    await syncBoth();
+    await until(async () => (await a.groups(winA.id)).length === 0, "A's group to be dissolved");
+    assert.deepEqual(await a.urls(winA.id), ["a", "b", "c", "d"].map(site.page));
+  });
+
+  await t.test("once in step, the browsers stop sending changes", async () => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await syncBoth();
+    const token = (await server.post("/api/login", { username: "tester", password: server.password })).body.token;
+    const before = (await server.post("/api/sync", { since: 0, changes: [] }, token)).body.rev;
+    await new Promise((r) => setTimeout(r, 3000));
+    await syncBoth();
+    const after = (await server.post("/api/sync", { since: 0, changes: [] }, token)).body.rev;
+    assert.equal(after, before, "no further writes");
   });
 });

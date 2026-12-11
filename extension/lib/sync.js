@@ -7,7 +7,7 @@
 
 import * as store from "./store.js";
 import * as ws from "./workspaces.js";
-import { mergeLayouts, mergeTabs, sameStructure } from "./model.js";
+import { mergeLayouts, mergeTabs, normalizeGroups, pruneGroups, sameGroups, sameStructure } from "./model.js";
 
 export class SyncError extends Error {}
 
@@ -89,14 +89,16 @@ async function applyRemote(changes) {
     if (!local || !local.dirty) {
       next = take(remote);
     } else if (remote.kind === "workspace" && !remote.deleted && !local.deleted) {
-      const tabs = mergeTabs(local.base || [], local.data.tabs || [], remote.data.tabs || []);
-      const newer = remote.updatedAt > local.updatedAt ? remote : local;
-      if (sameStructure(tabs, remote.data.tabs) && newer === remote) {
+      const tabs = normalizeGroups(mergeTabs(local.base || [], local.data.tabs || [], remote.data.tabs || []));
+      const [older, newer] = remote.updatedAt > local.updatedAt ? [local, remote] : [remote, local];
+      const groups = pruneGroups({ ...older.data.groups, ...newer.data.groups }, tabs);
+      const asRemote = sameStructure(tabs, remote.data.tabs) && sameGroups(groups, pruneGroups(remote.data.groups, remote.data.tabs));
+      if (asRemote && newer === remote) {
         next = take(remote);
       } else {
         next = {
           ...local,
-          data: { ...local.data, name: newer.data.name, tabs },
+          data: { ...local.data, name: newer.data.name, tabs, groups },
           updatedAt: Math.max(local.updatedAt, remote.updatedAt) + 1,
           dirty: true,
           base: remote.data.tabs || [],
@@ -116,7 +118,7 @@ async function applyRemote(changes) {
       const windowId = await ws.windowOf(next.id);
       if (windowId === null) continue;
       if (next.deleted) await ws.unbind(windowId);
-      else await ws.reconcileWindow(windowId, next.data.tabs || []);
+      else await ws.reconcileWindow(windowId, next.data);
     }
   }
   ws.hooks.bindingsChanged(); // names may have changed

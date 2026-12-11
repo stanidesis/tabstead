@@ -248,10 +248,29 @@ function workspaceRow(ws, section, query) {
   }
 
   if (!showTabs) return [row];
-  const tabs = (matchingTabs || ws.tabs.map((t, i) => ({ t, i }))).map(({ t, i }) =>
-    h(
+  const tabs = [];
+  let lastGroup;
+  for (const { t, i } of matchingTabs || ws.tabs.map((t, i) => ({ t, i }))) {
+    const group = t.group ? ws.groups?.[t.group] || { title: "", color: "grey" } : null;
+    // A tab group gets a small heading above its first tab.
+    if (group && t.group !== lastGroup) {
+      tabs.push(h("div", { class: "group-head", "data-color": group.color }, h("span", { class: "dot" }), h("span", { class: "ellipsis" }, group.title || "Group")));
+    }
+    lastGroup = t.group;
+    tabs.push(tabRow(ws, t, i, group));
+  }
+  return [row, h("div", { class: "tabs" }, tabs.length ? tabs : h("div", { class: "empty" }, "No tabs"))];
+}
+
+function tabRow(ws, t, i, group) {
+  return h(
       "div",
-      { class: "tab", title: t.url, onclick: () => act("open", { wsId: ws.id, windowId, url: t.url }) },
+      {
+        class: group ? "tab grouped" : "tab",
+        ...(group ? { "data-color": group.color } : {}),
+        title: t.url,
+        onclick: () => act("open", { wsId: ws.id, windowId, url: t.url }),
+      },
       favicon(t.url),
       h("span", { class: "title ellipsis" }, t.title || t.url),
       h(
@@ -266,9 +285,7 @@ function workspaceRow(ws, section, query) {
         },
         "×"
       )
-    )
   );
-  return [row, h("div", { class: "tabs" }, tabs.length ? tabs : h("div", { class: "empty" }, "No tabs"))];
 }
 
 function sectionBlock(section, query, index) {

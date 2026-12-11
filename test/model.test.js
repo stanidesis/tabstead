@@ -6,9 +6,12 @@ import {
   mergeLayouts,
   mergeTabs,
   moveSection,
+  normalizeGroups,
   overlap,
   placeWorkspace,
+  pruneGroups,
   removeFromLayout,
+  sameGroups,
   sameStructure,
   savableUrl,
 } from "../extension/lib/model.js";
@@ -146,4 +149,37 @@ test("asUrl recognises addresses", () => {
   assert.equal(asUrl("http://x.test/a"), "http://x.test/a");
   assert.equal(asUrl("hello world"), null);
   assert.equal(asUrl("readme"), null);
+});
+
+test("tab groups: a different group is a different structure", () => {
+  const a = { url: "a", group: "g1" };
+  assert.equal(sameStructure([a], [{ url: "a", group: "g1" }]), true);
+  assert.equal(sameStructure([a], [{ url: "a" }]), false);
+  assert.equal(sameStructure([a], [{ url: "a", group: "g2" }]), false);
+});
+
+test("normalizeGroups keeps a group's tabs together and pinned tabs out of groups", () => {
+  const tabs = [
+    { url: "p", pinned: true, group: "g1" },
+    { url: "a", group: "g1" },
+    { url: "x" },
+    { url: "b", group: "g1" },
+    { url: "c", group: "g2" },
+  ];
+  assert.deepEqual(normalizeGroups(tabs), [
+    { url: "p", pinned: true },
+    { url: "a", group: "g1" },
+    { url: "b", group: "g1" },
+    { url: "x" },
+    { url: "c", group: "g2" },
+  ]);
+});
+
+test("pruneGroups and sameGroups", () => {
+  const groups = { g1: { title: "Docs", color: "blue", collapsed: true }, gone: { title: "Old", color: "red" } };
+  const used = pruneGroups(groups, [{ url: "a", group: "g1" }, { url: "b" }]);
+  assert.deepEqual(Object.keys(used), ["g1"]);
+  assert.equal(sameGroups(used, { g1: { title: "Docs", color: "blue", collapsed: false } }), true, "collapsing is not a change");
+  assert.equal(sameGroups(used, { g1: { title: "Docs", color: "red" } }), false);
+  assert.equal(sameGroups(used, {}), false);
 });

@@ -241,3 +241,40 @@ footer a {
   border-radius: 8px;
   box-shadow: var(--shadow);
 }
+
+/* Tab groups, in the browser's own colours. */
+[data-color] {
+  --group: #8a8f98;
+}
+[data-color="blue"] { --group: #3b82f6; }
+[data-color="red"] { --group: #e5484d; }
+[data-color="yellow"] { --group: #d9a400; }
+[data-color="green"] { --group: #2f9e57; }
+[data-color="pink"] { --group: #e55aa5; }
+[data-color="purple"] { --group: #9061f9; }
+[data-color="cyan"] { --group: #1aa5b8; }
+[data-color="orange"] { --group: #ea7b2b; }
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 6px 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.group-head .dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--group);
+}
+
+.tab.grouped {
+  box-shadow: inset 2px 0 0 var(--group);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}

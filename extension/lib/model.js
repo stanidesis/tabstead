@@ -24,13 +24,61 @@ export function looksLikeUrl(title) {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) || /^[\w-]+(\.[\w-]+)+(\/|:|$)/.test(t) || t.startsWith("localhost");
 }
 
-// Same tabs in the same order (titles don't count).
+// Same tabs in the same order and the same tab groups (titles don't count).
 export function sameStructure(a = [], b = []) {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
     if (a[i].url !== b[i].url || !!a[i].pinned !== !!b[i].pinned) return false;
+    if ((a[i].group || "") !== (b[i].group || "")) return false;
   }
   return true;
+}
+
+// ---- tab groups ------------------------------------------------------------
+//
+// A tab in a group carries `group: <id>`; the workspace keeps
+// `groups: { <id>: { title, color, collapsed } }`.
+
+export const GROUP_COLORS = ["grey", "blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange"];
+
+// The browser's rules: pinned tabs are never in a group, and a group's tabs
+// sit next to each other. Each group gathers where its first tab is.
+export function normalizeGroups(tabs = []) {
+  const members = new Map();
+  for (const t of tabs) {
+    if (!t.group || t.pinned) continue;
+    if (!members.has(t.group)) members.set(t.group, []);
+    members.get(t.group).push(t);
+  }
+  const out = [];
+  const placed = new Set();
+  for (const t of tabs) {
+    if (!t.group) out.push(t);
+    else if (t.pinned) {
+      const { group: _dropped, ...rest } = t;
+      out.push(rest);
+    } else if (!placed.has(t.group)) {
+      placed.add(t.group);
+      out.push(...members.get(t.group));
+    }
+  }
+  return out;
+}
+
+// Only the groups some tab is in.
+export function pruneGroups(groups = {}, tabs = []) {
+  const out = {};
+  for (const t of tabs) {
+    if (t.group && !t.pinned && !out[t.group]) out[t.group] = groups[t.group] || { title: "", color: "grey", collapsed: false };
+  }
+  return out;
+}
+
+// Same groups with the same names and colours (open/collapsed doesn't count).
+export function sameGroups(a = {}, b = {}) {
+  const ids = Object.keys(a);
+  if (ids.length !== Object.keys(b).length) return false;
+  return ids.every((id) => b[id] && (a[id].title || "") === (b[id].title || "") && a[id].color === b[id].color);
 }
 
 // Three-way merge of a workspace's tab list.

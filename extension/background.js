@@ -60,7 +60,7 @@ store.onDirty(() => syncSoon());
 
 chrome.tabs.onCreated.addListener((tab) => snapshotLater(tab.windowId));
 chrome.tabs.onUpdated.addListener((_id, info, tab) => {
-  if (info.url !== undefined || info.pinned !== undefined) snapshotLater(tab.windowId);
+  if (info.url !== undefined || info.pinned !== undefined || info.groupId !== undefined) snapshotLater(tab.windowId);
   else if (info.title !== undefined) snapshotLater(tab.windowId, 5000);
 });
 chrome.tabs.onRemoved.addListener((tabId, info) => {
@@ -82,6 +82,15 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   snapshotLater(windowId);
 });
 chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => ws.moveIntended(removedTabId, addedTabId));
+
+if (chrome.tabGroups) {
+  chrome.tabGroups.onUpdated.addListener((group) => snapshotLater(group.windowId));
+  chrome.tabGroups.onMoved.addListener((group) => snapshotLater(group.windowId));
+  chrome.tabGroups.onRemoved.addListener((group) => {
+    ws.forgetGroup(group.id);
+    snapshotLater(group.windowId);
+  });
+}
 
 chrome.windows.onRemoved.addListener((windowId) => {
   store.locked(() => ws.unbind(windowId)).catch(console.error);
@@ -171,7 +180,7 @@ async function describe() {
   ]);
   const workspaces = {};
   for (const r of recs) {
-    if (r.kind === "workspace" && !r.deleted) workspaces[r.id] = { id: r.id, name: r.data.name, tabs: r.data.tabs || [] };
+    if (r.kind === "workspace" && !r.deleted) workspaces[r.id] = { id: r.id, name: r.data.name, tabs: r.data.tabs || [], groups: r.data.groups || {} };
   }
   return { workspaces, layout: layoutRec.data, settings, bindings, cfg, intended };
 }
