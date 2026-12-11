@@ -225,8 +225,20 @@ const H = 56;
 
 // layer: an element covering the page that the animals are put in.
 // groundY(x): the y of the field's surface at x.
+// grounds: instead of groundY, several fields one behind the other, furthest
+//   first: [{ y(x), scale }]. Animals on a further one are drawn smaller.
 // count: how many animals to keep around. still: no movement at all.
-export function startAnimals({ layer, groundY, count = 6, still = false, sleepy = () => false }) {
+export function startAnimals({ layer, groundY, grounds, count = 6, still = false, sleepy = () => false }) {
+  const planes = grounds?.length ? grounds : [{ y: groundY, scale: 1 }];
+  const FRONT = planes.length - 1;
+  const gy = (a) => planes[a.plane].y(a.x); // the ground under an animal, on its own field
+  // Mostly the nearest field, some on the ones behind.
+  const anyPlane = () => (Math.random() < 0.45 ? FRONT : Math.floor(Math.random() * planes.length));
+  // The first field below a point: where something let go of there comes down.
+  const planeBelow = (x, y) => {
+    const i = planes.findIndex((p) => p.y(x) >= y);
+    return i < 0 ? FRONT : i;
+  };
   const animals = [];
   let pointer = { x: innerWidth / 2, y: innerHeight / 2 };
   let running = true;
@@ -256,8 +268,9 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     a.bubble.classList.add("show");
   }
 
-  function spawn(kind, { x, y, onGround = false, skin, young = false, grown } = {}) {
+  function spawn(kind, { x, y, onGround = false, skin, young = false, grown, plane } = {}) {
     grown ??= young ? YOUNG : 1;
+    plane ??= anyPlane();
     kind ||= pick(SPECIES_NAMES);
     skin ||= pick(skins(kind));
     const species = SPECIES[kind];
@@ -273,7 +286,9 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       skin,
       species,
       grown, // 1 = full size
-      scale: species.scale * grown,
+      plane, // which field it is on, or will come down on
+      depth: planes[plane].scale, // how small the distance makes it
+      scale: species.scale * grown * planes[plane].scale,
       lastTap: 0,
       el,
       bubble,
@@ -292,7 +307,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     el.style.setProperty("--scale", a.scale.toFixed(3));
     face(a, Math.random() < 0.5 ? 1 : -1);
     if (onGround) {
-      a.y = groundY(a.x);
+      a.y = gy(a);
       a.onGround = true;
       setState(a, still ? pick(["stand", "graze"]) : "walk", rand(2, 6));
     } else {
@@ -344,6 +359,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       a.el.removeEventListener("pointercancel", drop);
       a.vx = clamp(track.vx * 0.6, -700, 700);
       a.vy = clamp(track.vy * 0.6, -900, 900);
+      a.plane = planeBelow(a.x, a.y - 2); // it comes down on the field under where you let go
       setState(a, "fall");
       // A quick press without dragging is a click; two of them make a young one.
       const now = performance.now();
@@ -368,7 +384,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       return null;
     }
     say(a, "♥");
-    const young = spawn(a.kind, { x: clamp(a.x - a.dir * 14, 30, innerWidth - 30), y: a.y - 4, young: true });
+    const young = spawn(a.kind, { x: clamp(a.x - a.dir * 14, 30, innerWidth - 30), y: a.y - 4, young: true, plane: a.perch ? FRONT : a.plane });
     young.vy = -rand(240, 340);
     young.vx = -a.dir * rand(30, 90);
     return young;
@@ -397,8 +413,18 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     if (roll < 0.52) return setState(a, "nap", rand(5, 11));
     if (roll < 0.62) {
       a.vy = -rand(260, 380);
-      a.vx = a.dir * a.species.speed * 1.6;
+      a.vx = a.dir * a.species.speed * 1.6 * a.depth;
       a.perch = null;
+      a.onGround = false;
+      return setState(a, "fall");
+    }
+    if (roll < 0.69 && a.onGround && planes.length > 1 && !hunting()) {
+      // Over to the next field, up the hill or down it.
+      const to = a.plane === 0 ? 1 : a.plane === FRONT ? FRONT - 1 : a.plane + (Math.random() < 0.5 ? 1 : -1);
+      const rise = gy(a) - planes[to].y(a.x); // how much higher on the page the other field is
+      a.plane = to;
+      a.vy = rise > 0 ? -Math.sqrt(2 * GRAVITY * (rise + 26)) : -rand(220, 300);
+      a.vx = a.dir * a.species.speed * a.depth;
       a.onGround = false;
       return setState(a, "fall");
     }
@@ -427,7 +453,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
           if (a.x < p.box.left + 4 || a.x > p.box.right - 4) continue;
           if (before <= p.box.top + 1 && a.y >= p.box.top && (!hit || p.box.top < hit.box.top)) hit = p;
         }
-        const ground = groundY(a.x);
+        const ground = gy(a);
         if (hit && hit.box.top < ground) {
           a.y = hit.box.top;
           land(a, hit.el);
@@ -446,6 +472,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       const p = list.find((q) => q.el === a.perch);
       if (!p || a.x < p.box.left - 2 || a.x > p.box.right + 2) {
         a.perch = null;
+        a.plane = FRONT;
         a.vy = 0;
         return setState(a, "fall");
       }
@@ -455,6 +482,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
         a.x += a.dir * a.pace * dt;
         if (a.x <= p.box.left + 4 || a.x >= p.box.right - 4) {
           a.perch = null;
+          a.plane = FRONT;
           a.vx = a.dir * a.pace;
           a.vy = -140;
           return setState(a, "fall");
@@ -467,6 +495,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
           if (Math.random() < 0.6) {
             // Step off the edge.
             a.perch = null;
+            a.plane = anyPlane();
             a.vx = a.dir * a.species.speed * 1.2;
             a.vy = -90;
             return setState(a, "fall");
@@ -477,18 +506,18 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       }
     } else {
       if (a.state === "flee") {
-        a.x += a.dir * a.pace * dt;
-        a.y = groundY(a.x);
+        a.x += a.dir * a.pace * a.depth * dt;
+        a.y = gy(a);
         if (a.x < -W || a.x > innerWidth + W) {
           // Gone, for now.
-          fled.push({ kind: a.kind, skin: a.skin, grown: a.grown, side: a.dir });
+          fled.push({ kind: a.kind, skin: a.skin, grown: a.grown, side: a.dir, plane: a.plane });
           remove(a);
         }
         return;
       }
       if (a.state === "creep") {
-        a.x += a.dir * Math.max(a.species.speed * 0.6, 24) * dt;
-        a.y = groundY(a.x);
+        a.x += a.dir * Math.max(a.species.speed * 0.6, 24) * a.depth * dt;
+        a.y = gy(a);
         if ((a.creepTo - a.x) * a.dir <= 0) {
           a.creepTo = null;
           a.landed = a.clock;
@@ -499,7 +528,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
         return;
       }
       if (a.state === "walk" || a.state === "leave") {
-        a.x += a.dir * a.species.speed * (a.state === "leave" ? 1.5 : 1) * dt;
+        a.x += a.dir * a.species.speed * (a.state === "leave" ? 1.5 : 1) * a.depth * dt;
         const half = (W * a.scale) / 2;
         if (a.state === "leave") {
           if (a.x < -W || a.x > innerWidth + W) {
@@ -511,7 +540,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
           face(a, -a.dir);
         }
       }
-      a.y = groundY(a.x);
+      a.y = gy(a);
       // After a good while in the field, wander off; a new one drops in.
       if (a.state === "walk" && a.clock - a.landed > a.stay) {
         face(a, a.x < innerWidth / 2 ? -1 : 1);
@@ -543,6 +572,9 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     }
     const dx = a.x - rancher.x;
     const near = Math.abs(dx);
+    // He only frightens the ones on the field he is on (those up on the page's
+    // boxes count as the nearest field).
+    if (a.state !== "flee" && (a.perch ? FRONT : a.plane) !== rancher.plane) return;
     if (a.state !== "flee") {
       const coming = rancher.state === "out" || Math.sign(dx) === rancher.dir || near < 90;
       if (near > SCARE || !coming) return;
@@ -586,8 +618,8 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     bubble.className = "says";
     el.append(bubble);
     layer.append(el);
-    const reach = clamp(door.x + 70, 40, innerWidth - 40); // where he gets to the field
-    rancher = { el, bubble, door, reach, x: door.x, y: door.y, scale: door.scale, dir: 1, clock: 0, until: Infinity, state: "out", shout: 1.2 };
+    const reach = clamp(door.x + 70, 40, innerWidth - 40); // where he gets to the field: the furthest one, the barn's
+    rancher = { el, bubble, door, reach, x: door.x, y: door.y, scale: door.scale, plane: 0, depth: planes[0].scale, dir: 1, clock: 0, until: Infinity, state: "out", shout: 1.2 };
     el.dataset.dir = "right";
     rancherState("out", 1.5);
     rancherSay("hey!");
@@ -599,8 +631,15 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     const r = rancher;
     const ease = t * t * (3 - 2 * t);
     r.x = r.door.x + (r.reach - r.door.x) * ease;
-    r.y = r.door.y + (groundY(r.reach) - r.door.y) * ease;
-    r.scale = r.door.scale + (RANCHER.scale - r.door.scale) * ease;
+    r.y = r.door.y + (planes[0].y(r.reach) - r.door.y) * ease;
+    r.scale = r.door.scale + (RANCHER.scale * planes[0].scale - r.door.scale) * ease;
+  }
+
+  // Over to another field in a bound, then carry on with `next`.
+  function cross(to, next) {
+    const r = rancher;
+    r.crossing = { fromY: r.y, fromDepth: r.depth, to, next };
+    rancherState("cross", 0.7);
   }
 
   function stepRancher(dt) {
@@ -615,24 +654,42 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
         rancherState("tired", 2.6);
         rancherSay("phew…");
       } else {
-        const target = left.reduce((best, a) => (Math.abs(a.x - r.x) < Math.abs(best.x - r.x) ? a : best));
+        const on = (a) => (a.perch ? FRONT : a.plane);
+        const here = left.filter((a) => on(a) === r.plane);
+        if (!here.length) {
+          // Nobody left on this field: on to the nearest one with animals.
+          const to = left.map(on).reduce((best, p) => (Math.abs(p - r.plane) < Math.abs(best - r.plane) ? p : best));
+          return cross(to, "chase");
+        }
+        const target = here.reduce((best, a) => (Math.abs(a.x - r.x) < Math.abs(best.x - r.x) ? a : best));
         if (Math.abs(target.x - r.x) > 6) r.dir = target.x > r.x ? 1 : -1;
         r.el.dataset.dir = r.dir > 0 ? "right" : "left";
-        r.x = clamp(r.x + r.dir * RANCHER.speed * dt, 24, innerWidth - 24);
-        r.y = groundY(r.x);
+        r.x = clamp(r.x + r.dir * RANCHER.speed * r.depth * dt, 24, innerWidth - 24);
+        r.y = planes[r.plane].y(r.x);
         if (r.clock >= r.shout) {
           r.shout = r.clock + rand(2.2, 4);
           rancherSay(pick(["git!", "shoo!", "hyah!", "come back here!"]));
         }
       }
+    } else if (r.state === "cross") {
+      const c = r.crossing;
+      const t = clamp(1 - (r.until - r.clock) / 0.7, 0, 1);
+      r.depth = c.fromDepth + (planes[c.to].scale - c.fromDepth) * t;
+      r.y = c.fromY + (planes[c.to].y(r.x) - c.fromY) * t - Math.sin(Math.PI * t) * 30 * r.depth;
+      r.scale = RANCHER.scale * r.depth;
+      if (r.clock >= r.until) {
+        r.plane = c.to;
+        r.depth = planes[c.to].scale;
+        rancherState(c.next);
+      }
     } else if (r.state === "tired") {
-      if (r.clock >= r.until) rancherState("back");
+      if (r.clock >= r.until) r.plane === 0 ? rancherState("back") : cross(0, "back");
     } else if (r.state === "back") {
       // Trudge to the foot of the path, then up it and in.
       r.dir = r.reach > r.x ? 1 : -1;
       r.el.dataset.dir = r.dir > 0 ? "right" : "left";
-      r.x += r.dir * RANCHER.speed * 0.45 * dt;
-      r.y = groundY(r.x);
+      r.x += r.dir * RANCHER.speed * 0.45 * r.depth * dt;
+      r.y = planes[0].y(r.x);
       if ((r.reach - r.x) * r.dir <= 0) {
         r.el.dataset.dir = r.door.x > r.reach ? "right" : "left";
         rancherState("home", 2.4);
@@ -646,6 +703,8 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
         return;
       }
     }
+    const z = r.state === "cross" ? planes.length + 1 : r.plane + 1;
+    if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
   }
@@ -657,7 +716,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
       returns.push(
         setTimeout(() => {
           if (!running) return;
-          const a = spawn(f.kind, { skin: f.skin, grown: f.grown, x: f.side < 0 ? -W / 2 : innerWidth + W / 2, onGround: true });
+          const a = spawn(f.kind, { skin: f.skin, grown: f.grown, plane: f.plane, x: f.side < 0 ? -W / 2 : innerWidth + W / 2, onGround: true });
           face(a, -f.side);
           const reach = rand(70, Math.min(280, innerWidth * 0.3)); // how far in it dares to come
           a.creepTo = f.side < 0 ? reach : innerWidth - reach;
@@ -676,13 +735,19 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
     const list = perches();
     for (const a of [...animals]) {
       a.stay ??= rand(45, 110);
-      if (a.grown < 1 && !still) {
-        a.grown = Math.min(1, a.grown + ((1 - YOUNG) * dt) / GROW_SECONDS);
-        a.scale = a.species.scale * a.grown;
-        a.el.style.setProperty("--scale", a.scale.toFixed(3));
+      if (a.grown < 1 && !still) a.grown = Math.min(1, a.grown + ((1 - YOUNG) * dt) / GROW_SECONDS);
+      // Smaller the further off it is; full size up on the page's boxes and in your hand.
+      const depth = a.perch || a.state === "held" ? 1 : planes[a.plane].scale;
+      a.depth += (depth - a.depth) * Math.min(1, dt * 7);
+      const scale = a.species.scale * a.grown * a.depth;
+      if (Math.abs(scale - a.scale) > 0.002) {
+        a.scale = scale;
+        a.el.style.setProperty("--scale", scale.toFixed(3));
       }
+      const z = a.perch || a.state === "held" ? planes.length + 1 : a.plane + 1; // nearer ones in front
+      if (a.z !== z) a.el.style.zIndex = a.z = z;
       if (!still) step(a, dt, list);
-      else if (!a.perch) a.y = groundY(a.x);
+      else if (!a.perch) a.y = gy(a);
       place(a);
       if (!animals.includes(a)) continue; // it ran off
       if (a.state === "look" || a.state === "held") {
@@ -708,7 +773,7 @@ export function startAnimals({ layer, groundY, count = 6, still = false, sleepy 
   const order = [...SPECIES_NAMES].sort(() => Math.random() - 0.5);
   for (let i = 0; i < count; i++) {
     const kind = order[i % order.length];
-    if (still) spawn(kind, { x: ((i + 0.5) / count) * innerWidth, onGround: true });
+    if (still) spawn(kind, { x: ((i + 0.5) / count) * innerWidth, onGround: true, plane: FRONT - (i % planes.length) });
     else setTimeout(() => running && spawn(kind, { y: -70 }), 250 + i * rand(450, 1100));
   }
   requestAnimationFrame((t) => {

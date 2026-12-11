@@ -324,7 +324,13 @@ function setAnimals() {
   if (!animalsOn()) return;
   farm = startAnimals({
     layer: document.getElementById("animals"),
-    groundY,
+    // Three fields, furthest first: the hill the barn is on, the one with the
+    // fence, and the one in front.
+    grounds: [
+      { y: farY, scale: 0.56 },
+      { y: midY, scale: 0.76 },
+      { y: groundY, scale: 1 },
+    ],
     count: Math.max(4, Math.min(8, Math.round(innerWidth / 240))),
     still: matchMedia("(prefers-reduced-motion: reduce)").matches,
     sleepy: () => sky.name === "night",

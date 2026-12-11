@@ -815,6 +815,36 @@ test("new tab page", async (t) => {
     await page.locator(".animal").first().waitFor();
   });
 
+  await t.test("animals stand on all three hills, smaller the further away", async () => {
+    await until(async () => page.evaluate(() => farm.animals.length >= 3), "three animals to be about", 30_000);
+    // Put one on each, by letting go of it just above that hill's line.
+    const got = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const lines = [0.66 - 0.05 * Math.sin(0.5 * Math.PI * 1.35 + 0.35), 0.785 - 0.03 * Math.sin(0.5 * Math.PI * 1.7 + 2.1)].map((f) => f * innerHeight);
+      const out = [];
+      for (const [i, plane] of [0, 1, 2].entries()) {
+        const a = farm.animals[i];
+        a.perch = null;
+        a.onGround = false;
+        a.plane = plane;
+        a.x = innerWidth / 2 + (i - 1) * 90;
+        a.y = (plane === 0 ? lines[0] : plane === 1 ? lines[1] : innerHeight - 100) - 40;
+        a.vx = 0;
+        a.vy = 0;
+        a.state = a.el.dataset.state = "fall";
+      }
+      await wait(900);
+      for (const a of farm.animals.slice(0, 3)) out.push({ plane: a.plane, ground: a.onGround, y: a.y, ratio: a.scale / (a.species.scale * a.grown), z: Number(a.el.style.zIndex) });
+      return { out, lines };
+    });
+    assert.ok(got.out.every((a) => a.ground), "each landed on a hill");
+    assert.ok(Math.abs(got.out[0].y - got.lines[0]) < 12 && Math.abs(got.out[1].y - got.lines[1]) < 12, "on the far and middle hills' lines");
+    assert.ok(got.out[0].y < got.out[1].y && got.out[1].y < got.out[2].y);
+    assert.ok(got.out[0].ratio < got.out[1].ratio && got.out[1].ratio < got.out[2].ratio, "further is smaller");
+    assert.ok(Math.abs(got.out[2].ratio - 1) < 0.03);
+    assert.deepEqual(got.out.map((a) => a.z), [1, 2, 3], "nearer ones are drawn in front");
+  });
+
   await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {
     await until(
       async () => page.evaluate(() => farm.animals.length === Math.max(4, Math.min(8, Math.round(innerWidth / 240))) && farm.animals.every((a) => a.onGround || !!a.perch)),
