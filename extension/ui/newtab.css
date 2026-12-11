@@ -103,8 +103,9 @@ body::before {
 }
 
 main {
+  /* No z-index here: the results panel inside has to be able to sit above the
+     animals, while the search box and cards stay below them. */
   position: relative;
-  z-index: 1;
   width: min(880px, calc(100vw - 48px));
   margin: 0 auto;
   padding-top: clamp(8px, 3vh, 40px);
@@ -153,6 +154,8 @@ main {
   border-radius: 16px;
   box-shadow: var(--shadow);
   overflow: hidden;
+  position: relative;
+  z-index: 3; /* above the animals, which would otherwise walk across the results */
 }
 
 #panel #results {
