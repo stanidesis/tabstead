@@ -41,9 +41,56 @@ body::before {
   }
 }
 
+#sunrays {
+  animation: turn 180s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Clouds cross the whole sky; --x is where one sits when nothing moves. */
+.cloud {
+  animation: drift 300s linear infinite;
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-260px);
+  }
+  to {
+    transform: translateX(calc(100vw + 60px));
+  }
+}
+
+.firefly {
+  animation: firefly 4.5s ease-in-out infinite;
+}
+
+@keyframes firefly {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate(9px, -12px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  #stars .twinkle {
+  #stars .twinkle,
+  #sunrays,
+  .firefly {
     animation: none;
+  }
+
+  .cloud {
+    animation: none;
+    transform: translateX(var(--x));
   }
 }
 
@@ -212,7 +259,8 @@ footer button {
   border-radius: 8px;
   padding: 4px 9px;
   font-size: 12px;
-  color: rgba(255, 233, 166, 0.62);
+  color: rgba(255, 246, 207, 0.9);
+  text-shadow: 0 1px 2px rgba(28, 14, 36, 0.7);
 }
 
 footer button:hover {

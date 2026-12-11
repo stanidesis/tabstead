@@ -314,7 +314,9 @@ test("the moon's phase, the place for a time zone, and the look of the sky", () 
   assert.equal(lookFor(1).sky[2], "#e2522f", "the icon's dusk at the horizon");
   assert.equal(lookFor(-40).stars, 1);
   assert.equal(lookFor(60).stars, 0);
-  assert.match(lookFor(4).far, /^#[0-9a-f]{6}$/);
+  assert.match(lookFor(4).tint, /^#[0-9a-f]{6}$/);
+  assert.ok(lookFor(4).shade > 0 && lookFor(4).shade < 0.4);
+  assert.equal(lookFor(30).shade, 0);
   assert.equal(skyAt(new Date("2026-06-21T16:00:00Z"), "America/New_York").name, "day");
   assert.equal(skyAt(new Date("2026-06-21T05:00:00Z"), "America/New_York").name, "night");
   assert.equal(skyAt(new Date("2026-06-21T09:40:00Z"), "America/New_York").name, "dawn");

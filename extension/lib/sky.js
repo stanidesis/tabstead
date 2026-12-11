@@ -95,21 +95,22 @@ export function moonAt(date, lat, lon) {
 
 // ---- colours ------------------------------------------------------------------
 
-// The sky by the sun's altitude. `sky` is five stops, top to bottom; `far` the
-// hill on the horizon; `field` the near field and the house; `stars` how
-// visible the stars are. The 0° look is the icon's own dusk.
+// The sky by the sun's altitude. `sky` is five stops, top to bottom. The land
+// is drawn in its daylight colours and mixed towards `tint` by `shade` (0 =
+// daylight, 1 = all tint). `stars` is how visible the stars are. The 0° sky is
+// the icon's own dusk.
 const LOOKS = [
-  { at: -18, sky: ["#05040f", "#0a0820", "#120e2e", "#1b1238", "#241640"], far: "#170e2b", field: "#0a0612", sun: "#ffe9a6", stars: 1 },
-  { at: -8, sky: ["#0d0a24", "#1d1240", "#3a1c58", "#6a2a5c", "#a8433f"], far: "#2e1740", field: "#120a1a", sun: "#ffe9a6", stars: 0.75 },
-  { at: -2, sky: ["#221238", "#40205e", "#b04a48", "#f08a3c", "#ffb23e"], far: "#5a2244", field: "#1a0d22", sun: "#ffe9a6", stars: 0.35 },
-  { at: 1, sky: ["#2a1440", "#4a2466", "#e2522f", "#ffb23e", "#ffb23e"], far: "#6b2647", field: "#1c0e24", sun: "#ffe9a6", stars: 0.25 },
-  { at: 7, sky: ["#35508c", "#6f7fb8", "#e9a37a", "#ffc873", "#ffd88c"], far: "#6f5a45", field: "#1d1a1c", sun: "#ffefba", stars: 0 },
-  { at: 16, sky: ["#2462b0", "#4a8ad2", "#8fc0ec", "#c4e0f5", "#e3f0f6"], far: "#4d7a55", field: "#173021", sun: "#fff6d0", stars: 0 },
-  { at: 50, sky: ["#1b57a8", "#3c7fcd", "#7db4e8", "#b4d6f2", "#d6e9f5"], far: "#4d7a55", field: "#173021", sun: "#fffbe6", stars: 0 },
+  { at: -18, sky: ["#05040f", "#0a0820", "#120e2e", "#1b1238", "#241640"], tint: "#0e0b2c", shade: 0.74, sun: "#ffe9a6", stars: 1 },
+  { at: -8, sky: ["#0d0a24", "#1d1240", "#3a1c58", "#6a2a5c", "#a8433f"], tint: "#251548", shade: 0.64, sun: "#ffe9a6", stars: 0.75 },
+  { at: -2, sky: ["#221238", "#40205e", "#b04a48", "#f08a3c", "#ffb23e"], tint: "#4a1f52", shade: 0.5, sun: "#ffe9a6", stars: 0.35 },
+  { at: 1, sky: ["#2a1440", "#4a2466", "#e2522f", "#ffb23e", "#ffb23e"], tint: "#6b2647", shade: 0.4, sun: "#ffe9a6", stars: 0.25 },
+  { at: 7, sky: ["#35508c", "#6f7fb8", "#e9a37a", "#ffc873", "#ffd88c"], tint: "#c0663f", shade: 0.18, sun: "#ffefba", stars: 0 },
+  { at: 16, sky: ["#2462b0", "#4a8ad2", "#8fc0ec", "#c4e0f5", "#e3f0f6"], tint: "#ffffff", shade: 0, sun: "#fff6d0", stars: 0 },
+  { at: 50, sky: ["#1b57a8", "#3c7fcd", "#7db4e8", "#b4d6f2", "#d6e9f5"], tint: "#ffffff", shade: 0, sun: "#fffbe6", stars: 0 },
 ];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const mix = (a, b, t) => {
+export const mix = (a, b, t) => {
   const [x, y] = [rgb(a), rgb(b)];
   return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
 };
@@ -124,8 +125,8 @@ export function lookFor(altitude) {
   return {
     at: altitude,
     sky: a.sky.map((c, j) => mix(c, b.sky[j], t)),
-    far: mix(a.far, b.far, t),
-    field: mix(a.field, b.field, t),
+    tint: mix(a.tint, b.tint, t),
+    shade: a.shade + (b.shade - a.shade) * t,
     sun: mix(a.sun, b.sun, t),
     stars: a.stars + (b.stars - a.stars) * t,
   };
