@@ -647,6 +647,7 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     await goTo(urls[1]);
     const page = await finder();
     assert.equal(await page.locator(".item", { hasText: "Save tab" }).count(), 1, "offered before anything is typed");
+    assert.equal(await page.locator(".item", { hasText: "Save tab" }).locator(".subtitle").innerText(), "Keep “Page b” as a saved link in a workspace", "it says which tab");
     await choose(page, "save t", "Save tab");
     assert.equal(await page.locator("#chip").innerText(), "Save tab");
     assert.deepEqual((await page.locator(".item .title").allInnerTexts()).slice(0, 1), ["Home"], "the workspace you are in comes first");
@@ -683,6 +684,15 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     await choose(page, "reading", "Reading room");
     assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["No group"]);
     await choose(page, "Research", "New tab group “Research”");
+    // Last question: stay, or go there too. Backspace takes it back.
+    assert.equal(await page.locator("#chip").innerText(), "Move tab › Reading room › Research");
+    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Move only", "Move and switch"]);
+    assert.match(await page.locator(".item .subtitle").first().innerText(), /“Page b” to Reading room/);
+    await page.keyboard.press("Backspace");
+    assert.equal(await page.locator("#chip").innerText(), "Move tab › Reading room");
+    await choose(page, "Research", "New tab group “Research”");
+    await page.locator(".item.selected", { hasText: "Move only" }).waitFor();
+    await page.keyboard.press("Enter");
     await until(async () => (await ws(closed)).tabs.length === 1, "the tab to arrive");
     const there = await ws(closed);
     assert.deepEqual(there.tabs.map((x) => [x.url, x.title]), [[urls[1], "Page b"]]);
@@ -699,9 +709,27 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     await choose(page, "bench", "Workbench");
     await page.locator(".item.selected", { hasText: "No group" }).waitFor();
     await page.keyboard.press("Enter");
+    await page.locator(".item.selected", { hasText: "Move only" }).waitFor();
+    await page.keyboard.press("Enter");
     await until(async () => (await b.urls(openWin)).includes(urls[3]), "the tab to arrive");
     await until(async () => (await ws(open)).tabs.some((x) => x.url === urls[3]) && (await ws(home)).tabs.length === 2, "both workspaces to be saved");
     assert.deepEqual(await b.urls(win.id), [urls[0], urls[2]]);
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("Move and switch: the tab goes, and you go with it", async () => {
+    await goTo(urls[2]);
+    const page = await finder();
+    await choose(page, "move", "Move tab");
+    await choose(page, "reading", "Reading room");
+    await page.locator(".item.selected", { hasText: "No group" }).waitFor();
+    await page.keyboard.press("Enter");
+    await choose(page, "switch", "Move and switch");
+    await until(async () => (await b.state()).bindings[win.id] === closed, "the window to show the workspace the tab went to");
+    await until(async () => (await b.urls(win.id)).join() === [urls[1], urls[2]].join(), "its tabs to open");
+    const active = await until(async () => (await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: true }), win.id))[0], "an active tab");
+    assert.equal(active.pendingUrl || active.url, urls[2], "you land on the tab you moved");
+    assert.deepEqual((await ws(home)).tabs.map((x) => x.url), [urls[0]]);
     assert.deepEqual(errors, []);
   });
 
