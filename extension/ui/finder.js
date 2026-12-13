@@ -190,7 +190,8 @@ function compute() {
 function glyph(item) {
   if (item.url && item.kind !== "url") return favicon(item.url);
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
-  const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", task: item.verb === "move" ? "→" : "★", engine: "⌕", search: "⌕", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
+  if (item.kind === "engine" || item.kind === "search") return h("span", { class: "glyph" }, h("span", { class: "search-icon" }));
+  const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", task: item.verb === "move" ? "→" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
 
