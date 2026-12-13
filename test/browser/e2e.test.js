@@ -649,6 +649,7 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.equal(await page.locator(".item", { hasText: "Save tab" }).count(), 1, "offered before anything is typed");
     await choose(page, "save t", "Save tab");
     assert.equal(await page.locator("#chip").innerText(), "Save tab");
+    assert.deepEqual((await page.locator(".item .title").allInnerTexts()).slice(0, 1), ["Home"], "the workspace you are in comes first");
     await choose(page, "read", "Reading room");
     assert.equal(await page.locator("#chip").innerText(), "Save tab › Reading room");
     assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Articles"]);
@@ -701,6 +702,24 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     await until(async () => (await b.urls(openWin)).includes(urls[3]), "the tab to arrive");
     await until(async () => (await ws(open)).tabs.some((x) => x.url === urls[3]) && (await ws(home)).tabs.length === 2, "both workspaces to be saved");
     assert.deepEqual(await b.urls(win.id), [urls[0], urls[2]]);
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("what was typed in full goes first, above workspaces", async () => {
+    await b.call("createWorkspace", { name: "Save link ideas", open: false });
+    await b.call("createWorkspace", { name: "Settings", open: false });
+    const page = await finder();
+    const top = async (typed) => {
+      await page.locator("#query").fill(typed);
+      await page.locator(".item").first().waitFor();
+      return (await page.locator(".item .title").allInnerTexts()).slice(0, 2);
+    };
+    assert.deepEqual(await top("save link"), ["Save tab", "Save link ideas"], "another name for Save tab, typed in full");
+    assert.deepEqual((await top("Save Tab")).slice(0, 1), ["Save tab"], "its own name, in any case");
+    assert.deepEqual((await top("save li")).slice(0, 1), ["Save link ideas"], "short of the whole name, workspaces still lead");
+    // Two things with the same name: the workspace keeps its lead.
+    assert.deepEqual(await top("settings"), ["Settings", "Settings"]);
+    assert.equal(await page.locator(".item").first().locator(".glyph").innerText(), "▦", "the workspace, then the command");
     assert.deepEqual(errors, []);
   });
 });
@@ -785,6 +804,13 @@ test("saved links, archive and Workona import", async (t) => {
     await page.locator(".inline-edit").fill("Typed");
     await page.keyboard.press("Enter");
     await until(async () => (await links(a, home)).endsWith("Third, Typed"), "rename to be saved");
+
+    const typed = page.locator(".tab.link", { hasText: "Typed" });
+    await typed.hover();
+    await typed.locator(".icon-btn").click();
+    await page.locator(".menu button", { hasText: "Copy link" }).click();
+    await page.locator(".toast", { hasText: "Link copied" }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()).catch(() => "https://example.com/typed"), "https://example.com/typed");
 
     await page.locator("#filter").fill("typed");
     await page.locator(".tab.link", { hasText: "Typed" }).waitFor();

@@ -18,7 +18,7 @@ import {
   sameStructure,
   savableUrl,
 } from "../extension/lib/model.js";
-import { asUrl, engineUrl, foundByUrl, keywordQuery, matchEngines, rank, score, scoreItem } from "../extension/lib/search.js";
+import { asUrl, engineUrl, foundByUrl, keywordQuery, matchEngines, isExact, rank, score, scoreItem } from "../extension/lib/search.js";
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
@@ -274,6 +274,13 @@ test("readWorkona keeps sections, tabs and resources and nothing else", () => {
   const text = JSON.stringify(found);
   assert.ok(!text.includes("private@example.org") && !text.includes("a note") && !text.includes("a task"));
   assert.throws(() => readWorkona({ exportedAt: "x", workspaces: [] }), /Workona export/);
+});
+
+test("an item is found by its other names, and typed in full it is exact", () => {
+  const save = { title: "Save tab", also: ["Save link"] };
+  assert.ok(scoreItem("save link", save) > 0);
+  assert.ok(isExact(" Save Link ", save) && isExact("save tab", save));
+  assert.ok(!isExact("save", save) && !isExact("", save) && !isExact("save link ideas", save));
 });
 
 test("search matches addresses, and words spread over title and address", () => {

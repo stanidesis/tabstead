@@ -44,6 +44,7 @@ export const bareUrl = (url) => (url || "").replace(/^[a-z][a-z0-9+.-]*:\/\//i, 
 
 const fieldsOf = (item) => [
   [item.title, 1],
+  ...(item.also || []).map((name) => [name, 1]), // other names it goes by
   [item.subtitle, 0.55],
   [bareUrl(item.url), 0.6],
 ];
@@ -66,6 +67,13 @@ export function scoreItem(query, item) {
     s = (total / tokens.length) * 0.85;
   }
   return s + (item.boost || 0);
+}
+
+// True when what was typed is the item's whole name (or one of its other
+// names). Such an item goes above everything else, whatever its kind.
+export function isExact(query, item) {
+  const q = query.trim().toLowerCase();
+  return !!q && [item.title, ...(item.also || [])].some((name) => (name || "").trim().toLowerCase() === q);
 }
 
 // True when an item was found by its address and its title doesn't show why.

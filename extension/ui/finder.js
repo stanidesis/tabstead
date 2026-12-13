@@ -2,7 +2,7 @@
 // engines and addresses. Used by the Open/Find window and the new tab page.
 
 import { favicon, h, send } from "./dom.js";
-import { asUrl, bareUrl, engineUrl, foundByUrl, keywordQuery, matchEngines, rank, scoreItem } from "../lib/search.js";
+import { asUrl, bareUrl, engineUrl, foundByUrl, isExact, keywordQuery, matchEngines, rank, scoreItem } from "../lib/search.js";
 import { splitSide } from "../lib/model.js";
 
 const STRONG = 95; // a workspace/tab match this good outranks engine suggestions
@@ -91,8 +91,8 @@ function label() {
 // section in it. `task` is { verb: "move" | "save", ws } while that goes on.
 let task = null;
 const TASKS = {
-  move: { kind: "task", verb: "move", title: "Move tab", subtitle: "Send the tab you are on to another workspace" },
-  save: { kind: "task", verb: "save", title: "Save tab", subtitle: "Keep the tab you are on as a saved link in a workspace" },
+  move: { kind: "task", verb: "move", title: "Move tab", also: ["Send tab"], subtitle: "Send the tab you are on to another workspace" },
+  save: { kind: "task", verb: "save", title: "Save tab", also: ["Save link", "Save page"], subtitle: "Keep the tab you are on as a saved link in a workspace" },
 };
 const taskItems = () => (data.currentTab ? [TASKS.move, TASKS.save] : []);
 
@@ -101,8 +101,9 @@ function computeTask(text) {
   if (!task.ws) {
     const pool = data.workspaces
       .filter((w) => !w.archived && !(task.verb === "move" && w.id === data.currentWorkspace))
-      .sort((a, b) => b.recent - a.recent || a.name.localeCompare(b.name))
-      .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, subtitle: [w.section, w.open ? "open" : ""].filter(Boolean).join(" · ") }));
+      // The workspace you are in comes first: that is where a tab is most often kept.
+      .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || b.recent - a.recent || a.name.localeCompare(b.name))
+      .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : w.open ? "open" : ""].filter(Boolean).join(" · ") }));
     return text ? rank(text, pool, 60) : pool;
   }
   if (task.verb === "save") {
@@ -162,7 +163,12 @@ function compute() {
   const keyword = keywordQuery(q.trimStart(), engines);
   if (keyword) out.push({ kind: "search", ...keyword, title: `Search ${keyword.engine.name} for “${keyword.query}”` });
 
-  const ranked = rank(text, [...data.index, ...taskItems(), BOOKMARKS_ITEM, ...COMMANDS]);
+  const found = rank(text, [...data.index, ...taskItems(), BOOKMARKS_ITEM, ...COMMANDS]);
+  // Something named exactly what was typed is what was meant: it goes above
+  // everything, whatever kind of thing it is.
+  const exact = found.filter((i) => isExact(text, i));
+  out.unshift(...exact);
+  const ranked = found.filter((i) => !exact.includes(i));
   const suggestions = matchEngines(text, engines)
     .slice(0, 3)
     .map((e) => ({ kind: "engine", engine: e, title: `Search ${e.name}`, subtitle: "then type your query", hint: "Tab" }));

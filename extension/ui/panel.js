@@ -517,6 +517,7 @@ function linkRow(ws, group, link, canDrag) {
               },
             },
             { label: "Open in this window", run: () => act("openUrl", { url: link.url, windowId }) },
+            { label: "Copy link", run: () => navigator.clipboard.writeText(link.url).then(() => toast("Link copied"), () => toast("Couldn't copy the link")) },
             { label: "Remove", danger: true, run: () => act("removeLink", { wsId: ws.id, linkId: link.id }) },
           ]);
         },
