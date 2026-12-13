@@ -4,22 +4,9 @@ function tokenScore(token, text) {
   const i = text.indexOf(token);
   if (i === 0) return 100;
   if (i > 0) return /[\s\-_/.:([]/.test(text[i - 1]) ? 80 : 60;
-  if (token.length < 3) return 0;
-  // Loose match: the letters appear in order ("gdoc" ~ "google docs").
-  let from = 0;
-  let last = -1;
-  let first = -1;
-  let gaps = 0;
-  for (const ch of token) {
-    const j = text.indexOf(ch, from);
-    if (j < 0) return 0;
-    if (last >= 0) gaps += j - last - 1;
-    else first = j;
-    last = j;
-    from = j + 1;
-  }
-  if (gaps > token.length * 2) return 0;
-  return Math.max(1, 40 - gaps * 2 - first);
+  // A word has to appear whole. Letters merely in order ("save" in
+  // "profeSsionAl deVElopment") are not a match: that only confuses.
+  return 0;
 }
 
 // 0 = no match. Every word of the query has to match somewhere.

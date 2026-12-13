@@ -118,7 +118,8 @@ test("score: prefix beats word start beats middle; all words must match", () => 
   assert.ok(score("git", "My git notes") > score("git", "digital"));
   assert.equal(score("git zzz", "GitHub"), 0);
   assert.ok(score("pull req", "Pull requests · acme") > 0);
-  assert.ok(score("gdoc", "Google Docs") > 0);
+  assert.equal(score("gdoc", "Google Docs"), 0, "letters merely in order are not a match");
+  assert.equal(score("save", "Professional Development"), 0);
   assert.equal(score("xyz", "Google Docs"), 0);
 });
 

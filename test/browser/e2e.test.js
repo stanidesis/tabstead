@@ -1308,7 +1308,7 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     const order = await page.locator(".item .title").allInnerTexts();
     assert.equal(order[0], "Bookkeeping", "a workspace still comes first");
     assert.ok(order.includes("Page Book-club") && order.includes("Bookmarks"), order.join(" | "));
-    for (const typed of ["marks", "bkm", "bookmarks"]) {
+    for (const typed of ["marks", "bookmarks"]) {
       await page.locator("#query").fill(typed);
       await filter.waitFor();
     }
