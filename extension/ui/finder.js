@@ -120,7 +120,7 @@ function computeTask(text) {
 }
 
 const COMMANDS = [
-  { kind: "command", title: "Suspend other tabs", subtitle: "Free memory now", run: () => send("suspendOthers") },
+  { kind: "command", drawn: "moon-icon", title: "Suspend other tabs", subtitle: "Free memory now", run: () => send("suspendOthers") },
   { kind: "command", title: "Settings", subtitle: "Sync, search engines, tab suspension", run: () => chrome.runtime.openOptionsPage() },
 ];
 
@@ -190,7 +190,8 @@ function compute() {
 function glyph(item) {
   if (item.url && item.kind !== "url") return favicon(item.url);
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
-  if (item.kind === "engine" || item.kind === "search") return h("span", { class: "glyph" }, h("span", { class: "search-icon" }));
+  const drawn = item.drawn || (item.kind === "engine" || item.kind === "search" ? "search-icon" : "");
+  if (drawn) return h("span", { class: "glyph" }, h("span", { class: drawn }));
   const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", task: item.verb === "move" ? "→" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
