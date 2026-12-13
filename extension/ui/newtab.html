@@ -10,6 +10,7 @@
   </head>
   <body>
     <svg id="scene" aria-hidden="true"></svg>
+    <div id="birds" aria-hidden="true"></div>
     <main>
       <picture>
         <source srcset="logo.svg" media="(prefers-reduced-motion: reduce)" />
@@ -25,7 +26,11 @@
       </div>
       <div id="grid"></div>
     </main>
-    <div id="animals"></div>
+    <div id="animals">
+      <svg id="props-far" class="props" aria-hidden="true"></svg>
+      <svg id="props-mid" class="props" aria-hidden="true"></svg>
+      <svg id="props-front" class="props" aria-hidden="true"></svg>
+    </div>
     <footer>
       <button id="toggle-animals"></button>
       <button id="open-settings">Settings</button>

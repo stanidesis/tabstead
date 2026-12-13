@@ -227,10 +227,17 @@ const H = 56;
 // groundY(x): the y of the field's surface at x.
 // grounds: instead of groundY, several fields one behind the other, furthest
 //   first: [{ y(x), scale }]. Animals on a further one are drawn smaller.
+// near: how big an animal is up on the page's boxes and in your hand.
 // count: how many animals to keep around. still: no movement at all.
-export function startAnimals({ layer, groundY, grounds, count = 6, still = false, sleepy = () => false }) {
+//
+// Things standing on a field (a fence, a tree) can be put in the same layer
+// to have that field's animals walk behind them: animals are at z-index
+// 2 × field + 1, so such things go at 2 × field + 2.
+export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, still = false, sleepy = () => false }) {
   const planes = grounds?.length ? grounds : [{ y: groundY, scale: 1 }];
   const FRONT = planes.length - 1;
+  const zOf = (plane) => 2 * plane + 1;
+  const TOP = 2 * planes.length + 2; // above everything that stands on a field
   const gy = (a) => planes[a.plane].y(a.x); // the ground under an animal, on its own field
   // Mostly the nearest field, some on the ones behind.
   const anyPlane = () => (Math.random() < 0.45 ? FRONT : Math.floor(Math.random() * planes.length));
@@ -703,7 +710,8 @@ export function startAnimals({ layer, groundY, grounds, count = 6, still = false
         return;
       }
     }
-    const z = r.state === "cross" ? planes.length + 1 : r.plane + 1;
+    // He comes out of the barn's door, so in front of the barn; after that he is on a field like the rest.
+    const z = r.state === "cross" ? TOP : r.state === "out" || r.state === "back" ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
@@ -737,14 +745,14 @@ export function startAnimals({ layer, groundY, grounds, count = 6, still = false
       a.stay ??= rand(45, 110);
       if (a.grown < 1 && !still) a.grown = Math.min(1, a.grown + ((1 - YOUNG) * dt) / GROW_SECONDS);
       // Smaller the further off it is; full size up on the page's boxes and in your hand.
-      const depth = a.perch || a.state === "held" ? 1 : planes[a.plane].scale;
+      const depth = a.perch || a.state === "held" ? near : planes[a.plane].scale;
       a.depth += (depth - a.depth) * Math.min(1, dt * 7);
       const scale = a.species.scale * a.grown * a.depth;
       if (Math.abs(scale - a.scale) > 0.002) {
         a.scale = scale;
         a.el.style.setProperty("--scale", scale.toFixed(3));
       }
-      const z = a.perch || a.state === "held" ? planes.length + 1 : a.plane + 1; // nearer ones in front
+      const z = a.perch || a.state === "held" ? TOP : zOf(a.plane); // nearer ones in front
       if (a.z !== z) a.el.style.zIndex = a.z = z;
       if (!still) step(a, dt, list);
       else if (!a.perch) a.y = gy(a);

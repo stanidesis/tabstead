@@ -102,6 +102,41 @@ body::before {
   z-index: 0;
 }
 
+/* Birds crossing the sky: over the drawing, under everything else. */
+#birds {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.flock {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.bird {
+  position: absolute;
+  overflow: visible;
+}
+
+.bird .wings {
+  transform-origin: 0 0;
+  animation: flap var(--beat, 0.5s) ease-in-out var(--late, 0s) infinite alternate;
+}
+
+@keyframes flap {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(-0.55);
+  }
+}
+
 main {
   /* No z-index here: the results panel inside has to be able to sit above the
      animals, while the search box and cards stay below them. */
@@ -279,6 +314,28 @@ footer button:hover {
   z-index: 2;
   pointer-events: none;
   overflow: hidden;
+}
+
+/* What stands on each hill, drawn again in among the animals: a hill's
+   animals are at z-index 2 × hill + 1, and walk behind what stands on it. */
+.props {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#props-far {
+  z-index: 2;
+}
+
+#props-mid {
+  z-index: 4;
+}
+
+#props-front {
+  z-index: 6;
 }
 
 .animal {

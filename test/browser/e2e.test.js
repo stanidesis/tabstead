@@ -1192,8 +1192,26 @@ test("new tab page", async (t) => {
     assert.ok(Math.abs(got.out[0].y - got.lines[0]) < 12 && Math.abs(got.out[1].y - got.lines[1]) < 12, "on the far and middle hills' lines");
     assert.ok(got.out[0].y < got.out[1].y && got.out[1].y < got.out[2].y);
     assert.ok(got.out[0].ratio < got.out[1].ratio && got.out[1].ratio < got.out[2].ratio, "further is smaller");
-    assert.ok(Math.abs(got.out[2].ratio - 1) < 0.03);
-    assert.deepEqual(got.out.map((a) => a.z), [1, 2, 3], "nearer ones are drawn in front");
+    assert.ok(Math.abs(got.out[2].ratio - 1.15) < 0.03);
+    assert.deepEqual(got.out.map((a) => a.z), [1, 3, 5], "nearer ones are drawn in front");
+  });
+
+  await t.test("what stands on a hill is in front of that hill's animals; birds fly by", async () => {
+    const layers = await page.evaluate(() =>
+      ["props-far", "props-mid", "props-front"].map((id) => {
+        const el = document.getElementById(id);
+        return { z: Number(getComputedStyle(el).zIndex), drawn: el.childElementCount > 0, inLayer: el.parentElement.id === "animals", cut: el.style.clipPath.includes("evenodd") };
+      })
+    );
+    // Animals are at 1, 3 and 5: each hill's things are one above its animals.
+    assert.deepEqual(layers.map((l) => l.z), [2, 4, 6]);
+    assert.ok(layers.every((l) => l.drawn && l.inLayer && l.cut), "drawn among the animals, and cut away over the cards");
+    const flock = await page.evaluate(() => {
+      const el = flyBirds({ count: 3, seconds: 0.4 });
+      return { birds: el.querySelectorAll(".bird").length, inSky: el.parentElement.id === "birds" };
+    });
+    assert.deepEqual(flock, { birds: 3, inSky: true });
+    await until(async () => page.evaluate(() => document.querySelectorAll("#birds .flock").length === 0), "the birds to fly off");
   });
 
   await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {

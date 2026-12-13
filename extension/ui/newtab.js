@@ -7,6 +7,9 @@ import { mix, skyAt, zoneOffset } from "../lib/sky.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const scene = document.getElementById("scene");
+// What stands on each hill, drawn a second time in among the animals so that
+// they walk behind it: [far, middle, front].
+const props = ["props-far", "props-mid", "props-front"].map((id) => document.getElementById(id));
 const grid = document.getElementById("grid");
 const panel = document.getElementById("panel");
 const input = document.getElementById("query");
@@ -22,6 +25,8 @@ let left = false; // this tab is on its way to another page
 // (your place is guessed from the time zone, nothing is looked up), and at
 // night there are stars and the moon in its phase.
 
+// The hills on the skyline, far off.
+const backY = (x) => innerHeight * (0.605 - 0.04 * Math.sin((x / innerWidth) * Math.PI * 2.3 + 1.2) - 0.018 * Math.sin((x / innerWidth) * Math.PI * 5.3 + 0.4));
 const farY = (x) => innerHeight * (0.66 - 0.05 * Math.sin((x / innerWidth) * Math.PI * 1.35 + 0.35));
 const fieldDepth = () => Math.max(74, innerHeight * 0.11);
 const groundY = (x) => innerHeight - fieldDepth() - 16 * Math.sin((x / innerWidth) * Math.PI * 1.1 + 0.45);
@@ -109,8 +114,10 @@ function drawScene() {
   const hill = (fn, fill, light) => `
     <path d="${top(fn)} L${w + 20} ${vh + 20} L-20 ${vh + 20} Z" fill="${c(fill)}" stroke="${INK}" stroke-width="${n(6 * u)}" stroke-linejoin="round"/>
     <path d="${top(fn, 15 * u)}" fill="none" stroke="${c(light)}" stroke-width="${n(6 * u)}" stroke-linecap="round" stroke-dasharray="${n(120 * u)} ${n(46 * u)} ${n(210 * u)} ${n(70 * u)} ${n(60 * u)} ${n(90 * u)}" opacity="0.75"/>`;
-  const tuft = (x, fn, size, fill, turn = 0) =>
-    `<path d="${TUFT}" transform="translate(${n(x * w)} ${n(fn(x * w) + 3 * u)}) rotate(${turn}) scale(${n(size * u)})" fill="${c(fill)}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  // How much the ground leans at x, in degrees: what stands on it leans the same way.
+  const lean = (fn, px) => (Math.atan2(fn(px + 10) - fn(px - 10), 20) * 180) / Math.PI;
+  const tuft = (x, fn, size, fill) =>
+    `<path d="${TUFT}" transform="translate(${n(x * w)} ${n(fn(x * w) + 3 * u)}) rotate(${n(lean(fn, x * w))}) scale(${n(size * u)}) translate(-1.5 0)" fill="${c(fill)}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
   const flower = (x, fn, dy, petal) => {
     const px = x * w;
     const py = fn(px) + dy * u;
@@ -208,16 +215,88 @@ function drawScene() {
       </g>
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
     </g>`;
+  // A roll of hay lying on its side: the round end towards you, with the
+  // spiral it was rolled in, and the bands round it.
   const bale = (x, size) => {
     const px = x * w;
-    return `<g transform="translate(${n(px)} ${n(midY(px + 48 * size * u) - 98 * size * u)}) scale(${n(size * u)})" stroke="${INK}" stroke-width="7" stroke-linejoin="round">
-        <rect x="0" y="34" width="96" height="70" rx="12" fill="${c("#ffd35a")}"/><path d="M10,34 q0,-22 16,-22 h32 q14,0 16,22 z" fill="${c("#ffe9a6")}"/>
-        <path d="M14,56 h68 M14,72 h68 M14,88 h68" stroke-width="4" stroke="${c("#c9861f")}" stroke-linecap="round" fill="none"/>
+    return `<g transform="translate(${n(px)} ${n(midY(px) + 5 * u)}) rotate(${n(lean(midY, px))}) scale(${n(size * u)})" stroke="${INK}" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M-30,-84 H26 A30,42 0 0 1 26,0 H-30 Z" fill="${c("#eaa932")}" stroke-width="7"/>
+        <path d="M-2,-82 A30,42 0 0 1 -2,-2 M14,-82 A30,42 0 0 1 14,-2" fill="none" stroke="${c("#b8741a")}" stroke-width="4"/>
+        <ellipse cx="-30" cy="-42" rx="30" ry="42" fill="${c("#ffd35a")}" stroke-width="7"/>
+        <path d="M-30,-42 m0,-6 a5,7 0 1 1 -1,13 a11,15 0 1 1 3,-28 a17,24 0 1 1 -6,44 a22,31 0 0 1 -12,-22" fill="none" stroke="${c("#c9861f")}" stroke-width="4"/>
+        <path d="M-66,0 l-9,-9 M-58,2 l-5,-13 M52,1 l9,-10 M60,2 l12,-6" fill="none" stroke="${c("#c9861f")}" stroke-width="4"/>
       </g>`;
   };
+  const bush = (px, fn, size, berries) => {
+    const fruit = berries ? [[14, 6], [40, -10], [62, 12], [30, 20]].map(([ax, ay]) => `<circle cx="${ax}" cy="${ay}" r="5" fill="${c(berries, 0.2)}" stroke="${INK}" stroke-width="2"/>`).join("") : "";
+    return `<g transform="translate(${n(px)} ${n(fn(px) + 5 * u)}) scale(${n(size * u)} ${n(size * u * 0.72)}) translate(-41 -40)">
+        <path d="${BLOB}" fill="${c("#3f8a35")}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M6,6 q8,-18 26,-12" fill="none" stroke="${c("#8cc152")}" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
+        ${fruit}
+      </g>`;
+  };
+  const rock = (px, fn, size) =>
+    `<g transform="translate(${n(px)} ${n(fn(px) + 4 * u)}) rotate(${n(lean(fn, px))}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M-24,0 q-6,-20 12,-25 q20,-8 30,7 q12,8 5,18 z" fill="${c("#b9b2c6")}" stroke="${INK}" stroke-width="5"/>
+        <path d="M-12,-17 q8,-5 16,-3" fill="none" stroke="${c("#e4deee")}" stroke-width="4"/>
+      </g>`;
+  const scarecrow = (px, fn, size) =>
+    `<g transform="translate(${n(px)} ${n(fn(px) + 4 * u)}) scale(${n(size * u)})" stroke="${INK}" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M0,0 V-78 M-34,-56 H34" fill="none" stroke-width="11"/>
+        <path d="M0,0 V-78 M-34,-56 H34" fill="none" stroke="${c("#8a5a3a")}" stroke-width="5.5"/>
+        <path d="M-27,-66 h54 v16 h-13 v30 q-14,7 -28,0 v-30 h-13 z" fill="${c("#d8432a")}" stroke-width="5"/>
+        <path d="M-6,-50 v28 M7,-50 v28" fill="none" stroke="${c("#6b2647")}" stroke-width="3"/>
+        <path d="M-40,-52 l-8,-9 M-40,-56 h-11 M-40,-60 l-8,6 M40,-52 l8,-9 M40,-56 h11 M40,-60 l8,6" fill="none" stroke="${c("#c9861f")}" stroke-width="3.5"/>
+        <circle cx="0" cy="-82" r="14" fill="${c("#ffe9a6")}" stroke-width="5"/>
+        <path d="M-5,-84 v-3 M5,-84 v-3 M-5,-77 q5,4 10,0" fill="none" stroke-width="3"/>
+        <path d="M-22,-91 h44 l-8,-4 q-2,-17 -14,-17 q-12,0 -14,17 z" fill="${c("#8a5a3a")}" stroke-width="5"/>
+      </g>`;
+  // A pond in the dip of the middle hill, with rushes and a duck on it.
+  const pond = (px, size) => {
+    const py = midY(px) + Math.max(34 * u, (groundY(px) - midY(px)) * 0.5);
+    return `<g transform="translate(${n(px)} ${n(py)}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
+        <ellipse rx="96" ry="19" fill="${c("#6fbfe6")}" stroke="${INK}" stroke-width="5.5"/>
+        <path d="M-66,-5 q22,-9 50,-8 M18,9 q24,5 52,-3" fill="none" stroke="${c("#c9ecfb")}" stroke-width="4" opacity="0.9"/>
+        <ellipse cx="44" cy="-3" rx="15" ry="5" fill="${c("#4f9a3d")}" stroke="${INK}" stroke-width="3"/>
+        <g stroke="${INK}">
+          <path d="M-84,4 q-3,-24 2,-44 M-72,8 q2,-22 -2,-36 M-94,2 q-6,-14 -4,-28" fill="none" stroke-width="7"/>
+          <path d="M-84,4 q-3,-24 2,-44 M-72,8 q2,-22 -2,-36 M-94,2 q-6,-14 -4,-28" fill="none" stroke="${c("#4c8f34")}" stroke-width="3.5"/>
+          <rect x="-86" y="-52" width="9" height="20" rx="4.5" fill="${c("#8a5a3a")}" stroke-width="3"/>
+          <rect x="-79" y="-40" width="8" height="17" rx="4" fill="${c("#8a5a3a")}" stroke-width="3"/>
+        </g>
+        <g transform="translate(-12 -4)" stroke="${INK}" stroke-width="3.2">
+          <path d="M-15,0 q-3,-12 9,-11 q5,0 8,-5 q1,-9 9,-9 q8,1 7,9 l7,3 l-8,2 q-1,9 -9,11 q-13,3 -23,0 z" fill="${c("#fffaf0")}"/>
+          <path d="M18,-13 l7,3 l-8,2 z" fill="${c("#ffb23e", 0.3)}"/>
+          <circle cx="12.5" cy="-18" r="1.4" fill="${INK}" stroke="none"/>
+        </g>
+      </g>`;
+  };
+  const mushroom = (px, fn, dy, size) =>
+    `<g transform="translate(${n(px)} ${n(fn(px) + dy * u)}) scale(${n(size * u)})" stroke="${INK}" stroke-width="3" stroke-linejoin="round">
+        <path d="M-4,0 q1,-8 0,-13 h8 q-1,5 0,13 z" fill="${c("#fff6e8")}"/>
+        <path d="M-14,-11 q2,-17 14,-17 q12,0 14,17 z" fill="${c("#e2522f", 0.15)}"/>
+        <circle cx="-5" cy="-18" r="2.2" fill="${c("#fff6e8")}" stroke="none"/><circle cx="5" cy="-21" r="1.8" fill="${c("#fff6e8")}" stroke="none"/><circle cx="7" cy="-14" r="1.6" fill="${c("#fff6e8")}" stroke="none"/>
+      </g>`;
+  const tulip = (x, fn, dy, petal) => {
+    const px = x * w;
+    return `<g transform="translate(${n(px)} ${n(fn(px) + dy * u)}) scale(${n(u)})" stroke="${INK}" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M0,0 V-15 M0,-5 q-7,-1 -9,-9 M0,-3 q7,-1 9,-8" fill="none" stroke-width="5.4"/>
+        <path d="M0,0 V-15 M0,-5 q-7,-1 -9,-9 M0,-3 q7,-1 9,-8" fill="none" stroke="${c("#4c8f34")}" stroke-width="2.6"/>
+        <path d="M-7,-27 l3.5,5 l3.5,-6 l3.5,6 l3.5,-5 q2,14 -7,14 q-9,0 -7,-14 z" fill="${c(petal, 0.25)}" stroke-width="2.2"/>
+      </g>`;
+  };
+  // The skyline: hills far enough off to take the sky's colour, with a few firs.
+  const haze = (hex, by) => mix(c(hex), look.sky[3], by);
+  const fir = (x, size) => {
+    const px = x * w;
+    return `<path d="M0,2 v-8 M-9,-6 h18 l-9,-15 z M-7,-17 h14 l-7,-13 z" transform="translate(${n(px)} ${n(backY(px) + 2 * u)}) scale(${n(size * u)})" fill="${haze("#2f7a4a", 0.3)}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  };
+  const skyline = `<path d="${top(backY)} L${w + 20} ${vh + 20} L-20 ${vh + 20} Z" fill="${haze("#7fbf8a", 0.42)}" stroke="${INK}" stroke-width="${n(4.5 * u)}" stroke-linejoin="round"/>
+    <path d="${top(backY, 11 * u)}" fill="none" stroke="${haze("#b9e3b0", 0.42)}" stroke-width="${n(4 * u)}" stroke-linecap="round" stroke-dasharray="${n(90 * u)} ${n(60 * u)} ${n(150 * u)} ${n(80 * u)}" opacity="0.7"/>
+    ${[[0.035, 1.1], [0.06, 0.8], [0.215, 0.9], [0.38, 1], [0.405, 0.75], [0.71, 0.9], [0.735, 1.15], [0.76, 0.8], [0.9, 1], [0.975, 0.85]].map(([x, k]) => fir(x, k)).join("")}`;
   // A fence along the middle hill, on the right.
   const fenceFrom = w * 0.6;
-  const fenceTo = w * 0.97;
+  const fenceTo = w * 0.96;
   const rail = (dy) => {
     let d = "";
     for (let x = fenceFrom; x <= fenceTo; x += 12) d += `${d ? " L" : "M"}${n(x)} ${n(midY(x) - dy * u)}`;
@@ -225,7 +304,7 @@ function drawScene() {
   };
   let posts = "";
   for (let x = fenceFrom; x <= fenceTo; x += 44 * u) {
-    posts += `<rect x="${n(x - 4.5 * u)}" y="${n(midY(x) - 27 * u)}" width="${n(9 * u)}" height="${n(31 * u)}" rx="${n(3.5 * u)}" fill="${c("#fff6cf")}" stroke="${INK}" stroke-width="${n(2.6 * u)}"/>`;
+    posts += `<rect x="${n(x - 4.5 * u)}" y="${n(midY(x) - 27 * u)}" width="${n(9 * u)}" height="${n(33 * u)}" rx="${n(3.5 * u)}" fill="${c("#fff6cf")}" stroke="${INK}" stroke-width="${n(2.6 * u)}"/>`;
   }
   const fence = rail(10) + rail(20) + posts;
 
@@ -245,25 +324,103 @@ function drawScene() {
     ? `<g id="fireflies">${STARS.slice(0, 10).map((s) => `<circle cx="${n(s.x * w)}" cy="${n(farY(s.x * w) + (0.15 + s.y) * (groundY(s.x * w) - farY(s.x * w)))}" r="${n(2.2 * u)}" fill="#fff3a0" class="firefly" style="animation-delay:-${s.delay.toFixed(1)}s"/>`).join("")}</g>`
     : "";
 
+  // What stands on each hill. It is drawn with the hills, and again in among
+  // the animals (see `props`), so that an animal on a hill walks behind it.
+  const farGap = (w - 880) / 2 - (hx + 182 * kb); // between the barn and the workspace cards
+  const standing = [
+    `${trees}
+     ${room > 150 * u ? bush(clear + room * 0.56, farY, 0.62, "#8a2f55") : ""}
+     ${barn}
+     ${farGap > 64 * u ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
+     ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}`,
+    `${fence}
+     ${bale(0.105, 0.74)}${bale(0.172, 0.56)}
+     ${rock(w * 0.025, midY, 0.9)}${rock(w * 0.565, midY, 0.7)}
+     ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}`,
+    `${scarecrow(w * 0.895, groundY, 0.95)}
+     ${rock(w * 0.965, groundY, 1)}
+     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}`,
+  ];
+
   scene.setAttribute("viewBox", `0 0 ${w} ${vh}`);
   scene.innerHTML = `
     ${stars}
     ${moonMark}
     ${sunMark}
     ${clouds}
+    ${skyline}
     ${hill(farY, "#8fcf6a", "#bfe98f")}
-    ${trees}
-    ${barn}
-    ${tuft(0.27, farY, 1.1, "#6aa83a", -8)}${tuft(0.5, farY, 0.9, "#6aa83a", 6)}${tuft(0.63, farY, 1.2, "#8cc152", 10)}
+    ${standing[0]}
     ${hill(midY, "#6aa83a", "#8cc152")}
-    ${fence}
-    ${bale(0.12, 0.56)}${bale(0.185, 0.44)}
+    ${standing[1]}
+    ${pond(w * 0.77, 0.9)}
     ${flower(0.3, midY, 26, "#ffffff")}${flower(0.36, midY, 44, "#ffb7a8")}${flower(0.44, midY, 22, "#ffffff")}${flower(0.52, midY, 40, "#fff6cf")}${flower(0.08, midY, 36, "#ffb7a8")}${flower(0.57, midY, 20, "#ffb7a8")}
-    ${tuft(0.05, midY, 1.2, "#8cc152", -12)}${tuft(0.4, midY, 1, "#4c8f34", 4)}${tuft(0.56, midY, 1.3, "#8cc152", 12)}
+    ${tulip(0.215, midY, 40, "#e2522f")}${tulip(0.232, midY, 48, "#ffd35a")}${tulip(0.925, midY, 44, "#c86bd0")}${tulip(0.94, midY, 36, "#e2522f")}
     ${hill(groundY, "#4c8f34", "#6aa83a")}
+    ${standing[2]}
     ${bar(0.1, 0.42, 30, -1.5)}${bar(0.52, 0.9, 26, 1)}${bar(0.24, 0.76, 54, 0)}
+    ${mushroom(w * 0.055, groundY, 24, 1)}${mushroom(w * 0.07, groundY, 30, 0.7)}
+    ${tulip(0.46, groundY, 24, "#ffb7a8")}${tulip(0.855, groundY, 26, "#ffd35a")}
     ${fireflies}`;
+  props.forEach((el, i) => {
+    el.setAttribute("viewBox", `0 0 ${w} ${vh}`);
+    el.innerHTML = standing[i];
+  });
+  clipProps();
 }
+
+// The copies of what stands on the hills are above the page's boxes, as the
+// animals are. Where the workspace cards are they are cut away, so that only
+// the drawing under the cards shows there.
+function clipProps() {
+  const box = grid.getBoundingClientRect();
+  const hole = box.width && box.height ? ` M${box.left - 6} ${box.top - 6} H${box.right + 6} V${box.bottom + 6} H${box.left - 6} Z` : "";
+  const cut = `path(evenodd, "M0 0 H${innerWidth} V${innerHeight} H0 Z${hole}")`;
+  for (const el of props) el.style.clipPath = cut;
+}
+new ResizeObserver(clipProps).observe(grid);
+
+// ---- birds ---------------------------------------------------------------------
+// Now and then a few birds cross the sky. Not at night, and not for those who
+// would rather nothing moved.
+
+const birdLayer = document.getElementById("birds");
+function flyBirds({ count = 1 + Math.floor(Math.random() * 5), fromLeft = Math.random() < 0.5, seconds = 16 + Math.random() * 12 } = {}) {
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  const y = innerHeight * (0.07 + Math.random() * 0.3);
+  const size = (1 + Math.random() * 0.9) * u; // a flock is far off or near
+  const flock = h("div", { class: "flock" });
+  for (let i = 0; i < count; i++) {
+    // A loose V behind the first one.
+    const row = Math.ceil(i / 2);
+    const side = i % 2 ? 1 : -1;
+    const dx = -row * (30 + Math.random() * 10) * size;
+    const dy = side * row * (15 + Math.random() * 8) * size;
+    const bird = document.createElementNS(NS, "svg");
+    bird.setAttribute("viewBox", "-16 -12 32 24");
+    bird.setAttribute("class", "bird");
+    bird.style.cssText = `left:${dx.toFixed(0)}px; top:${dy.toFixed(0)}px; width:${(32 * size).toFixed(1)}px; height:${(24 * size).toFixed(1)}px; --beat:${(0.42 + Math.random() * 0.2).toFixed(2)}s; --late:-${Math.random().toFixed(2)}s`;
+    bird.innerHTML = `<g class="wings"><path d="M-14,0 q7,-9 14,0 q7,-9 14,0" fill="none" stroke="${INK}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    flock.append(bird);
+  }
+  birdLayer.append(flock);
+  const reach = 120 * size + 60;
+  const [from, to] = fromLeft ? [-reach, innerWidth + reach] : [innerWidth + reach, -reach];
+  if (!fromLeft) flock.classList.add("leftward");
+  const drift = (Math.random() - 0.5) * innerHeight * 0.12;
+  const flight = flock.animate([{ transform: `translate(${from}px, ${y}px)` }, { transform: `translate(${to}px, ${y + drift}px)` }], { duration: seconds * 1000, easing: "linear" });
+  flight.finished.then(() => flock.remove(), () => flock.remove());
+  return flock;
+}
+globalThis.flyBirds = flyBirds;
+
+const stillPage = matchMedia("(prefers-reduced-motion: reduce)").matches;
+(function nextBirds(first) {
+  setTimeout(() => {
+    if (!document.hidden && !stillPage && sky.sun.altitude > -4 && birdLayer.childElementCount < 2) flyBirds();
+    nextBirds(false);
+  }, (first ? 5 + Math.random() * 10 : 28 + Math.random() * 50) * 1000);
+})(true);
 
 // ---- recent workspaces ---------------------------------------------------------
 
@@ -327,10 +484,11 @@ function setAnimals() {
     // Three fields, furthest first: the hill the barn is on, the one with the
     // fence, and the one in front.
     grounds: [
-      { y: farY, scale: 0.56 },
-      { y: midY, scale: 0.76 },
-      { y: groundY, scale: 1 },
+      { y: farY, scale: 0.78 },
+      { y: midY, scale: 0.96 },
+      { y: groundY, scale: 1.15 },
     ],
+    near: 1.15,
     count: Math.max(4, Math.min(8, Math.round(innerWidth / 240))),
     still: matchMedia("(prefers-reduced-motion: reduce)").matches,
     sleepy: () => sky.name === "night",
