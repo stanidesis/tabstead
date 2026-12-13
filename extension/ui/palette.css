@@ -53,6 +53,13 @@ body {
   background: var(--active);
 }
 
+/* The row that holds archived results: quieter, and set off from the rest. */
+.item.archived-toggle {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
 .item .glyph {
   width: 16px;
   text-align: center;

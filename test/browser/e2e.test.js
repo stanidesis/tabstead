@@ -717,6 +717,43 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  await t.test("archived results sit under one row at the end, closed until chosen", async () => {
+    const old = await b.call("createWorkspace", { name: "Attic papers", open: false });
+    await b.call("addLink", { wsId: old, url: "https://kept.example.com/attic", title: "Attic inventory" });
+    await b.call("archiveWorkspace", { wsId: old });
+    await b.call("addLink", { wsId: closed, url: "https://kept.example.com/plan", title: "Attic plan" });
+    const page = await finder();
+    const titles = () => page.locator(".item .title").allInnerTexts();
+    await page.locator("#query").fill("attic");
+    const toggle = page.locator(".item.archived-toggle");
+    await toggle.waitFor();
+    let list = await titles();
+    assert.equal(list.at(-1), "2 archived results", list.join(" | "));
+    assert.ok(list.includes("Attic plan") && !list.includes("Attic papers") && !list.includes("Attic inventory"), list.join(" | "));
+    // From the keyboard: up from the top would not get there, End of list does.
+    for (let i = 0; i < list.length; i++) await page.keyboard.press("ArrowDown");
+    await page.locator(".item.archived-toggle.selected").waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator(".item", { hasText: "Attic inventory" }).waitFor();
+    list = await titles();
+    assert.deepEqual(list.slice(-3), ["2 archived results", "Attic papers", "Attic inventory"], list.join(" | "));
+    assert.equal(await page.locator(".item.archived-toggle.selected").count(), 1, "the selection stays put");
+    // Typing on keeps them open; one that no longer matches drops out.
+    await page.locator("#query").fill("attic inv");
+    await page.locator(".item.archived-toggle", { hasText: "1 archived result" }).waitFor();
+    assert.equal((await titles()).at(-1), "Attic inventory");
+    // A new search starts with them tucked away again.
+    const again = await finder();
+    await again.locator("#query").fill("attic");
+    await again.locator(".item.archived-toggle").waitFor();
+    assert.equal(await again.locator(".item", { hasText: "Attic papers" }).count(), 0);
+    await again.locator(".item.archived-toggle").click();
+    await again.locator(".item", { hasText: "Attic papers" }).first().waitFor();
+    await again.locator("#query").fill("zebra");
+    await until(async () => (await again.locator(".item.archived-toggle").count()) === 0, "no row when nothing archived matches");
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("Move and switch: the tab goes, and you go with it", async () => {
     await goTo(urls[2]);
     const page = await finder();
@@ -1204,6 +1241,7 @@ test("new tab page", async (t) => {
     assert.equal(await page.locator("#panel").isVisible(), false);
 
     await page.locator("#query").fill("put aw");
+    await page.locator(".item.archived-toggle").click();
     assert.match(await page.locator(".item", { hasText: "Put away" }).first().innerText(), /Archived/);
 
     await page.locator("#query").fill(site.page("typed"));

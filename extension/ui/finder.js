@@ -57,12 +57,12 @@ function buildIndex() {
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
     for (const [i, t] of w.tabs.entries()) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, tags: ["Closed tab"], side: splitSide(w.tabs, i) });
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, tags: ["Closed tab"], side: splitSide(w.tabs, i), archived: w.archived });
     }
     for (const g of w.links) {
       for (const l of g.items) {
         const subtitle = [where, g.name, l.note].filter(Boolean).join(" · ");
-        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle, tags: ["Saved link"] });
+        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle, tags: ["Saved link"], archived: w.archived });
       }
     }
   }
@@ -107,6 +107,16 @@ const taskItems = () =>
         { ...TASKS.save, subtitle: `Keep ${tabName()} as a saved link in a workspace` },
       ]
     : [];
+
+// Whatever is archived is kept out of the way: one row at the very end says
+// how many archived results there are, and choosing it lists them below it.
+let showArchived = false;
+function tuckArchived(list) {
+  const archived = list.filter((i) => i.archived);
+  if (!archived.length) return list;
+  const toggle = { kind: "archived", open: showArchived, title: `${archived.length} archived result${archived.length === 1 ? "" : "s"}`, subtitle: showArchived ? "Hide them" : "Show them" };
+  return [...list.filter((i) => !i.archived), toggle, ...(showArchived ? archived : [])];
+}
 
 function computeTask(text) {
   const exact = (list) => list.some((i) => i.title.trim().toLowerCase() === text.toLowerCase());
@@ -161,7 +171,7 @@ function compute() {
   if (engine === BOOKMARKS) {
     // Everything you have kept: links saved in workspaces, then the browser's bookmarks.
     const kept = [...data.index.filter((i) => (i.tags || []).includes("Saved link")), ...bookmarks];
-    return text ? rank(text, kept, 60) : kept.slice(0, 60);
+    return text ? tuckArchived(rank(text, kept, 60)) : kept.filter((i) => !i.archived).slice(0, 60);
   }
   if (engine) {
     return text ? [{ kind: "search", engine, query: text, title: `Search ${engine.name} for “${text}”` }] : [];
@@ -204,7 +214,7 @@ function compute() {
 
   if (fallback && !keyword) out.push({ kind: "search", engine: fallback, query: text, title: `Search ${fallback.name} for “${text}”` });
   out.push({ kind: "new-workspace", name: text, title: `New workspace “${text}”` });
-  return out;
+  return tuckArchived(out);
 }
 
 function glyph(item) {
@@ -212,7 +222,7 @@ function glyph(item) {
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
   const drawn = item.drawn || (item.kind === "engine" || item.kind === "search" ? "search-icon" : "");
   if (drawn) return h("span", { class: "glyph" }, h("span", { class: drawn }));
-  const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", task: item.verb === "move" ? "→" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
+  const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
 
@@ -243,7 +253,7 @@ function render() {
         h(
           "div",
           {
-            class: `item${i === selected ? " selected" : ""}`,
+            class: `item${i === selected ? " selected" : ""}${item.kind === "archived" ? " archived-toggle" : ""}`,
             onclick: (e) => run(item, e.shiftKey || e.metaKey || e.ctrlKey),
             onmousemove: () => {
               if (selected !== i) {
@@ -285,6 +295,10 @@ function enterEngine(e) {
 async function run(item, newWindow = false) {
   if (!item) return;
   if (item.kind === "engine") return enterEngine(item.engine);
+  if (item.kind === "archived") {
+    showArchived = !showArchived;
+    return render(); // the selection stays on this row
+  }
   if (item.kind === "task" || item.kind === "pick-ws") {
     task = item.kind === "task" ? { verb: item.verb, ws: null } : { ...task, ws: item.ws };
     input.value = "";
@@ -324,6 +338,7 @@ async function run(item, newWindow = false) {
 }
 
 input.addEventListener("input", () => {
+  if (!input.value.trim()) showArchived = false; // a new search starts with them tucked away
   selected = 0;
   render();
 });
