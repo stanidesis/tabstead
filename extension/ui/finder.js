@@ -191,15 +191,16 @@ function compute() {
   const suggestions = matchEngines(text, engines)
     .slice(0, 3)
     .map((e) => ({ kind: "engine", engine: e, title: `Search ${e.name}`, subtitle: "then type your query", hint: "Tab" }));
-  // Workspaces first: that is most likely what you are after. Then tabs and
-  // saved links, and bookmarks last.
+  // Workspaces first: that is most likely what you are after. Then the tabs
+  // you have open, ahead of closed tabs and saved links, and bookmarks last.
   const workspaces = ranked.filter((i) => i.kind === "workspace");
-  const rest = ranked.filter((i) => i.kind !== "workspace");
+  const tabs = ranked.filter((i) => i.kind === "tab");
+  const rest = ranked.filter((i) => i.kind !== "workspace" && i.kind !== "tab");
   const strong = rest.filter((i) => scoreItem(text, i) >= STRONG);
   const weak = rest.filter((i) => !strong.includes(i));
   // A bookmark whose page is already listed as an open tab isn't listed again.
-  const listed = new Set(rest.filter((i) => i.kind === "tab").map((i) => i.url));
-  out.push(...workspaces, ...strong, ...suggestions, ...weak, ...rank(text, bookmarks.filter((b) => !listed.has(b.url)), 8));
+  const listed = new Set(tabs.map((i) => i.url));
+  out.push(...workspaces, ...tabs, ...strong, ...suggestions, ...weak, ...rank(text, bookmarks.filter((b) => !listed.has(b.url)), 8));
 
   if (fallback && !keyword) out.push({ kind: "search", engine: fallback, query: text, title: `Search ${fallback.name} for “${text}”` });
   out.push({ kind: "new-workspace", name: text, title: `New workspace “${text}”` });

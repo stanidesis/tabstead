@@ -736,6 +736,7 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
   await t.test("what was typed in full goes first, above workspaces", async () => {
     await b.call("createWorkspace", { name: "Save link ideas", open: false });
     await b.call("createWorkspace", { name: "Settings", open: false });
+    await b.call("addLink", { wsId: home, url: "https://kept.example.com/pages", title: "Pages" });
     const page = await finder();
     const top = async (typed) => {
       await page.locator("#query").fill(typed);
@@ -745,6 +746,13 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.deepEqual(await top("save link"), ["Save tab", "Save link ideas"], "another name for Save tab, typed in full");
     assert.deepEqual((await top("Save Tab")).slice(0, 1), ["Save tab"], "its own name, in any case");
     assert.deepEqual((await top("save li")).slice(0, 1), ["Save link ideas"], "short of the whole name, workspaces still lead");
+    // Open tabs come before saved links, even one that matches a little better.
+    await page.locator("#query").fill("page");
+    await page.locator(".item", { hasText: "Pages" }).first().waitFor();
+    const titles = await page.locator(".item .title").allInnerTexts();
+    const openRows = await page.locator(".item", { has: page.locator(".tag.open") }).locator(".title").allInnerTexts();
+    assert.ok(openRows.length > 0);
+    assert.deepEqual(titles.slice(0, openRows.length + 1), [...openRows, "Pages"], titles.join(" | "));
     // Two things with the same name: the workspace keeps its lead.
     assert.deepEqual(await top("settings"), ["Settings", "Settings"]);
     assert.equal(await page.locator(".item").first().locator(".glyph").innerText(), "▦", "the workspace, then the command");
