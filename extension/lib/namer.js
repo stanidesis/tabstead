@@ -3,6 +3,7 @@
 // Without the helper installed everything else still works.
 
 import * as store from "./store.js";
+import { windowTitle } from "./model.js";
 
 const NATIVE_HOST = "com.tabstead.host";
 
@@ -34,7 +35,7 @@ export async function syncNames({ verify = false, only } = {}) {
   const next = {};
   for (const win of windows) {
     const rec = bindings[win.id] ? await store.getRec(bindings[win.id]) : null;
-    const want = rec && !rec.deleted ? [rec.data.icon, rec.data.name].filter(Boolean).join(" ") : "";
+    const want = rec && !rec.deleted ? windowTitle(rec.data) : "";
     const had = named[win.id];
     if (want === "" && had === undefined) continue; // never touch a window we didn't name
     if (want === had && !(verify && (only === undefined || only === win.id))) {

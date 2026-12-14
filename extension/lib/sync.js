@@ -146,7 +146,8 @@ async function applyRemote(changes) {
 
 async function round(changes) {
   const cfg = await store.getCfg();
-  const open = Object.values(await ws.getBindings());
+  const unsaved = new Set((await store.getWorkspaces()).filter((w) => w.data.unsaved).map((w) => w.id));
+  const open = Object.values(await ws.getBindings()).filter((id) => !unsaved.has(id));
   return call(
     "/api/sync",
     { deviceId: cfg.deviceId, deviceName: cfg.deviceName, since: cfg.since || 0, changes, open },
@@ -169,7 +170,7 @@ async function syncOnce() {
   await store.locked(() => applyRemote(pull.changes));
   await store.setCfg({ since: pull.rev });
 
-  const dirty = await store.locked(async () => (await store.getRecs()).filter((r) => r.dirty && r.updatedAt));
+  const dirty = await store.locked(async () => (await store.getRecs()).filter((r) => r.dirty && r.updatedAt && !r.data?.unsaved));
   let devices = pull.devices;
   if (dirty.length) {
     const push = await round(dirty.map(wire));

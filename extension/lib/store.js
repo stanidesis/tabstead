@@ -3,6 +3,7 @@
 // chrome.storage.local
 //   rec:<id>   synced records: { id, kind, data, updatedAt, deleted, dirty, base }
 //                kind "workspace": data = { name, tabs: [{url,title,pinned}], activeUrl }
+//                                  data.unsaved: a window nobody has saved yet; this browser only
 //                kind "layout":    data = { sections: [{id,name,workspaces:[ids]}] }
 //                kind "settings":  data = see DEFAULT_SETTINGS
 //              `dirty` = changed here and not yet accepted by the server.
@@ -14,6 +15,7 @@
 //   busy       { windowId: timestamp }  windows we are rearranging right now
 //   intended   { tabId: url }           tabs we opened that the user hasn't visited
 //   named      { windowId: name }       window names we applied
+//   tossing    { workspaceId: timestamp } unsaved workspaces whose window was just closed
 //   devices    other signed-in browsers, as reported by the server
 
 import { DEFAULT_SETTINGS } from "./engines.js";
@@ -50,6 +52,11 @@ export async function getRecs() {
 // touch=false: bookkeeping (titles, active tab) or a record taken from the server.
 export async function saveRec(rec, { touch = true } = {}) {
   const out = { ...rec };
+  // An unsaved workspace stays on this browser: it is never sent anywhere.
+  if (rec.kind === "workspace" && rec.data?.unsaved) {
+    touch = false;
+    out.dirty = false;
+  }
   if (touch) {
     out.updatedAt = Math.max(Date.now(), (rec.updatedAt || 0) + 1);
     out.dirty = true;
@@ -57,6 +64,11 @@ export async function saveRec(rec, { touch = true } = {}) {
   await chrome.storage.local.set({ [key(out.id)]: out });
   if (touch) dirtyListener();
   return out;
+}
+
+// Gone without a trace. Only for records that never left this browser.
+export async function dropRec(id) {
+  await chrome.storage.local.remove(key(id));
 }
 
 export async function getWorkspaces() {

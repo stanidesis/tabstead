@@ -16,6 +16,7 @@ TabStead is a personal project, built as a replacement for Workona (it can impor
 ## Features
 
 - **Workspaces**: a window holds one workspace; switching swaps the window's tabs. Every tab but the one you land on comes back asleep: it is unloaded the moment its address is known, before its page runs, and shows its saved title and a sleeping icon. It loads when you click it.
+- **Unsaved windows**: a window you just start browsing in gets an unsaved workspace under a made-up name ("🍎 Unsaved · Mossy Orchard" in the window's title), listed under Unsaved in the side panel. It stays on this browser and isn't synced. **Save workspace** (side panel, or Open/Find) gives it a name and a section. Quit the browser and it is still there next time; close its window yourself and it is thrown away.
 - **Icons**: every workspace can have an emoji as its icon. Type one in front of the name, or pick one from the workspace's menu or by clicking the icon. Uses the system's own emoji. Names that already start with an emoji are converted.
 - **Tab groups**: the browser's own tab groups are saved with the workspace (name, colour, collapsed or not), come back when you switch to it, and sync.
 - **Split views**: two tabs shown side by side are saved as a pair with the workspace, come back as a pair when you switch to it, and sync. The divider comes back in the middle (the browser doesn't tell extensions where it was).

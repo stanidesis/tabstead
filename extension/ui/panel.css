@@ -445,3 +445,25 @@ footer a {
   border-top-right-radius: 0;
   box-shadow: inset 2px 0 0 var(--line);
 }
+
+/* Windows nobody has saved yet. */
+.ws.unsaved .name {
+  font-style: italic;
+}
+
+.ws.unsaved .dot {
+  border-style: dashed;
+}
+
+.unsaved-section .section-head .name {
+  font-style: italic;
+}
+
+.banner.save-form .row {
+  align-items: center;
+}
+
+.banner.save-form select {
+  flex: 1;
+  min-width: 0;
+}

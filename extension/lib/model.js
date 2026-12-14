@@ -221,3 +221,46 @@ export function overlap(urlsA, urlsB) {
   for (const u of a) if (b.has(u)) shared++;
   return { score: shared / (a.size + b.size - shared), shared };
 }
+
+// ---- unsaved workspaces ------------------------------------------------------
+//
+// A window nobody has saved yet still gets a workspace, so its tabs are kept.
+// Until it is given a real name it goes by a made-up one, with an icon to match.
+
+const UNSAVED_KINDS = ["Quiet", "Sunny", "Mossy", "Windy", "Misty", "Golden", "Hidden", "Little", "Upper", "Lower", "Far", "Old", "Stony", "Green", "Early", "Late"];
+const UNSAVED_PLACES = [
+  ["Meadow", "🌾"],
+  ["Orchard", "🍎"],
+  ["Garden", "🌻"],
+  ["Grove", "🌳"],
+  ["Pond", "🦆"],
+  ["Hive", "🐝"],
+  ["Paddock", "🐴"],
+  ["Pasture", "🐑"],
+  ["Coop", "🐔"],
+  ["Patch", "🎃"],
+  ["Hollow", "🍄"],
+  ["Hill", "⛰️"],
+  ["Creek", "🐟"],
+  ["Vineyard", "🍇"],
+  ["Field", "🌽"],
+  ["Burrow", "🐇"],
+];
+
+// A name no other workspace in `taken` (names) is using, as { name, icon }.
+export function unsavedName(taken = [], random = Math.random) {
+  const used = new Set(taken);
+  const pick = (list) => list[Math.floor(random() * list.length) % list.length];
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const [place, icon] = pick(UNSAVED_PLACES);
+    const name = `${pick(UNSAVED_KINDS)} ${place}`;
+    if (!used.has(name)) return { name, icon };
+  }
+  const [place, icon] = pick(UNSAVED_PLACES);
+  for (let n = 2; ; n++) if (!used.has(`${place} ${n}`)) return { name: `${place} ${n}`, icon };
+}
+
+// What a workspace's window is called.
+export function windowTitle(data) {
+  return [data?.icon, data?.unsaved ? "Unsaved ·" : "", data?.name].filter(Boolean).join(" ");
+}

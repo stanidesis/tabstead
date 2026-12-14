@@ -237,7 +237,7 @@ function workspaceRow(ws, section, query) {
   const row = h(
     "div",
     {
-      class: `ws${open ? " open" : ""}${current ? " current" : ""}${ws.archived ? " archived" : ""}`,
+      class: `ws${open ? " open" : ""}${current ? " current" : ""}${ws.archived ? " archived" : ""}${ws.unsaved ? " unsaved" : ""}`,
       title: ws.archived ? "Archived" : open ? (current ? "Open in this window" : "Open in another window — click to go there") : "",
       onclick: (e) => {
         if (isEditing) return;
@@ -291,7 +291,14 @@ function workspaceRow(ws, section, query) {
           openMenu(e.currentTarget, [
             ws.archived && { label: "Restore", run: () => act("restoreWorkspace", { wsId: ws.id }) },
             ws.archived && { label: "Restore and open", run: () => act("open", { wsId: ws.id, windowId }) },
-            !ws.archived && { label: "Open in new window", run: () => act("open", { wsId: ws.id, windowId, newWindow: true }) },
+            ws.unsaved && {
+              label: "Save workspace…",
+              run: () => {
+                editing = { kind: "save", id: ws.id };
+                render();
+              },
+            },
+            !ws.archived && !open && { label: "Open in new window", run: () => act("open", { wsId: ws.id, windowId, newWindow: true }) },
             {
               label: "Rename",
               run: () => {
@@ -308,8 +315,10 @@ function workspaceRow(ws, section, query) {
               },
             },
             open && { label: "Close its window", run: () => act("closeWorkspace", { wsId: ws.id }) },
-            !ws.archived && { label: "Archive", run: () => act("archiveWorkspace", { wsId: ws.id }) },
-            { label: "Delete workspace", confirm: "Really delete?", danger: true, run: () => act("deleteWorkspace", { wsId: ws.id }) },
+            !ws.archived && !ws.unsaved && { label: "Archive", run: () => act("archiveWorkspace", { wsId: ws.id }) },
+            !ws.unsaved && { label: "Delete workspace", confirm: "Really delete?", danger: true, run: () => act("deleteWorkspace", { wsId: ws.id }) },
+            // An unsaved workspace with a window goes when that window is closed.
+            ws.unsaved && !open && { label: "Discard", confirm: "Discard its tabs?", danger: true, run: () => act("deleteWorkspace", { wsId: ws.id }) },
           ]);
         },
       },
@@ -675,52 +684,77 @@ function sectionBlock(section, query, index) {
       body.push(h("div", { class: "empty" }, "Nothing here yet"));
     }
   }
-  return h("section", { dataset: { index } }, head, body);
+  return h("section", { class: section.unsaved ? "unsaved-section" : "", dataset: { index } }, head, body);
+}
+
+// The form that makes an unsaved workspace a real one: a name and a section.
+function saveForm(ws) {
+  const name = h("input", { type: "text", class: "inline-edit", value: ws.name, placeholder: "Workspace name", spellcheck: false, "aria-label": "Workspace name" });
+  const section = h(
+    "select",
+    { "aria-label": "Section" },
+    state.layout.sections.map((s) => h("option", { value: s.id }, s.name))
+  );
+  const save = async () => {
+    await act("saveWorkspace", { wsId: ws.id, name: name.value.trim() || ws.name, sectionId: section.value });
+    stopEditing();
+  };
+  name.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") save();
+    if (e.key === "Escape") stopEditing();
+  });
+  setTimeout(() => {
+    name.focus();
+    name.select();
+  });
+  return h(
+    "div",
+    { class: "banner save-form" },
+    h("span", { class: "muted" }, "Save this workspace as"),
+    name,
+    h("label", { class: "row" }, h("span", { class: "muted" }, "in"), section),
+    h("div", { class: "row" }, h("button", { class: "btn primary", onclick: save }, "Save workspace"), h("button", { class: "btn", onclick: () => stopEditing() }, "Cancel"))
+  );
 }
 
 function banner() {
-  if (state.currentWorkspace || !state.unsavedTabs) return null;
-  if (editing?.kind === "adopt") {
+  if (editing?.kind === "save" && state.workspaces[editing.id]?.unsaved) return saveForm(state.workspaces[editing.id]);
+  const here = state.workspaces[state.currentWorkspace];
+  if (here?.unsaved) {
     return h(
       "div",
       { class: "banner" },
+      h("span", { class: "muted" }, `This window isn't saved yet. Its ${here.tabs.length === 1 ? "tab is" : `${here.tabs.length} tabs are`} kept until you close it.`),
       h(
         "div",
         { class: "row" },
-        inlineInput("", "Name this workspace", (name) =>
-          act("adoptWindow", { windowId, name, sectionId: state.layout.sections[0]?.id })
+        h(
+          "button",
+          {
+            class: "btn",
+            onclick: () => {
+              editing = { kind: "save", id: here.id };
+              render();
+            },
+          },
+          "Save workspace"
         )
       )
     );
   }
-  return h(
-    "div",
-    { class: "banner" },
-    h("span", { class: "muted" }, `This window isn't a workspace (${state.unsavedTabs} tab${state.unsavedTabs === 1 ? "" : "s"}).`),
-    h(
-      "div",
-      { class: "row" },
-      h(
-        "button",
-        {
-          class: "btn",
-          onclick: () => {
-            editing = { kind: "adopt" };
-            render();
-          },
-        },
-        "Save as workspace"
-      )
-    )
-  );
+  return null;
 }
 
 function render() {
   if (!state) return;
   const query = filterInput.value.trim().toLowerCase();
   const placed = new Set(state.layout.sections.flatMap((s) => s.workspaces));
-  const loose = Object.keys(state.workspaces).filter((id) => !placed.has(id) && !state.workspaces[id].archived);
+  const loose = Object.keys(state.workspaces).filter((id) => !placed.has(id) && !state.workspaces[id].archived && !state.workspaces[id].unsaved);
+  const unsaved = Object.keys(state.workspaces).filter((id) => state.workspaces[id].unsaved);
   const sections = [...state.layout.sections];
+  // Windows nobody has saved yet, this one first.
+  if (unsaved.length) sections.unshift({ id: null, unsaved: true, name: "Unsaved", workspaces: unsaved.sort((a, b) => Number(b === state.currentWorkspace) - Number(a === state.currentWorkspace)) });
   if (loose.length) sections.push({ id: null, name: "Unsorted", workspaces: loose });
 
   const blocks = [...sections.map((s, i) => sectionBlock(s, query, i)), archivedBlock(query)].filter(Boolean);

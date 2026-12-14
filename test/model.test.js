@@ -360,3 +360,21 @@ test("every animal has 120 skins, each drawn differently", async () => {
     assert.equal(draw(kind), draw(kind, "0-plain-nothing"));
   }
 });
+
+test("unsaved workspaces get a made-up name nobody else has, and say so in the window title", async () => {
+  const { unsavedName, windowTitle } = await import("../extension/lib/model.js");
+  const first = unsavedName([], () => 0);
+  assert.deepEqual(first, { name: "Quiet Meadow", icon: "🌾" });
+  // With that one taken, the same draw has to come up with another.
+  const second = unsavedName(["Quiet Meadow"], () => 0);
+  assert.notEqual(second.name, first.name);
+  const seen = new Set();
+  for (let i = 0; i < 300; i++) {
+    const { name } = unsavedName([...seen]);
+    assert.ok(!seen.has(name));
+    seen.add(name);
+  }
+  assert.equal(windowTitle({ ...first, unsaved: true }), "🌾 Unsaved · Quiet Meadow");
+  assert.equal(windowTitle({ name: "Taxes", icon: "🧾" }), "🧾 Taxes");
+  assert.equal(windowTitle({ name: "Taxes" }), "Taxes");
+});

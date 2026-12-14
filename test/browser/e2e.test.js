@@ -56,8 +56,9 @@ async function until(check, what, timeout = 15_000) {
   }
 }
 
-async function launch() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tabstead-browser-"));
+// `dir`: a profile to come back to (kept on close), as after quitting the browser.
+async function launch({ dir: profile } = {}) {
+  const dir = profile || fs.mkdtempSync(path.join(os.tmpdir(), "tabstead-browser-"));
   // TABSTEAD_BROWSER=/path/to/a/Chromium-based/browser runs the tests in that one.
   const context = await chromium.launchPersistentContext(dir, {
     ...(process.env.TABSTEAD_BROWSER ? { executablePath: process.env.TABSTEAD_BROWSER } : { channel: "chromium" }),
@@ -105,7 +106,7 @@ async function launch() {
     saved: async (wsId) => ((await browser.state()).workspaces[wsId]?.tabs || []).map((t) => t.url),
     close: async () => {
       await context.close();
-      fs.rmSync(dir, { recursive: true, force: true });
+      if (!profile) fs.rmSync(dir, { recursive: true, force: true });
     },
   };
   return browser;
@@ -124,7 +125,13 @@ test("workspaces in one browser", async (t) => {
   await t.test("an ordinary window becomes a workspace and is tracked", async () => {
     await b.openTab(win.id, site.page("a"));
     await b.openTab(win.id, site.page("b"));
-    await until(async () => (await b.state(win.id)).unsavedTabs === 2, "two unsaved tabs");
+    // Until it is saved, the window has an unsaved workspace that keeps its tabs.
+    const loose = await until(async () => {
+      const st = await b.state(win.id);
+      const w = st.workspaces[st.currentWorkspace];
+      return w?.unsaved && w.tabs.length === 2 && w;
+    }, "an unsaved workspace with two tabs");
+    assert.ok(loose.name && loose.icon, "it goes by a made-up name and icon");
     one = await b.call("adoptWindow", { windowId: win.id, name: "One" });
     assert.deepEqual(await b.saved(one), [site.page("a"), site.page("b")]);
 
@@ -263,6 +270,126 @@ test("workspaces in one browser", async (t) => {
     assert.ok((await b.call("suspendOthers")) >= 1);
     const tabs = await b.evaluate((id) => chrome.tabs.query({ windowId: id, url: "http://127.0.0.1/*" }), w.id);
     assert.ok(tabs.filter((x) => !x.active).every((x) => x.discarded));
+  });
+});
+
+test("windows nobody has saved", async (t) => {
+  const site = await startSite();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "tabstead-profile-"));
+  let b = await launch({ dir: profile });
+  t.after(async () => {
+    await b.close().catch(() => {});
+    fs.rmSync(profile, { recursive: true, force: true });
+    site.stop();
+  });
+  const [win] = await b.windows();
+  const unsavedOf = async (windowId) => {
+    const st = await b.state(windowId);
+    const w = st.workspaces[st.currentWorkspace];
+    return w?.unsaved ? w : null;
+  };
+  const newWindow = async (...names) => {
+    const id = await b.evaluate((url) => chrome.windows.create({ url }).then((w) => w.id), site.page(names[0]));
+    for (const name of names.slice(1)) await b.openTab(id, site.page(name));
+    await until(async () => (await unsavedOf(id))?.tabs.length === names.length, `an unsaved workspace with ${names.length} tabs`);
+    return id;
+  };
+  const rec = (id) => b.evaluate((id) => self.tabstead.store.getRec(id), id);
+  let first;
+
+  await t.test("a window with pages in it gets an unsaved workspace under a made-up name", async () => {
+    assert.equal((await b.state(win.id)).currentWorkspace, null, "an empty window has none");
+    await b.openTab(win.id, site.page("a"));
+    await b.openTab(win.id, site.page("b"));
+    first = await until(() => unsavedOf(win.id).then((w) => w?.tabs.length === 2 && w), "the window's unsaved workspace");
+    assert.match(first.name, /^\S+ \S+$/);
+    assert.ok(first.icon);
+    const state = await b.state(win.id);
+    assert.ok(!state.layout.sections.some((s) => s.workspaces.includes(first.id)), "it is in no section");
+    // It is this browser's own: nothing marks it to be sent to a server.
+    await b.openTab(win.id, site.page("c"));
+    await until(async () => (await unsavedOf(win.id)).tabs.length === 3, "the new tab to be kept");
+    assert.ok(!(await rec(first.id)).dirty);
+    // Opening a workspace from here doesn't take the unsaved tabs away.
+    const other = await b.call("createWorkspace", { name: "Other", open: false });
+    const opened = await b.call("open", { wsId: other, windowId: win.id });
+    assert.notEqual(opened, win.id);
+    assert.equal((await b.urls(win.id)).length, 3);
+    await b.call("closeWorkspace", { wsId: other });
+  });
+
+  await t.test("the side panel offers to save it: a name and a section", async () => {
+    await b.call("addSection", { name: "Projects" });
+    const page = await b.context.newPage();
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/panel.html?win=${win.id}`);
+    await page.locator(".unsaved-section .ws.unsaved.current", { hasText: first.name }).waitFor();
+    await page.locator(".banner button", { hasText: "Save workspace" }).click();
+    const name = page.locator(".save-form input");
+    assert.equal(await name.inputValue(), first.name, "the made-up name is offered");
+    await name.fill("Trip planning");
+    await page.locator(".save-form select").selectOption({ label: "Projects" });
+    await name.press("Enter");
+    await until(async () => !(await rec(first.id)).data.unsaved, "the workspace to be saved");
+    const state = await b.state(win.id);
+    assert.equal(state.workspaces[first.id].name, "Trip planning");
+    assert.equal(state.workspaces[first.id].icon, "", "the made-up icon went with the made-up name");
+    assert.deepEqual(state.layout.sections.find((s) => s.name === "Projects").workspaces, [first.id]);
+    assert.equal(state.workspaces[first.id].tabs.length, 3);
+    assert.ok((await rec(first.id)).dirty, "now it is one to sync");
+    await page.locator(".unsaved-section").waitFor({ state: "detached" });
+    await page.close();
+  });
+
+  await t.test("Open/Find has Save workspace while the window is unsaved", async () => {
+    const second = await newWindow("d", "e");
+    const made = await unsavedOf(second);
+    const before = new Set(b.context.pages());
+    await b.evaluate((url) => chrome.windows.create({ url, type: "popup", width: 760, height: 532 }), `chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${second}&stay=1`);
+    const page = await until(async () => b.context.pages().find((x) => !before.has(x) && x.url().includes("/ui/palette.html")), "Open/Find to open");
+    await page.waitForSelector(".item");
+    await page.locator("#query").fill("save workspace");
+    await page.locator(".item.selected", { hasText: "Save workspace" }).waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator(".item", { hasText: "Save in Projects" }).waitFor();
+    assert.match(await page.locator(".item .subtitle").first().innerText(), new RegExp(made.name), "untouched, it keeps its name");
+    await page.locator("#query").fill("📚 Reading");
+    await page.keyboard.press("ArrowDown");
+    await page.locator(".item.selected", { hasText: "Save in Projects" }).waitFor();
+    await page.keyboard.press("Enter");
+    await until(async () => !(await rec(made.id)).data.unsaved, "the workspace to be saved");
+    const state = await b.state(second);
+    assert.deepEqual([state.workspaces[made.id].name, state.workspaces[made.id].icon], ["Reading", "📚"]);
+    assert.deepEqual(state.layout.sections.find((s) => s.name === "Projects").workspaces, [first.id, made.id]);
+    await page.close().catch(() => {});
+    // A saved workspace has no such command.
+    await b.call("closeWorkspace", { wsId: made.id });
+  });
+
+  await t.test("closing an unsaved window by hand throws its workspace away", async () => {
+    const third = await newWindow("f", "g");
+    const made = await unsavedOf(third);
+    await b.evaluate((id) => chrome.windows.remove(id), third);
+    assert.ok(await rec(made.id), "not at once: the browser might be quitting");
+    await until(async () => !(await rec(made.id)), "the workspace to be dropped", 20_000);
+  });
+
+  await t.test("quitting keeps it: it is there next time, and its window is recognised", async () => {
+    const fourth = await newWindow("h", "i", "j");
+    const made = await unsavedOf(fourth);
+    await b.close();
+    b = await launch({ dir: profile });
+    const kept = await rec(made.id);
+    assert.ok(kept?.data.unsaved, "still stored, still unsaved");
+    assert.deepEqual(kept.data.tabs.map((x) => x.url), ["h", "i", "j"].map(site.page));
+    assert.ok((await rec(first.id)).data.name === "Trip planning");
+    // The browser puts the window back: same pages, a new window id.
+    const back = await b.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), ["h", "i", "j"].map(site.page));
+    await until(async () => (await b.state(back)).currentWorkspace === made.id, "the window to be recognised");
+    const all = Object.values((await b.state(back)).workspaces).filter((w) => w.unsaved);
+    assert.deepEqual(all.map((w) => w.id), [made.id], "and no second unsaved workspace was made for it");
+    // One that never comes back can be thrown away from the side panel.
+    await b.evaluate((id) => chrome.windows.remove(id), back);
+    await until(async () => !(await rec(made.id)), "the workspace to be dropped", 20_000);
   });
 });
 

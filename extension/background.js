@@ -29,7 +29,12 @@ function snapshotLater(windowId, delay = 800) {
   }
   const timer = setTimeout(() => {
     snapshotTimers.delete(windowId);
-    store.locked(() => ws.snapshotWindow(windowId)).catch(console.error);
+    store
+      .locked(async () => {
+        await ws.snapshotWindow(windowId);
+        await ws.trackWindow(windowId); // a window nobody saved gets an unsaved workspace
+      })
+      .catch(console.error);
   }, delay);
   snapshotTimers.set(windowId, { timer, due });
 }
@@ -99,8 +104,22 @@ if (chrome.tabGroups) {
   });
 }
 
+// Unsaved workspaces whose window was closed are dropped a little later, when
+// it is clear the browser isn't quitting (see ws.windowClosed).
+let tossTimer = null;
+function tossSoon(delay = 4200) {
+  clearTimeout(tossTimer);
+  tossTimer = setTimeout(async () => {
+    const waiting = await store.locked(() => ws.tossClosed()).catch(() => 0);
+    if (waiting) tossSoon(5000);
+  }, delay);
+}
+
 chrome.windows.onRemoved.addListener((windowId) => {
-  store.locked(() => ws.unbind(windowId)).catch(console.error);
+  store
+    .locked(() => ws.windowClosed(windowId))
+    .then((unsaved) => unsaved && tossSoon())
+    .catch(console.error);
 });
 chrome.windows.onCreated.addListener((win) => {
   if (win.type !== "normal") return;
@@ -115,7 +134,14 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "sync") syncNow();
   if (alarm.name === "tick") {
     sweep().catch(console.error);
-    store.locked(() => ws.pruneBindings()).catch(console.error);
+    store
+      .locked(async () => {
+        await ws.pruneBindings();
+        await ws.tossClosed();
+        await ws.pruneUnsaved();
+        await ws.trackWindows();
+      })
+      .catch(console.error);
     namesSoon({ verify: true });
   }
 });
@@ -138,6 +164,7 @@ async function start() {
         .locked(async () => {
           await ws.pruneBindings();
           await ws.rebindWindows({ minShared: 1 });
+          await ws.trackWindows();
         })
         .catch(console.error);
     }, delay);
@@ -197,6 +224,7 @@ async function describe() {
       groups: r.data.groups || {},
       links: r.data.links || [],
       archived: !!r.data.archived,
+      unsaved: !!r.data.unsaved,
     };
   }
   return { workspaces, layout: layoutRec.data, settings, bindings, cfg, intended };
@@ -258,7 +286,8 @@ const api = {
         id: w.id,
         name: w.name,
         icon: w.icon,
-        section: sectionOf[w.id] || "",
+        section: w.unsaved ? "Unsaved" : sectionOf[w.id] || "",
+        unsaved: w.unsaved,
         open: openIds.has(w.id),
         tabCount: w.tabs.length,
         recent: cfg.recent?.[w.id] || 0,
@@ -270,6 +299,7 @@ const api = {
       liveTabs,
       // The tab you were on when you opened this, if it is one that can be kept.
       currentTab: liveTabs.find((t) => live.some((x) => x.id === t.tabId && x.active && x.windowId === windowId)) || null,
+      sections: layout.sections.map((s) => ({ id: s.id, name: s.name })),
       settings,
       currentWorkspace: bindings[windowId] || null,
     };
@@ -288,9 +318,14 @@ const api = {
   adoptWindow: ({ windowId, name, sectionId }) =>
     store.locked(async () => {
       if (!(await normalWindow(windowId))) throw new Error("That window can't become a workspace.");
-      if ((await ws.getBindings())[windowId]) throw new Error("That window already is a workspace.");
-      return ws.createWorkspace({ name, sectionId, fromWindowId: windowId });
+      const bound = (await ws.getBindings())[windowId];
+      if (!bound) return ws.createWorkspace({ name, sectionId, fromWindowId: windowId });
+      if (!(await store.getRec(bound))?.data?.unsaved) throw new Error("That window already is a workspace.");
+      return ws.saveWorkspace(bound, { name, sectionId });
     }),
+
+  // Name an unsaved workspace and put it in a section.
+  saveWorkspace: ({ wsId, name, sectionId }) => store.locked(() => ws.saveWorkspace(wsId, { name, sectionId })),
 
   renameWorkspace: ({ wsId, name }) => store.locked(() => ws.renameWorkspace(wsId, name)),
   setWorkspaceIcon: ({ wsId, icon }) => store.locked(() => ws.setWorkspaceIcon(wsId, icon)),
@@ -396,7 +431,7 @@ const api = {
 
   async exportData() {
     const { workspaces, layout, settings } = await describe();
-    return { exportedAt: new Date().toISOString(), layout, workspaces: Object.values(workspaces), settings };
+    return { exportedAt: new Date().toISOString(), layout, workspaces: Object.values(workspaces).filter((w) => !w.unsaved), settings };
   },
 };
 

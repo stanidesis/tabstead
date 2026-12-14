@@ -25,6 +25,7 @@ import {
   DEFAULT_SECTION_ID,
   asIcon,
   splitIcon,
+  unsavedName,
 } from "./model.js";
 
 const BUSY_TTL_MS = 30_000;
@@ -93,15 +94,21 @@ export async function pruneBindings() {
 
 // After a browser restart window ids are new, so recognise restored windows
 // by their tabs. `minShared` guards against matching on a single common tab.
+//
+// A window that was given an unsaved workspace before its tabs had all come
+// back counts as free too: if it turns out to be a workspace we know, it
+// goes to that one and the stand-in is dropped.
 export async function rebindWindows({ minShared = 2, only } = {}) {
   const bindings = await getBindings();
   const taken = new Set(Object.values(bindings));
-  const workspaces = (await store.getWorkspaces()).filter((w) => !taken.has(w.id) && !w.data.archived && w.data.tabs?.length);
+  const all = await store.getWorkspaces();
+  const standIn = new Set(all.filter((w) => w.data.unsaved && !linkCount(w)).map((w) => w.id));
+  const workspaces = all.filter((w) => !taken.has(w.id) && !w.data.archived && w.data.tabs?.length);
   if (!workspaces.length) return;
   const windows = await chrome.windows.getAll({ windowTypes: ["normal"], populate: true });
   const candidates = [];
   for (const win of windows) {
-    if (bindings[win.id] || (only !== undefined && win.id !== only)) continue;
+    if ((bindings[win.id] && !standIn.has(bindings[win.id])) || (only !== undefined && win.id !== only)) continue;
     const urls = win.tabs.map((t) => t.pendingUrl || t.url).filter(savableUrl);
     for (const ws of workspaces) {
       const { score, shared } = overlap(urls, ws.data.tabs.map((t) => t.url));
@@ -114,8 +121,113 @@ export async function rebindWindows({ minShared = 2, only } = {}) {
     if (usedWindows.has(c.windowId) || taken.has(c.wsId)) continue;
     usedWindows.add(c.windowId);
     taken.add(c.wsId);
+    const was = bindings[c.windowId];
     await bind(c.windowId, c.wsId);
+    if (was) await store.dropRec(was);
   }
+}
+
+// ---- unsaved workspaces ------------------------------------------------------
+//
+// Every ordinary window with pages in it has a workspace. One that nobody
+// saved gets an unsaved workspace: kept on this browser only, under a made-up
+// name, until it is saved (given a section) or its window is closed.
+
+const linkCount = (rec) => (rec.data.links || []).reduce((n, g) => n + g.items.length, 0);
+
+// Give the window an unsaved workspace, unless it has a workspace already or
+// nothing worth keeping. Returns the workspace's id, or null.
+export async function trackWindow(windowId) {
+  if ((await getBindings())[windowId]) return null;
+  const busy = (await store.sess("busy"))[windowId];
+  if (busy && Date.now() - busy < BUSY_TTL_MS) return null;
+  const win = await chrome.windows.get(windowId, { populate: true }).catch(() => null);
+  if (!win || win.type !== "normal" || win.incognito) return null;
+  if (!win.tabs.some((t) => savableUrl(t.pendingUrl || t.url))) return null;
+  // It may be a window we know, reopened.
+  await rebindWindows({ only: windowId });
+  const now = (await getBindings())[windowId];
+  if (now) return now;
+  const id = uid("w_");
+  const { name, icon } = unsavedName((await store.getWorkspaces()).map((w) => w.data.name));
+  await store.saveRec({ id, kind: "workspace", deleted: false, data: { name, icon, unsaved: true, tabs: [] } });
+  await bind(windowId, id);
+  await snapshotWindow(windowId);
+  return id;
+}
+
+export async function trackWindows() {
+  for (const win of await chrome.windows.getAll({ windowTypes: ["normal"] })) await trackWindow(win.id);
+}
+
+// The window is gone. An unsaved workspace goes with it, but not at once:
+// when the whole browser is quitting its windows close too, and those are to
+// come back next time. tossClosed() decides a little later, if we are still here.
+export async function windowClosed(windowId) {
+  const wsId = (await getBindings())[windowId];
+  if (!wsId) return false;
+  await unbind(windowId);
+  const rec = await store.getRec(wsId);
+  if (!rec?.data?.unsaved) return false;
+  await store.sessUpdate("tossing", (m) => {
+    m[wsId] = Date.now();
+  });
+  return true;
+}
+
+const TOSS_AFTER_MS = 4000;
+const TOSS_ALONE_MS = 15_000;
+
+// Drop the unsaved workspaces whose windows were closed by hand. With no
+// window left at all the browser may be on its way out, so that waits longer.
+// Returns how many are still waiting.
+export async function tossClosed() {
+  const tossing = await store.sess("tossing");
+  const ids = Object.keys(tossing);
+  if (!ids.length) return 0;
+  const windows = await chrome.windows.getAll({ windowTypes: ["normal"] });
+  const done = [];
+  for (const id of ids) {
+    const age = Date.now() - tossing[id];
+    if ((await windowOf(id)) !== null) done.push(id); // its window came back
+    else if (age >= (windows.length ? TOSS_AFTER_MS : TOSS_ALONE_MS)) {
+      const rec = await store.getRec(id);
+      if (rec?.data?.unsaved) await store.dropRec(id);
+      done.push(id);
+    }
+  }
+  if (done.length) {
+    await store.sessUpdate("tossing", (m) => {
+      for (const id of done) delete m[id];
+    });
+    hooks.bindingsChanged();
+  }
+  return ids.length - done.length;
+}
+
+// Unsaved workspaces with nothing in them and no window are not worth keeping.
+export async function pruneUnsaved() {
+  const open = new Set(Object.values(await getBindings()));
+  for (const rec of await store.getWorkspaces()) {
+    if (rec.data.unsaved && !open.has(rec.id) && !rec.data.tabs?.length && !linkCount(rec)) await store.dropRec(rec.id);
+  }
+}
+
+// Make an unsaved workspace a real one: named, in a section, and synced.
+export async function saveWorkspace(wsId, { name, sectionId, index } = {}) {
+  const rec = await store.getRec(wsId);
+  if (!rec || rec.deleted) throw new Error("That workspace no longer exists.");
+  if (rec.data.unsaved) {
+    const typed = splitIcon(name);
+    const { unsaved, ...data } = rec.data;
+    // The made-up icon belongs to the made-up name; a new name starts without it.
+    const renamed = typed.name && typed.name !== data.name;
+    const icon = typed.icon || (renamed ? "" : data.icon);
+    await store.saveRec({ ...rec, data: { ...data, name: typed.name || data.name, ...(icon ? { icon } : { icon: undefined }) }, base: [] });
+  }
+  await updateLayout((layout) => placeWorkspace(layout, wsId, sectionId, index));
+  hooks.bindingsChanged();
+  return wsId;
 }
 
 // ---- window → workspace ----------------------------------------------------
@@ -491,7 +603,9 @@ export async function openWorkspace(wsId, { windowId, newWindow = false, url } =
   if (windowId != null) win = await chrome.windows.get(windowId, { populate: true }).catch(() => null);
   if (win && win.type !== "normal") win = null;
   const isBlank = win && win.tabs.every((t) => !savableUrl(t.pendingUrl || t.url));
-  const inPlace = win && !newWindow && (bindings[win.id] || isBlank);
+  // A window that hasn't been saved keeps its tabs: the workspace opens beside it.
+  const here = win && bindings[win.id] ? await store.getRec(bindings[win.id]) : null;
+  const inPlace = win && !newWindow && ((here && !here.data?.unsaved) || isBlank);
 
   if (inPlace) {
     await snapshotWindow(win.id); // last look at the workspace we are leaving
@@ -663,7 +777,11 @@ export async function deleteWorkspace(wsId) {
   const rec = await store.getRec(wsId);
   if (!rec) return;
   const windowId = await windowOf(wsId);
-  if (windowId !== null) await unbind(windowId);
+  if (windowId !== null) {
+    await unbind(windowId);
+    hooks.snapshotLater(windowId); // the window goes on as an unsaved one
+  }
+  if (rec.data?.unsaved) return store.dropRec(wsId); // never left this browser
   await store.saveRec({ ...rec, deleted: true, data: { name: rec.data?.name }, base: undefined });
   await updateLayout((layout) => removeFromLayout(layout, wsId));
 }
@@ -674,9 +792,13 @@ export async function closeWorkspace(wsId) {
   await snapshotWindow(windowId);
   await unbind(windowId);
   await chrome.windows.remove(windowId).catch(() => {});
+  // Closing an unsaved workspace on purpose is the end of it.
+  if ((await store.getRec(wsId))?.data?.unsaved) await store.dropRec(wsId);
 }
 
+// Putting an unsaved workspace in a section is what saving it means.
 export async function moveWorkspace(wsId, sectionId, index) {
+  if ((await store.getRec(wsId))?.data?.unsaved) return void (await saveWorkspace(wsId, { sectionId, index }));
   await updateLayout((layout) => placeWorkspace(layout, wsId, sectionId, index));
 }
 
@@ -747,7 +869,7 @@ export async function archiveWorkspace(wsId) {
     }
   }
   const rec = await store.getRec(wsId);
-  if (!rec || rec.deleted || rec.data.archived) return;
+  if (!rec || rec.deleted || rec.data.archived || rec.data.unsaved) return;
   const from = (await store.getLayoutRec()).data.sections.find((s) => s.workspaces.includes(wsId))?.id;
   await store.saveRec({ ...rec, data: { ...rec.data, archived: true, archivedAt: Date.now(), archivedFrom: from } });
   await updateLayout((layout) => removeFromLayout(layout, wsId));

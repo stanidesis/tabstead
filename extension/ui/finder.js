@@ -48,7 +48,7 @@ function buildIndex() {
       icon: w.icon,
       subtitle: w.archived
         ? "Archived · opening restores it"
-        : [w.section, `${w.tabCount} tab${w.tabCount === 1 ? "" : "s"}`, w.id === data.currentWorkspace ? "here" : ""].filter(Boolean).join(" · "),
+        : [w.unsaved ? "Not saved yet" : w.section, `${w.tabCount} tab${w.tabCount === 1 ? "" : "s"}`, w.id === data.currentWorkspace ? "here" : ""].filter(Boolean).join(" · "),
       open: !w.archived && w.open,
       recent: w.recent,
       current: w.id === data.currentWorkspace,
@@ -95,19 +95,24 @@ let task = null;
 const TASKS = {
   move: { kind: "task", verb: "move", title: "Move tab", also: ["Send tab"], subtitle: "Send the tab you are on to another workspace" },
   save: { kind: "task", verb: "save", title: "Save tab", also: ["Save link", "Save page"], subtitle: "Keep the tab you are on as a saved link in a workspace" },
+  // For a window nobody has saved yet: name its workspace and pick its section.
+  keep: { kind: "task", verb: "keep", title: "Save workspace", also: ["Save window", "Keep workspace", "Name workspace"], subtitle: "Name this window's workspace and put it in a section" },
 };
+const unsavedHere = () => data.workspaces.find((w) => w.id === data.currentWorkspace && w.unsaved) || null;
 // The tab in question, named so it is plain what is being sent.
 const tabName = () => {
   const name = (data.currentTab?.title || bareUrl(data.currentTab?.url) || "this tab").trim();
   return `“${name.length > 42 ? name.slice(0, 40).trimEnd() + "…" : name}”`;
 };
-const taskItems = () =>
-  data.currentTab
+const taskItems = () => [
+  ...(unsavedHere() ? [{ ...TASKS.keep, subtitle: `“${unsavedHere().name}” isn't saved yet: name it and put it in a section` }] : []),
+  ...(data.currentTab
     ? [
         { ...TASKS.move, subtitle: `Send ${tabName()} to another workspace` },
         { ...TASKS.save, subtitle: `Keep ${tabName()} as a saved link in a workspace` },
       ]
-    : [];
+    : []),
+];
 
 // Whatever is archived is kept out of the way: one row at the very end says
 // how many archived results there are, and choosing it lists them below it.
@@ -121,6 +126,11 @@ function tuckArchived(list) {
 
 function computeTask(text) {
   const exact = (list) => list.some((i) => i.title.trim().toLowerCase() === text.toLowerCase());
+  if (task.verb === "keep") {
+    // What is typed is the name; the list is where it goes.
+    const name = text || unsavedHere()?.name || "";
+    return (data.sections || []).map((s) => ({ kind: "pick-keep", sectionId: s.id, name: text, title: `Save in ${s.name}`, subtitle: `as “${name}”` }));
+  }
   if (!task.ws) {
     const pool = data.workspaces
       .filter((w) => !w.archived && !(task.verb === "move" && w.id === data.currentWorkspace))
@@ -223,7 +233,7 @@ function glyph(item) {
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
   const drawn = item.drawn || (item.kind === "engine" || item.kind === "search" ? "search-icon" : "");
   if (drawn) return h("span", { class: "glyph" }, h("span", { class: drawn }));
-  const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
+  const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", "pick-keep": "▤", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : item.verb === "keep" ? "▦" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
 
@@ -234,7 +244,9 @@ function render() {
   chip.hidden = !engine && !task;
   chip.textContent = task ? [TASKS[task.verb].title, task.ws?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? engine.name : "";
   input.placeholder = task
-    ? !task.ws
+    ? task.verb === "keep"
+      ? `Name it, or keep “${unsavedHere()?.name || ""}”`
+      : !task.ws
       ? "Which workspace?"
       : task.where
         ? "Stay here, or go there too?"
@@ -278,7 +290,7 @@ function render() {
   }
   hints.replaceChildren(
     ...(task
-      ? [h("span", {}, task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
+      ? [h("span", {}, task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
       ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⌫ back")]
       : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⇥ search engine or bookmarks"), h("span", {}, "esc close")])
@@ -321,6 +333,7 @@ async function run(item, newWindow = false) {
     if (item.kind === "pick-section") {
       await send("saveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, groupName: item.groupName, groupId: item.groupId });
     }
+    if (item.kind === "pick-keep") await send("saveWorkspace", { wsId: data.currentWorkspace, name: item.name, sectionId: item.sectionId });
     if (item.kind === "pick-how") {
       await send("moveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, group: task.where.group, groupName: task.where.groupName });
       if (item.follow) await send("open", { wsId: task.ws.id, windowId: targetWindow, url: data.currentTab.url });
