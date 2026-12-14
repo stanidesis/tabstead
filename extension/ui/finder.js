@@ -306,6 +306,7 @@ function enterEngine(e) {
   engine = e;
   input.value = "";
   selected = 0;
+  results.scrollTop = 0; // a new list starts at its top
   render();
 }
 
@@ -320,6 +321,7 @@ async function run(item, newWindow = false) {
     task = item.kind === "task" ? { verb: item.verb, ws: null } : { ...task, ws: item.ws };
     input.value = "";
     selected = 0;
+    results.scrollTop = 0; // a new list starts at its top
     return render();
   }
   if (item.kind === "pick-section" && task.verb === "move") {
@@ -327,6 +329,7 @@ async function run(item, newWindow = false) {
     task = { ...task, where: { group: item.group, groupName: item.groupName, label: item.groupName || (item.group ? item.title : "") } };
     input.value = "";
     selected = 0;
+    results.scrollTop = 0; // a new list starts at its top
     return render();
   }
   try {
@@ -358,6 +361,7 @@ async function run(item, newWindow = false) {
 input.addEventListener("input", () => {
   if (!input.value.trim()) showArchived = false; // a new search starts with them tucked away
   selected = 0;
+  results.scrollTop = 0; // a new list starts at its top
   render();
 });
 
@@ -368,6 +372,7 @@ input.addEventListener("keydown", (e) => {
     task = null;
     input.value = "";
     selected = 0;
+    results.scrollTop = 0; // a new list starts at its top
     return render();
   }
   if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
@@ -394,6 +399,7 @@ input.addEventListener("keydown", (e) => {
     else if (task?.ws) task = { ...task, ws: null };
     else task = engine = null;
     selected = 0;
+    results.scrollTop = 0; // a new list starts at its top
     render();
   }
 });
