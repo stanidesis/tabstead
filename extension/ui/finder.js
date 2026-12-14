@@ -68,7 +68,7 @@ function buildIndex() {
     }
   }
   for (const t of data.liveTabs) {
-    index.push({ kind: "tab", tabId: t.tabId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", side: t.side, boost: 5 });
+    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", side: t.side, boost: 5 });
   }
   return index;
 }
@@ -184,6 +184,12 @@ function compute() {
     const kept = [...data.index.filter((i) => (i.tags || []).includes("Saved link")), ...bookmarks];
     return text ? tuckArchived(rank(text, kept, 60)) : kept.filter((i) => !i.archived).slice(0, 60);
   }
+  if (engine?.wsId) {
+    // One workspace's own things: its tabs (open ones first), then its saved links.
+    const order = { tab: 0, saved: 1, page: 1, link: 2 };
+    const inside = data.index.filter((i) => i.wsId === engine.wsId && i.kind in order).sort((a, b) => order[a.kind] - order[b.kind]);
+    return text ? rank(text, inside, 60) : inside.slice(0, 200);
+  }
   if (engine) {
     return text ? [{ kind: "search", engine, query: text, title: `Search ${engine.name} for “${text}”` }] : [];
   }
@@ -242,7 +248,7 @@ function render() {
   items = compute();
   selected = Math.min(selected, Math.max(0, items.length - 1));
   chip.hidden = !engine && !task;
-  chip.textContent = task ? [TASKS[task.verb].title, task.ws?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? engine.name : "";
+  chip.textContent = task ? [TASKS[task.verb].title, task.ws?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
   input.placeholder = task
     ? task.verb === "keep"
       ? `Name it, or keep “${unsavedHere()?.name || ""}”`
@@ -254,12 +260,14 @@ function render() {
         ? "Which section? Type a name for a new one"
         : "Which tab group? Type a name for a new one"
     : engine
-      ? `Search ${engine.local ? engine.name.toLowerCase() : engine.name}…`
+      ? engine.wsId
+        ? "Find one of its tabs or saved links"
+        : `Search ${engine.local ? engine.name.toLowerCase() : engine.name}…`
       : "Find a workspace, tab or saved link, or name a search engine";
 
   changed({ active: !!engine || !!task || !!input.value.trim() });
   if (!items.length) {
-    results.replaceChildren(h("div", { class: "none" }, task ? (task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
+    results.replaceChildren(h("div", { class: "none" }, task ? (task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
   } else {
     results.replaceChildren(
       ...items.map((item, i) =>
@@ -293,7 +301,7 @@ function render() {
       ? [h("span", {}, task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
       ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⌫ back")]
-      : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⇥ search engine or bookmarks"), h("span", {}, "esc close")])
+      : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⇥ look inside a workspace, search engine or bookmarks"), h("span", {}, "esc close")])
   );
 }
 
@@ -389,7 +397,10 @@ input.addEventListener("keydown", (e) => {
   } else if (e.key === "Tab") {
     e.preventDefault();
     if (engine || task) return;
-    // Tab takes the selected engine suggestion, or the first one on the list.
+    // On a workspace, Tab looks inside it: just its tabs and saved links.
+    const at = items[selected];
+    if (at?.kind === "workspace") return enterEngine({ id: "ws:" + at.wsId, wsId: at.wsId, name: at.title, icon: at.icon, local: true });
+    // Otherwise Tab takes the selected engine suggestion, or the first one on the list.
     const pick = items[selected]?.kind === "engine" ? items[selected] : items.find((i) => i.kind === "engine");
     if (pick) enterEngine(pick.engine);
   } else if (e.key === "Backspace" && (engine || task) && !input.value) {

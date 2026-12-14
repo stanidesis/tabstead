@@ -844,6 +844,29 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  await t.test("Tab on a workspace looks inside it: only its tabs and saved links", async () => {
+    const inside = await b.call("createWorkspace", { name: "Inside", open: false });
+    await b.call("addLink", { wsId: inside, url: "https://kept.example.com/inside-link", title: "Inside link" });
+    await b.evaluate(async ([id, url]) => {
+      const rec = await self.tabstead.store.getRec(id);
+      await self.tabstead.store.saveRec({ ...rec, data: { ...rec.data, tabs: [{ url, title: "Inside tab", pinned: false }] } });
+    }, [inside, site.page("inside-tab")]);
+    const page = await finder();
+    await page.locator("#query").fill("inside");
+    await page.locator(".item.selected", { hasText: "Inside" }).waitFor();
+    assert.equal(await page.locator(".item.selected .glyph").innerText(), "▦", "the workspace is the one selected");
+    await page.keyboard.press("Tab");
+    await page.locator("#chip", { hasText: "Inside" }).waitFor();
+    const titles = () => page.locator(".item .title").allInnerTexts();
+    assert.deepEqual(await titles(), ["Inside tab", "Inside link"], "its tabs, then its saved links, and nothing else");
+    await page.locator("#query").fill("link");
+    await until(async () => (await titles()).join() === "Inside link", "the list to narrow");
+    await page.locator("#query").fill("");
+    await page.keyboard.press("Backspace");
+    await page.locator("#chip").waitFor({ state: "hidden" });
+    await page.close();
+  });
+
   await t.test("archived results sit under one row at the end, closed until chosen", async () => {
     const old = await b.call("createWorkspace", { name: "Attic papers", open: false });
     await b.call("addLink", { wsId: old, url: "https://kept.example.com/attic", title: "Attic inventory" });
