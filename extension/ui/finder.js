@@ -48,7 +48,8 @@ function buildIndex() {
       icon: w.icon,
       subtitle: w.archived
         ? "Archived · opening restores it"
-        : [w.section, `${w.tabCount} tab${w.tabCount === 1 ? "" : "s"}`, w.id === data.currentWorkspace ? "here" : w.open ? "open" : ""].filter(Boolean).join(" · "),
+        : [w.section, `${w.tabCount} tab${w.tabCount === 1 ? "" : "s"}`, w.id === data.currentWorkspace ? "here" : ""].filter(Boolean).join(" · "),
+      open: !w.archived && w.open,
       recent: w.recent,
       current: w.id === data.currentWorkspace,
       archived: w.archived,
@@ -125,7 +126,7 @@ function computeTask(text) {
       .filter((w) => !w.archived && !(task.verb === "move" && w.id === data.currentWorkspace))
       // The workspace you are in comes first: that is where a tab is most often kept.
       .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || b.recent - a.recent || a.name.localeCompare(b.name))
-      .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : w.open ? "open" : ""].filter(Boolean).join(" · ") }));
+      .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, open: w.open, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : ""].filter(Boolean).join(" · ") }));
     return text ? rank(text, pool, 60) : pool;
   }
   if (task.verb === "save") {
@@ -266,6 +267,10 @@ function render() {
           h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, detail(item))),
           item.side ? h("span", { class: `split-mark ${item.side}`, title: SIDES[item.side], role: "img", "aria-label": SIDES[item.side] }) : null,
           (item.tags || []).map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
+          // The side panel's mark: filled when the workspace is open, hollow when it is not.
+          (item.kind === "workspace" && !item.archived) || item.kind === "pick-ws"
+            ? h("span", { class: `dot${item.open ? " open" : ""}`, title: item.open ? "Open" : "Closed", role: "img", "aria-label": item.open ? "Open" : "Closed" })
+            : null,
           item.hint ? h("span", { class: "hint" }, item.hint) : null
         )
       )

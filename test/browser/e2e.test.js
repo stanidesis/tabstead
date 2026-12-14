@@ -783,6 +783,11 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.deepEqual(await top("save link"), ["Save tab", "Save link ideas"], "another name for Save tab, typed in full");
     assert.deepEqual((await top("Save Tab")).slice(0, 1), ["Save tab"], "its own name, in any case");
     assert.deepEqual((await top("save li")).slice(0, 1), ["Save link ideas"], "short of the whole name, workspaces still lead");
+    // A workspace says whether it is open with the side panel's dot, not in words.
+    assert.equal(await page.locator(".item").first().locator(".dot:not(.open)").count(), 1, "a closed workspace has the hollow dot");
+    await page.locator("#query").fill("");
+    await page.locator(".item .dot.open").first().waitFor();
+    assert.ok(!(await page.locator(".item .subtitle").allInnerTexts()).some((x) => /\bopen\b/.test(x)));
     // Open tabs come before saved links, even one that matches a little better.
     await page.locator("#query").fill("page");
     await page.locator(".item", { hasText: "Pages" }).first().waitFor();
