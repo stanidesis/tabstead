@@ -238,6 +238,7 @@ function workspaceRow(ws, section, query) {
     "div",
     {
       class: `ws${open ? " open" : ""}${current ? " current" : ""}${ws.archived ? " archived" : ""}${ws.unsaved ? " unsaved" : ""}`,
+      dataset: { ws: ws.id },
       title: ws.archived ? "Archived" : open ? (current ? "Open in this window" : "Open in another window — click to go there") : "",
       onclick: (e) => {
         if (isEditing) return;
@@ -771,12 +772,14 @@ function render() {
 }
 
 // ---- choosing from the keyboard ----------------------------------------------
-// With the filter box in hand, ↓ and ↑ walk the rows that are showing
-// (workspaces, their tabs, saved links) and ↵ does what a click on the row
-// would: ⌘/Ctrl+↵ opens a workspace in a new window, as ⌘/Ctrl+click does.
+// Whenever the panel has the keyboard (in the filter box or not), ↓ and ↑ walk
+// the rows that are showing (workspaces, their tabs, saved links) and ↵ does
+// what a click on the row would: ⌘/Ctrl+↵ opens a workspace in a new window,
+// as ⌘/Ctrl+click does. → opens a workspace's tabs and links, ← closes them;
+// from a tab or link, ← goes back to its workspace.
 
 let picked = -1; // which of the rows showing, or -1 for none
-const pickable = () => [...root.querySelectorAll(".ws, .tab")];
+const pickable = () => [...root.querySelectorAll(".ws[data-ws], .tab")];
 
 function markPicked(reveal = false) {
   const rows = pickable();
@@ -785,22 +788,40 @@ function markPicked(reveal = false) {
   if (reveal) rows[picked]?.scrollIntoView({ block: "nearest" });
 }
 
-filterInput.addEventListener("keydown", (e) => {
-  if (e.isComposing) return;
+document.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.altKey || document.querySelector(".menu")) return;
+  const inFilter = e.target === filterInput;
+  // Other boxes and buttons keep their own keys.
+  if (!inFilter && e.target.closest?.("input, select, textarea, button, a")) return;
   const rows = pickable();
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     if (!rows.length) return;
     e.preventDefault();
     picked = e.key === "ArrowDown" ? Math.min(rows.length - 1, picked + 1) : Math.max(0, picked - 1);
     markPicked(true);
+  } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    // In the filter box these move the caret once something is typed.
+    const row = rows[picked];
+    if (!row || filterInput.value) return;
+    e.preventDefault();
+    const open = e.key === "ArrowRight";
+    if (row.dataset.ws) {
+      if (expanded.has(row.dataset.ws) === open) return;
+      open ? expanded.add(row.dataset.ws) : expanded.delete(row.dataset.ws);
+      render();
+    } else if (!open) {
+      while (picked > 0 && !rows[picked].dataset.ws) picked--;
+      markPicked(true);
+    }
   } else if (e.key === "Enter") {
     // With nothing picked yet, ↵ takes the first match of what was typed.
-    const row = rows[picked] || (filterInput.value.trim() ? rows[0] : null);
+    const row = rows[picked] || (inFilter && filterInput.value.trim() ? rows[0] : null);
     if (!row) return;
     e.preventDefault();
     row.dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey }));
   } else if (e.key === "Escape" && picked >= 0) {
     e.preventDefault(); // first let go of the row; the next Escape clears the box
+    e.stopImmediatePropagation();
     picked = -1;
     markPicked();
   }

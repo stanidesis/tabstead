@@ -1045,6 +1045,26 @@ test("saved links, archive and Workona import", async (t) => {
     assert.deepEqual(await pickedRow(), []);
     await page.locator("#filter").press("Enter");
     assert.deepEqual(await page.evaluate(() => window.clicks.at(-1)), ["ws open current", false]);
+    // Out of the filter box the arrows work just the same, and → and ← open
+    // and close the workspace they are on.
+    await page.locator("#filter").fill("");
+    await page.locator("#filter").blur();
+    await page.keyboard.press("ArrowDown");
+    const at = await pickedRow();
+    assert.match(at[0], /^ws /);
+    await page.keyboard.press("ArrowLeft"); // it was left open above
+    const shut = await page.locator(".tab").count();
+    await page.keyboard.press("ArrowRight");
+    await until(async () => (await page.locator(".tab").count()) > shut, "the workspace to open");
+    assert.deepEqual(await pickedRow(), at, "still on the workspace");
+    await page.keyboard.press("ArrowDown");
+    assert.match((await pickedRow())[0], /^tab/);
+    await page.keyboard.press("ArrowLeft");
+    assert.deepEqual(await pickedRow(), at, "← from a tab goes back to its workspace");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await page.locator(".tab").count(), shut, "and ← again closes it");
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await page.evaluate(() => window.clicks.at(-1)), [at[0].split(":")[0] + " picked", false]);
     await page.close();
   });
 
@@ -1365,10 +1385,11 @@ test("new tab page", async (t) => {
     assert.ok(layers.every((l) => l.drawn && l.inLayer && l.cut), "drawn among the animals, and cut away over the cards");
     const flock = await page.evaluate(() => {
       const el = flyBirds({ count: 3, seconds: 0.4 });
+      el.dataset.test = "1"; // the page sends flocks of its own, which take longer
       return { birds: el.querySelectorAll(".bird").length, inSky: el.parentElement.id === "birds" };
     });
     assert.deepEqual(flock, { birds: 3, inSky: true });
-    await until(async () => page.evaluate(() => document.querySelectorAll("#birds .flock").length === 0), "the birds to fly off");
+    await until(async () => page.evaluate(() => document.querySelectorAll("#birds .flock[data-test]").length === 0), "the birds to fly off");
   });
 
   await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {
