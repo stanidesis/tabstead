@@ -242,7 +242,7 @@ function render() {
         : "Which tab group? Type a name for a new one"
     : engine
       ? `Search ${engine.local ? engine.name.toLowerCase() : engine.name}…`
-      : "Find a workspace or tab, or name a search engine";
+      : "Find a workspace, tab or saved link, or name a search engine";
 
   changed({ active: !!engine || !!task || !!input.value.trim() });
   if (!items.length) {

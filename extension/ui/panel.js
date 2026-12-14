@@ -732,8 +732,45 @@ function render() {
   const scroll = root.scrollTop;
   root.replaceChildren(...[banner(), ...blocks, query && !blocks.length ? h("div", { class: "empty" }, "No matches") : null].filter(Boolean));
   root.scrollTop = scroll;
+  markPicked();
   renderStatus();
 }
+
+// ---- choosing from the keyboard ----------------------------------------------
+// With the filter box in hand, ↓ and ↑ walk the rows that are showing
+// (workspaces, their tabs, saved links) and ↵ does what a click on the row
+// would: ⌘/Ctrl+↵ opens a workspace in a new window, as ⌘/Ctrl+click does.
+
+let picked = -1; // which of the rows showing, or -1 for none
+const pickable = () => [...root.querySelectorAll(".ws, .tab")];
+
+function markPicked(reveal = false) {
+  const rows = pickable();
+  picked = Math.min(picked, rows.length - 1);
+  rows.forEach((el, i) => el.classList.toggle("picked", i === picked));
+  if (reveal) rows[picked]?.scrollIntoView({ block: "nearest" });
+}
+
+filterInput.addEventListener("keydown", (e) => {
+  if (e.isComposing) return;
+  const rows = pickable();
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (!rows.length) return;
+    e.preventDefault();
+    picked = e.key === "ArrowDown" ? Math.min(rows.length - 1, picked + 1) : Math.max(0, picked - 1);
+    markPicked(true);
+  } else if (e.key === "Enter") {
+    // With nothing picked yet, ↵ takes the first match of what was typed.
+    const row = rows[picked] || (filterInput.value.trim() ? rows[0] : null);
+    if (!row) return;
+    e.preventDefault();
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey }));
+  } else if (e.key === "Escape" && picked >= 0) {
+    e.preventDefault(); // first let go of the row; the next Escape clears the box
+    picked = -1;
+    markPicked();
+  }
+});
 
 function renderStatus() {
   const { sync } = state;
@@ -749,7 +786,10 @@ function renderStatus() {
 
 // ---- wiring ----------------------------------------------------------------
 
-filterInput.addEventListener("input", render);
+filterInput.addEventListener("input", () => {
+  picked = -1; // the rows are different ones now
+  render();
+});
 document.getElementById("find").addEventListener("click", () => act("openPalette"));
 document.getElementById("settings").addEventListener("click", () => chrome.runtime.openOptionsPage());
 document.getElementById("add-section").addEventListener("click", () => {

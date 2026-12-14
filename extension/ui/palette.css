@@ -22,6 +22,12 @@ body {
   padding: 2px 0 !important;
 }
 
+#bar .search-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+
 #chip {
   background: var(--accent);
   color: var(--accent-text);

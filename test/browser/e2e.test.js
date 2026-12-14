@@ -888,6 +888,31 @@ test("saved links, archive and Workona import", async (t) => {
     await page.locator("#filter").fill("typed");
     await page.locator(".tab.link", { hasText: "Typed" }).waitFor();
     assert.equal(await page.locator(".tab.link").count(), 1);
+
+    // From the filter box, ↓ and ↑ walk the rows showing and ↵ clicks the one
+    // they are on, with the keys held. (The clicks are caught here, not acted on.)
+    await page.evaluate(() => {
+      window.clicks = [];
+      document.addEventListener("click", (e) => { e.stopImmediatePropagation(); window.clicks.push([e.target.className, e.metaKey || e.ctrlKey]); }, true);
+    });
+    const pickedRow = () => page.locator(".picked").evaluateAll((els) => els.map((el) => el.className.replace(" picked", "") + ": " + el.querySelector(".name, .title").textContent));
+    assert.deepEqual(await pickedRow(), []);
+    await page.locator("#filter").press("ArrowDown");
+    assert.deepEqual(await pickedRow(), ["ws open current: Home"]);
+    await page.locator("#filter").press("ArrowDown");
+    assert.deepEqual(await pickedRow(), ["tab link: Typed"]);
+    await page.locator("#filter").press("ArrowDown");
+    assert.deepEqual(await pickedRow(), ["tab link: Typed"], "it stops at the last row");
+    await page.locator("#filter").press("Enter");
+    await page.locator("#filter").press("ArrowUp");
+    await page.locator("#filter").press("ControlOrMeta+Enter");
+    assert.deepEqual(await page.evaluate(() => window.clicks), [["tab link picked", false], ["ws open current picked", true]]);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "filter", "typing can go on");
+    // Typing starts over; then ↵ alone takes the first match.
+    await page.locator("#filter").fill("type");
+    assert.deepEqual(await pickedRow(), []);
+    await page.locator("#filter").press("Enter");
+    assert.deepEqual(await page.evaluate(() => window.clicks.at(-1)), ["ws open current", false]);
     await page.close();
   });
 

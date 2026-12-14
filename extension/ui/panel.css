@@ -127,6 +127,14 @@ footer a {
   background: var(--hover);
 }
 
+/* The row ↓ and ↑ have got to, from the filter box. */
+.ws.picked,
+.tab.picked {
+  background: var(--hover);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .ws.current {
   box-shadow: inset 3px 0 0 var(--accent);
   background: var(--active);
