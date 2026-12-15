@@ -63,7 +63,7 @@ Type the start of an engine's name, press `Tab`, and type your query. Or use its
 
 ### Move and save tabs
 
-**Move tab** sends the tab you are on to another workspace, into a tab group if you like, and asks whether to go along. **Save tab** keeps it as a saved link, with the workspace you are in listed first. Type a name that doesn't exist yet to make a new group. `⌫` goes back a step.
+**Move tab** sends the tab you are on to another workspace, into a tab group if you like, and asks whether to go along. **Save tab** keeps it as a saved link, with the workspace you are in listed first. Type a name that doesn't exist yet to make a new workspace or group on the spot. `⌫` goes back a step.
 
 <img src="docs/screenshots/find-move.gif" alt="Moving a tab to another workspace without touching the mouse" width="620" />
 

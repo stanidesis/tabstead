@@ -929,20 +929,23 @@ async function tabToSend(tabId) {
 
 // Keep the tab as a saved link in a workspace: in the section `groupId`, or
 // in a new one called `groupName`. The tab itself stays where it is.
-export async function saveTabTo(tabId, wsId, { groupId, groupName } = {}) {
+export async function saveTabTo(tabId, wsId, { newWorkspace, groupId, groupName } = {}) {
   const { url, title } = await tabToSend(tabId);
+  if (newWorkspace) wsId = await createWorkspace({ name: newWorkspace });
   if (!groupId && (groupName || "").trim()) {
     groupId = uid("lg_");
     await editLinks(wsId, (links) => linkOps.addLinkGroup(links, groupName, groupId));
   }
   await addLink(wsId, { url, title, groupId });
+  return wsId;
 }
 
 // Move the tab to another workspace: into its window if it is open, else
 // onto its list of tabs. `group` is one of that workspace's tab groups;
 // `groupName` makes a new one.
-export async function moveTabTo(tabId, wsId, { group, groupName } = {}) {
+export async function moveTabTo(tabId, wsId, { newWorkspace, group, groupName } = {}) {
   const { tab, url, title, fav, from } = await tabToSend(tabId);
+  if (newWorkspace) wsId = await createWorkspace({ name: newWorkspace });
   if (from === wsId) throw new Error("The tab is already in that workspace.");
   const rec = await store.getRec(wsId);
   if (!rec || rec.deleted) throw new Error("That workspace no longer exists.");
@@ -988,6 +991,7 @@ export async function moveTabTo(tabId, wsId, { group, groupName } = {}) {
     await chrome.tabs.remove(tabId);
   }
   await snapshotWindow(tab.windowId);
+  return wsId;
 }
 
 // Open a saved link as a tab in its workspace (going to the tab if the page

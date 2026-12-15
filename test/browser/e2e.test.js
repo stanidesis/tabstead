@@ -861,6 +861,16 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.deepEqual(await titles(), ["Inside tab", "Inside link"], "its tabs, then its saved links, and nothing else");
     await page.locator("#query").fill("link");
     await until(async () => (await titles()).join() === "Inside link", "the list to narrow");
+    // A word of the workspace's own name doesn't find everything in it.
+    await b.call("renameWorkspace", { wsId: inside, name: "Inside papers" });
+    await page.reload();
+    await page.locator("#query").fill("inside");
+    await page.locator(".item.selected", { hasText: "Inside papers" }).waitFor();
+    await page.keyboard.press("Tab");
+    await page.locator("#chip", { hasText: "Inside papers" }).waitFor();
+    assert.equal((await titles()).length, 2);
+    await page.locator("#query").fill("papers");
+    await page.locator(".none", { hasText: "No tab or saved link" }).waitFor();
     await page.locator("#query").fill("");
     await page.keyboard.press("Backspace");
     await page.locator("#chip").waitFor({ state: "hidden" });
@@ -917,6 +927,51 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     const active = await until(async () => (await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: true }), win.id))[0], "an active tab");
     assert.equal(active.pendingUrl || active.url, urls[2], "you land on the tab you moved");
     assert.deepEqual((await ws(home)).tabs.map((x) => x.url), [urls[0]]);
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("Move tab and Save tab can make the workspace on the spot", async () => {
+    const named = async (name) => Object.values((await b.state()).workspaces).filter((w) => w.name === name);
+    const extra = ["new-a", "new-b"].map(site.page);
+    for (const url of extra) await b.openTab(win.id, url);
+    await until(async () => (await b.urls(win.id)).includes(extra[1]), "the tabs to open");
+
+    // Saving: nothing more to ask, and the tab stays.
+    await goTo(extra[0]);
+    let page = await finder();
+    await choose(page, "save", "Save tab");
+    await page.locator("#query").fill("reading room");
+    await page.locator(".item.selected", { hasText: "Reading room" }).waitFor();
+    assert.equal(await page.locator(".item", { hasText: "New workspace" }).count(), 0, "not for a name that is taken");
+    await choose(page, "🧭 Field notes", "New workspace “🧭 Field notes”");
+    const [notes] = await until(async () => ((await named("Field notes"))[0]?.links.length ? named("Field notes") : null), "the link to be saved");
+    assert.deepEqual([notes.icon, notes.links.flatMap((g) => g.items.map((x) => x.url))], ["🧭", [extra[0]]]);
+    assert.ok((await b.urls(win.id)).includes(extra[0]), "the tab is still open");
+
+    // Moving: straight to the last question. Going back leaves nothing behind.
+    page = await finder();
+    await choose(page, "move", "Move tab");
+    await choose(page, "Harvest", "New workspace “Harvest”");
+    assert.equal(await page.locator("#chip").innerText(), "Move tab › Harvest");
+    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Move only", "Move and switch"]);
+    await page.keyboard.press("Backspace");
+    assert.equal(await page.locator("#chip").innerText(), "Move tab");
+    assert.equal((await named("Harvest")).length, 0, "not made until the tab is moved");
+    await choose(page, "Harvest", "New workspace “Harvest”");
+    await choose(page, "only", "Move only");
+    const [harvest] = await until(async () => ((await named("Harvest"))[0]?.tabs.length ? named("Harvest") : null), "the tab to arrive");
+    assert.deepEqual(harvest.tabs.map((x) => x.url), [extra[0]]);
+    await until(async () => !(await b.urls(win.id)).includes(extra[0]), "the tab to leave the window");
+
+    await goTo(extra[1]);
+    page = await finder();
+    await choose(page, "move", "Move tab");
+    await choose(page, "Orchard", "New workspace “Orchard”");
+    await choose(page, "switch", "Move and switch");
+    const orchard = await until(async () => (await named("Orchard"))[0], "the workspace to be made");
+    await until(async () => (await b.state()).bindings[win.id] === orchard.id, "the window to show it");
+    await until(async () => (await b.urls(win.id)).join() === extra[1], "its one tab to open");
+    assert.equal((await named("Orchard")).length, 1);
     assert.deepEqual(errors, []);
   });
 

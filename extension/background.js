@@ -332,8 +332,9 @@ const api = {
   renameWorkspace: ({ wsId, name }) => store.locked(() => ws.renameWorkspace(wsId, name)),
   setWorkspaceIcon: ({ wsId, icon }) => store.locked(() => ws.setWorkspaceIcon(wsId, icon)),
   sleepLog: () => sleepLog(),
-  saveTabTo: ({ tabId, wsId, groupId, groupName }) => store.locked(() => ws.saveTabTo(tabId, wsId, { groupId, groupName })),
-  moveTabTo: ({ tabId, wsId, group, groupName }) => store.locked(() => ws.moveTabTo(tabId, wsId, { group, groupName })),
+  // Both take `newWorkspace` (a name) instead of `wsId` to make the workspace first, and return its id.
+  saveTabTo: ({ tabId, wsId, newWorkspace, groupId, groupName }) => store.locked(() => ws.saveTabTo(tabId, wsId, { newWorkspace, groupId, groupName })),
+  moveTabTo: ({ tabId, wsId, newWorkspace, group, groupName }) => store.locked(() => ws.moveTabTo(tabId, wsId, { newWorkspace, group, groupName })),
   nameIcons: () => store.locked(() => ws.adoptNameIcons({ all: true })),
   deleteWorkspace: ({ wsId }) => store.locked(() => ws.deleteWorkspace(wsId)),
   closeWorkspace: ({ wsId }) => store.locked(() => ws.closeWorkspace(wsId)),

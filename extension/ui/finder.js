@@ -65,7 +65,7 @@ function buildIndex() {
     for (const g of w.links) {
       for (const l of g.items) {
         const subtitle = [where, g.name, l.note].filter(Boolean).join(" · ");
-        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle, tags: ["Saved link"], archived: w.archived });
+        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle, within: [g.name, l.note].filter(Boolean).join(" · "), tags: ["Saved link"], archived: w.archived });
       }
     }
   }
@@ -143,7 +143,10 @@ function computeTask(text) {
       // The workspace you are in comes first: that is where a tab is most often kept.
       .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || b.recent - a.recent || a.name.localeCompare(b.name))
       .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, open: w.open, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : ""].filter(Boolean).join(" · ") }));
-    return text ? rank(text, pool, 60) : pool;
+    if (!text) return pool;
+    // A name nobody has yet makes a workspace on the spot (once the rest is chosen).
+    const taken = exact(data.workspaces.filter((w) => !w.archived).map((w) => ({ title: w.name })));
+    return [...rank(text, pool, 60), ...(taken ? [] : [{ kind: "pick-ws", ws: { name: text, fresh: true }, title: `New workspace “${text}”` }])];
   }
   if (task.verb === "save") {
     const sections = (task.ws.links || []).map((g) => ({ kind: "pick-section", groupId: g.id, title: g.name, subtitle: `${g.items.length} saved link${g.items.length === 1 ? "" : "s"}` }));
@@ -194,7 +197,11 @@ function compute() {
   if (engine?.wsId) {
     // One workspace's own things: its tabs (open ones first), then its saved links.
     const order = { tab: 0, saved: 1, page: 1, link: 2 };
-    const inside = data.index.filter((i) => i.wsId === engine.wsId && i.kind in order).sort((a, b) => order[a.kind] - order[b.kind]);
+    // They go without the workspace's name: it is on all of them, so a word of it would find everything.
+    const inside = data.index
+      .filter((i) => i.wsId === engine.wsId && i.kind in order)
+      .sort((a, b) => order[a.kind] - order[b.kind])
+      .map((i) => ({ ...i, subtitle: i.within || "" }));
     return text ? rank(text, inside, 60) : inside.slice(0, 200);
   }
   if (engine) {
@@ -248,7 +255,7 @@ function glyph(item) {
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
   const drawn = item.drawn || (item.kind === "engine" || item.kind === "search" ? "search-icon" : "");
   if (drawn) return h("span", { class: "glyph" }, h("span", { class: drawn }));
-  const symbol = { workspace: "▦", "pick-ws": "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", "pick-keep": "▤", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : item.verb === "keep" ? "▦" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
+  const symbol = { workspace: "▦", "pick-ws": item.ws?.fresh ? "+" : "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", "pick-keep": "▤", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : item.verb === "keep" ? "▦" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
 
@@ -262,7 +269,7 @@ function render() {
     ? task.verb === "keep"
       ? `Name it, or keep “${unsavedHere()?.name || ""}”`
       : !task.ws
-      ? "Which workspace?"
+      ? "Which workspace? Type a name for a new one"
       : task.where
         ? "Stay here, or go there too?"
         : task.verb === "save"
@@ -297,7 +304,7 @@ function render() {
           item.side ? h("span", { class: `split-mark ${item.side}`, title: SIDES[item.side], role: "img", "aria-label": SIDES[item.side] }) : null,
           (item.tags || []).map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
           // The side panel's mark: filled when the workspace is open, hollow when it is not.
-          (item.kind === "workspace" && !item.archived) || item.kind === "pick-ws"
+          (item.kind === "workspace" && !item.archived) || (item.kind === "pick-ws" && !item.ws.fresh)
             ? h("span", { class: `dot${item.open ? " open" : ""}`, title: item.open ? "Open" : "Closed", role: "img", "aria-label": item.open ? "Open" : "Closed" })
             : null,
           item.hint ? h("span", { class: "hint" }, item.hint) : null
@@ -334,8 +341,10 @@ async function run(item, newWindow = false) {
     showArchived = !showArchived;
     return render(); // the selection stays on this row
   }
-  if (item.kind === "task" || item.kind === "pick-ws") {
+  const fresh = item.kind === "pick-ws" && item.ws.fresh;
+  if (item.kind === "task" || (item.kind === "pick-ws" && !(fresh && task.verb === "save"))) {
     task = item.kind === "task" ? { verb: item.verb, ws: null } : { ...task, ws: item.ws };
+    if (fresh) task.where = { label: "" }; // it has no tab groups to choose from
     input.value = "";
     selected = 0;
     results.scrollTop = 0; // a new list starts at its top
@@ -350,13 +359,14 @@ async function run(item, newWindow = false) {
     return render();
   }
   try {
+    if (fresh) await send("saveTabTo", { tabId: data.currentTab.tabId, newWorkspace: item.ws.name }); // nor any sections
     if (item.kind === "pick-section") {
       await send("saveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, groupName: item.groupName, groupId: item.groupId });
     }
     if (item.kind === "pick-keep") await send("saveWorkspace", { wsId: data.currentWorkspace, name: item.name, sectionId: item.sectionId });
     if (item.kind === "pick-how") {
-      await send("moveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, group: task.where.group, groupName: task.where.groupName });
-      if (item.follow) await send("open", { wsId: task.ws.id, windowId: targetWindow, url: data.currentTab.url });
+      const wsId = await send("moveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, newWorkspace: task.ws.fresh ? task.ws.name : undefined, group: task.where.group, groupName: task.where.groupName });
+      if (item.follow) await send("open", { wsId, windowId: targetWindow, url: data.currentTab.url });
     }
     if (item.kind === "workspace") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow });
     else if (item.kind === "saved") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
@@ -415,7 +425,7 @@ input.addEventListener("keydown", (e) => {
   } else if (e.key === "Backspace" && (engine || task) && !input.value) {
     e.preventDefault();
     // One step back: from the section to the workspace, then out.
-    if (task?.where) task = { ...task, where: null };
+    if (task?.where) task = { ...task, where: null, ws: task.ws.fresh ? null : task.ws };
     else if (task?.ws) task = { ...task, ws: null };
     else task = engine = null;
     selected = 0;
