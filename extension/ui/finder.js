@@ -4,6 +4,7 @@
 import { ago, favicon, h, send } from "./dom.js";
 import { asUrl, bareUrl, engineUrl, foundByUrl, isExact, keywordQuery, matchEngines, rank, scoreItem } from "../lib/search.js";
 import { pageKey, splitSide } from "../lib/model.js";
+import { emojiChoices, emojiName, loadEmojiNames, nextCell } from "./emoji.js";
 
 const STRONG = 95; // a workspace/tab match this good outranks engine suggestions
 
@@ -102,8 +103,12 @@ const TASKS = {
   move: { kind: "task", verb: "move", title: "Move tab", also: ["Send tab"], subtitle: "Send the tab you are on to another workspace" },
   save: { kind: "task", verb: "save", title: "Save tab", also: ["Save link", "Save page"], subtitle: "Keep the tab you are on as a saved link in a workspace" },
   // For a window nobody has saved yet: name its workspace and pick its section.
+  // For the workspace you are in.
+  icon: { kind: "task", verb: "icon", title: "Set icon", also: ["Update icon", "Change icon", "Set emoji", "Workspace icon"] },
+  rename: { kind: "task", verb: "rename", title: "Rename workspace", also: ["Change name"] },
   keep: { kind: "task", verb: "keep", title: "Save workspace", also: ["Save window", "Keep workspace", "Name workspace"], subtitle: "Name this window's workspace and put it in a section" },
 };
+const here = () => data.workspaces.find((w) => w.id === data.currentWorkspace) || null;
 const unsavedHere = () => data.workspaces.find((w) => w.id === data.currentWorkspace && w.unsaved) || null;
 // The tab in question, named so it is plain what is being sent.
 const tabName = () => {
@@ -116,6 +121,14 @@ const taskItems = () => [
     ? [
         { ...TASKS.move, subtitle: `Send ${tabName()} to another workspace` },
         { ...TASKS.save, subtitle: `Keep ${tabName()} as a saved link in a workspace` },
+      ]
+    : []),
+  ...(here()
+    ? [
+        here().icon
+          ? { ...TASKS.icon, title: "Update icon", also: ["Set icon", ...TASKS.icon.also.slice(1), "Remove icon"], icon: here().icon, subtitle: `Change the icon of “${here().name}”, or remove it` }
+          : { ...TASKS.icon, subtitle: `Give “${here().name}” an icon` },
+        { ...TASKS.rename, subtitle: `Give “${here().name}” another name` },
       ]
     : []),
 ];
@@ -136,6 +149,14 @@ function computeTask(text) {
     // What is typed is the name; the list is where it goes.
     const name = text || unsavedHere()?.name || "";
     return (data.sections || []).map((s) => ({ kind: "pick-keep", sectionId: s.id, name: text, title: `Save in ${s.name}`, subtitle: `as “${name}”` }));
+  }
+  if (task.verb === "rename") {
+    return text && text !== here()?.name ? [{ kind: "do-rename", name: text, title: `Rename to “${text}”`, subtitle: `from “${here()?.name}”` }] : [];
+  }
+  if (task.verb === "icon") {
+    const icons = emojiChoices(text, here()?.name).flatMap((set) => set.items.map((icon, i) => ({ kind: "do-icon", icon, set: i ? "" : set.name, title: emojiName(icon) })));
+    // Last, so that it is never what ↵ takes by accident.
+    return here()?.icon && (!text || /^(no|none|remove|clear)\b/i.test(text)) ? [...icons, { kind: "do-icon", icon: "", title: "Remove icon", subtitle: `${here().icon} goes, the name stays` }] : icons;
   }
   if (!task.ws) {
     const pool = data.workspaces
@@ -255,7 +276,7 @@ function glyph(item) {
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
   const drawn = item.drawn || (item.kind === "engine" || item.kind === "search" ? "search-icon" : "");
   if (drawn) return h("span", { class: "glyph" }, h("span", { class: drawn }));
-  const symbol = { workspace: "▦", "pick-ws": item.ws?.fresh ? "+" : "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", "pick-keep": "▤", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : item.verb === "keep" ? "▦" : "★", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
+  const symbol = { workspace: "▦", "pick-ws": item.ws?.fresh ? "+" : "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", "pick-keep": "▤", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : item.verb === "keep" ? "▦" : item.verb === "icon" ? "☺" : item.verb === "rename" ? "✎" : "★", "do-rename": "✎", "do-icon": "×", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
 
@@ -264,9 +285,13 @@ function render() {
   items = compute();
   selected = Math.min(selected, Math.max(0, items.length - 1));
   chip.hidden = !engine && !task;
-  chip.textContent = task ? [TASKS[task.verb].title, task.ws?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
+  chip.textContent = task ? [task.verb === "icon" && here()?.icon ? "Update icon" : TASKS[task.verb].title, task.verb === "icon" || task.verb === "rename" ? here()?.name : task.ws?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
   input.placeholder = task
-    ? task.verb === "keep"
+    ? task.verb === "icon"
+      ? "Search, or paste an emoji"
+      : task.verb === "rename"
+      ? "New name"
+      : task.verb === "keep"
       ? `Name it, or keep “${unsavedHere()?.name || ""}”`
       : !task.ws
       ? "Which workspace? Type a name for a new one"
@@ -283,11 +308,10 @@ function render() {
 
   changed({ active: !!engine || !!task || !!input.value.trim() });
   if (!items.length) {
-    results.replaceChildren(h("div", { class: "none" }, task ? (task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
+    results.replaceChildren(h("div", { class: "none" }, task ? (task.verb === "icon" ? "No icon by that name. You can paste any emoji." : task.verb === "rename" ? "Type the new name. An emoji in front of it becomes the icon." : task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
   } else {
-    results.replaceChildren(
-      ...items.map((item, i) =>
-        h(
+    const rows = items.map((item, i) =>
+        item.kind === "do-icon" && item.icon ? null : h(
           "div",
           {
             class: `item${i === selected ? " selected" : ""}${item.kind === "archived" ? " archived-toggle" : ""}${item.kind === "closed" ? " closed" : ""}`,
@@ -309,21 +333,58 @@ function render() {
             : null,
           item.hint ? h("span", { class: "hint" }, item.hint) : null
         )
-      )
     );
+    results.replaceChildren(...(task?.verb === "icon" ? iconGrid(rows) : rows));
   }
   hints.replaceChildren(
     ...(task
-      ? [h("span", {}, task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
+      ? [h("span", { class: "does" }, task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
       ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⌫ back")]
       : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⇥ look inside a workspace, search engine or bookmarks"), h("span", {}, "esc close")])
   );
 }
 
-function mark() {
-  [...results.children].forEach((el, i) => el.classList.toggle("selected", i === selected));
-  results.children[selected]?.scrollIntoView({ block: "nearest" });
+// Icons sit side by side under the name of their set; a row that is not an
+// icon (Remove) keeps its place below them.
+function iconGrid(rows) {
+  const out = [];
+  let grid = null;
+  for (const [i, item] of items.entries()) {
+    if (rows[i]) {
+      out.push(rows[i]);
+      continue;
+    }
+    if (item.set) out.push(h("div", { class: "emoji-set" }, item.set));
+    if (item.set || !grid) out.push((grid = h("div", { class: "emoji-grid" })));
+    grid.append(
+      h(
+        "button",
+        {
+          class: ["cell", i === selected && "picked", item.icon === here()?.icon && "on"].filter(Boolean).join(" "),
+          title: item.title,
+          tabIndex: -1,
+          onclick: () => run(item),
+          onmousemove: () => {
+            if (selected === i) return;
+            selected = i;
+            mark(false);
+          },
+        },
+        item.icon
+      )
+    );
+  }
+  return out;
+}
+
+const choices = () => [...results.querySelectorAll(".item, .cell")];
+
+function mark(scroll = true) {
+  const els = choices();
+  els.forEach((el, i) => el.classList.toggle(el.classList.contains("cell") ? "picked" : "selected", i === selected));
+  if (scroll) els[selected]?.scrollIntoView({ block: "nearest" });
+  if (task?.verb === "icon") hints.querySelector(".does").textContent = `↵ ${items[selected]?.title || "choose"}`;
 }
 
 function enterEngine(e) {
@@ -345,7 +406,9 @@ async function run(item, newWindow = false) {
   if (item.kind === "task" || (item.kind === "pick-ws" && !(fresh && task.verb === "save"))) {
     task = item.kind === "task" ? { verb: item.verb, ws: null } : { ...task, ws: item.ws };
     if (fresh) task.where = { label: "" }; // it has no tab groups to choose from
-    input.value = "";
+    input.value = task.verb === "rename" ? here().name : "";
+    if (task.verb === "rename") input.select();
+    if (task.verb === "icon") loadEmojiNames().then(() => task?.verb === "icon" && render());
     selected = 0;
     results.scrollTop = 0; // a new list starts at its top
     return render();
@@ -363,6 +426,8 @@ async function run(item, newWindow = false) {
     if (item.kind === "pick-section") {
       await send("saveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, groupName: item.groupName, groupId: item.groupId });
     }
+    if (item.kind === "do-rename") await send("renameWorkspace", { wsId: data.currentWorkspace, name: item.name });
+    if (item.kind === "do-icon") await send("setWorkspaceIcon", { wsId: data.currentWorkspace, icon: item.icon });
     if (item.kind === "pick-keep") await send("saveWorkspace", { wsId: data.currentWorkspace, name: item.name, sectionId: item.sectionId });
     if (item.kind === "pick-how") {
       const wsId = await send("moveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, newWorkspace: task.ws.fresh ? task.ws.name : undefined, group: task.where.group, groupName: task.where.groupName });
@@ -382,6 +447,7 @@ async function run(item, newWindow = false) {
     results.replaceChildren(h("div", { class: "none error" }, err.message));
     return;
   }
+  if (item.kind === "do-icon" || item.kind === "do-rename") task = null;
   done(item);
 }
 
@@ -401,6 +467,11 @@ input.addEventListener("keydown", (e) => {
     selected = 0;
     results.scrollTop = 0; // a new list starts at its top
     return render();
+  }
+  if (task?.verb === "icon" && /^Arrow/.test(e.key) && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    selected = nextCell(choices(), selected, e.key);
+    return mark();
   }
   if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
     e.preventDefault();

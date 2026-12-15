@@ -182,3 +182,16 @@ body {
   text-align: center;
   color: var(--muted);
 }
+
+/* Choosing an icon: a grid in place of the list. */
+#results {
+  position: relative;
+}
+
+#results .emoji-grid {
+  --cell: 44px;
+}
+
+#results .emoji-set {
+  padding-left: 8px;
+}

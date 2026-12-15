@@ -1712,6 +1712,13 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     await page.locator(".emoji-input").fill("🦄");
     await page.keyboard.press("Enter");
     await until(async () => (await b.state()).workspaces[house].icon === "🦄", "a typed emoji to be saved");
+    // By name, from the keyboard.
+    await page.locator(".ws", { hasText: "House" }).locator(".ws-icon").click();
+    await page.keyboard.type("compass");
+    await page.locator(".emoji-grid button.picked", { hasText: "🧭" }).waitFor();
+    assert.equal(await page.locator(".emoji-caption").innerText(), "compass");
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.state()).workspaces[house].icon === "🧭", "the icon found by name to be saved");
     await page.locator(".ws", { hasText: "House" }).locator(".ws-icon").click();
     await page.locator(".emoji-top .btn", { hasText: "No icon" }).click();
     await until(async () => (await b.state()).workspaces[house].icon === "", "the icon to be removed");
@@ -1720,6 +1727,74 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     await b.call("renameWorkspace", { wsId: house, name: "🏠 Home" });
     state = await b.state();
     assert.deepEqual([state.workspaces[house].icon, state.workspaces[house].name], ["🏠", "Home"]);
+  });
+
+  await t.test("Open/Find sets, updates and removes the icon, and renames the workspace you are in", async () => {
+    const at = async () => (await b.state()).workspaces[docs];
+    const before = await at();
+    await b.call("setWorkspaceIcon", { wsId: docs, icon: "" });
+    const open = async (typed, expected) => {
+      const page = await b.context.newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+      await page.waitForSelector(".item");
+      await page.locator("#query").fill(typed);
+      await page.locator(".item.selected", { hasText: expected }).waitFor();
+      await page.keyboard.press("Enter");
+      return page;
+    };
+    let page = await open("set icon", "Set icon");
+    await page.locator("#chip", { hasText: "Set icon › Docs" }).waitFor();
+    await page.locator(".cell").nth(60).waitFor();
+    assert.equal(await page.locator(".item", { hasText: "Remove icon" }).count(), 0, "there is none to remove");
+    // The arrows go over the grid: along, and down to the row below.
+    const picked = () => page.evaluate(() => [...document.querySelectorAll(".cell")].findIndex((x) => x.classList.contains("picked")));
+    const box = () => page.locator(".cell.picked").boundingBox();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await picked(), 1);
+    const first = await box();
+    await page.keyboard.press("ArrowDown");
+    const below = await box();
+    assert.ok(below.y > first.y && Math.abs(below.x - first.x) < 2, "the one right below");
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await picked(), 1);
+    await page.locator("#query").fill("rocket");
+    await page.locator(".cell.picked", { hasText: "🚀" }).waitFor();
+    assert.match(await page.locator("#hints").innerText(), /rocket/);
+    await page.keyboard.press("Enter");
+    await until(async () => (await at()).icon === "🚀", "the icon to be set");
+
+    page = await open("set icon", "Update icon");
+    await page.locator("#query").fill("remove");
+    await page.locator(".item", { hasText: "Remove icon" }).click();
+    await until(async () => (await at()).icon === "", "the icon to be removed");
+
+    page = await open("rename", "Rename workspace");
+    assert.equal(await page.locator("#query").inputValue(), "Docs", "starting from the name it has");
+    assert.equal(await page.locator(".item").count(), 0, "nothing to do yet");
+    await page.keyboard.type("🧪 Papers"); // the old name is selected, so this replaces it
+    await page.locator(".item.selected", { hasText: "Rename to" }).waitFor();
+    await page.keyboard.press("Enter");
+    await until(async () => (await at()).name === "Papers", "the new name");
+    assert.equal((await at()).icon, "🧪");
+    await b.call("renameWorkspace", { wsId: docs, name: before.name });
+    await b.call("setWorkspaceIcon", { wsId: docs, icon: before.icon });
+
+    // On the new tab page you stay where you are.
+    page = await b.context.newPage();
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html`);
+    await page.waitForSelector(".card");
+    await page.locator("#query").fill("update icon");
+    await page.locator(".item.selected", { hasText: "Update icon" }).waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator("#query").fill("books");
+    await page.locator(".cell.picked", { hasText: "📚" }).waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator("#panel").waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#chip").isHidden(), true);
+    await until(async () => (await at()).icon === "📚", "the icon to be set from there");
+    await page.close();
+    assert.deepEqual(errors, []);
   });
 
   await t.test("names that carry an emoji from before are converted once", async () => {

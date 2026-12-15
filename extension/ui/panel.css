@@ -398,38 +398,22 @@ footer a {
 }
 
 .emoji-scroll {
-  max-height: min(300px, 55vh);
+  position: relative;
+  height: min(300px, 55vh); /* the same while searching, so that nothing jumps */
   overflow-y: auto;
 }
 
-.emoji-set {
-  padding: 8px 2px 3px;
+.emoji-caption {
+  min-height: 1.5em;
+  padding: 6px 2px 0;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
 }
 
-.emoji-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 32px);
-  gap: 2px;
-}
-
-.menu .emoji-grid button {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  font-size: 19px;
-  line-height: 32px;
+.emoji-none {
+  padding: 24px 8px;
+  color: var(--muted);
   text-align: center;
-  border-radius: 7px;
-}
-
-.menu .emoji-grid button.on {
-  background: var(--active);
-  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 /* The two rows of a split pair sit together. */

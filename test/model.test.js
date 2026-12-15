@@ -295,6 +295,24 @@ test("search matches addresses, and words spread over title and address", () => 
   assert.equal(foundByUrl("pull", { title: "Pull" }), false);
 });
 
+test("icons are found by name, by other words for them, and suggested for a workspace", async () => {
+  const { EMOJI, emojiChoices, emojiName, findEmoji, loadEmojiNames, suggestEmoji } = await import("../extension/ui/emoji.js");
+  assert.deepEqual(findEmoji("house"), [], "nothing before the names are read");
+  await loadEmojiNames();
+  assert.equal(findEmoji("house")[0], "🏠");
+  assert.ok(findEmoji("hou").includes("🏠"), "the start of a word is enough");
+  assert.ok(!findEmoji("ouse").includes("🏠"), "the middle of one is not");
+  assert.equal(findEmoji("portugal")[0], "🇵🇹", "also ones the grid doesn't offer");
+  assert.ok(findEmoji("invoice").includes("🧾"), "words workspaces are named with");
+  assert.deepEqual(findEmoji("red heart").slice(0, 1), ["❤️"], "every word has to fit");
+  assert.deepEqual(findEmoji("zzzz"), []);
+  assert.deepEqual(emojiChoices(" 🦄 ", ""), [{ name: "", items: ["🦄"] }], "a pasted one is the only choice");
+  assert.ok(suggestEmoji("Acme redesign").includes("🎨"));
+  assert.ok(suggestEmoji("Recipes").includes("🍳"));
+  assert.deepEqual(suggestEmoji("Globex"), []);
+  assert.deepEqual(EMOJI.flatMap((set) => set.items).filter((e) => !emojiName(e)), [], "every one offered has a name");
+});
+
 test("splitIcon takes a leading emoji off a name", () => {
   assert.deepEqual(splitIcon("🏠 House"), { icon: "🏠", name: "House" });
   assert.deepEqual(splitIcon("👨‍👩‍👧Family"), { icon: "👨‍👩‍👧", name: "Family" });

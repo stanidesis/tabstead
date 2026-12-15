@@ -643,7 +643,8 @@ setAnimals();
     done: (item) => {
       input.value = "";
       input.dispatchEvent(new Event("input"));
-      if (item.kind !== "command") leave();
+      // After a command, a new icon or a new name you are still here.
+      if (!["command", "do-icon", "do-rename"].includes(item.kind)) leave();
     },
     cancel: () => input.blur(),
     changed: ({ active }) => (panel.hidden = !active),

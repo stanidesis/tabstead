@@ -2,7 +2,7 @@
 // links, and the archived workspaces at the bottom.
 
 import { ago, debounce, favicon, h, send } from "./dom.js";
-import { EMOJI, firstEmoji } from "./emoji.js";
+import { emojiChoices, emojiName, loadEmojiNames, nextCell } from "./emoji.js";
 import { splitSide } from "../lib/model.js";
 
 const root = document.getElementById("root");
@@ -131,38 +131,75 @@ function showMenu(menu, anchor) {
   menu.style.left = Math.max(6, Math.min(box.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 6)) + "px";
 }
 
-// Pick a workspace's icon: a grid of emoji, or type / paste any other one.
+// Pick a workspace's icon: search by name, paste any emoji, or look through
+// the grid. The arrow keys move over it while the keyboard stays in the box.
 function openIconPicker(anchor, ws) {
   closeMenu();
+  let at = 0;
+  let cells = [];
   const choose = (icon) => {
     closeMenu();
     act("setWorkspaceIcon", { wsId: ws.id, icon });
   };
+  const mark = (scroll) => {
+    cells.forEach((el, i) => el.classList.toggle("picked", i === at));
+    if (scroll) cells[at]?.scrollIntoView({ block: "nearest" });
+    caption.textContent = cells[at] ? emojiName(cells[at].textContent) : "";
+  };
+  const fill = () => {
+    cells = [];
+    const sets = emojiChoices(input.value, ws.name);
+    scroller.replaceChildren(
+      ...sets.flatMap((set) => [
+        set.name ? h("div", { class: "emoji-set" }, set.name) : null,
+        h(
+          "div",
+          { class: "emoji-grid" },
+          set.items.map((emoji) => {
+            const i = cells.length;
+            const el = h("button", { class: emoji === ws.icon ? "on" : "", title: emojiName(emoji), tabIndex: -1, onclick: () => choose(emoji), onmousemove: () => i !== at && ((at = i), mark()) }, emoji);
+            cells.push(el);
+            return el;
+          })
+        ),
+      ]).filter(Boolean)
+    );
+    if (!cells.length) scroller.replaceChildren(h("div", { class: "emoji-none" }, "No icon by that name. You can paste any emoji."));
+    scroller.scrollTop = 0;
+    at = 0;
+    mark();
+  };
   const input = h("input", {
     type: "text",
     class: "emoji-input",
-    placeholder: "Or type / paste any emoji",
+    placeholder: "Search, or paste an emoji",
     spellcheck: false,
+    oninput: fill,
     onkeydown: (e) => {
       e.stopPropagation();
+      if (e.isComposing) return;
       if (e.key === "Escape") closeMenu();
-      if (e.key === "Enter" && firstEmoji(input.value)) choose(firstEmoji(input.value));
+      else if (e.key === "Enter" && cells[at]) choose(cells[at].textContent);
+      else if (/^Arrow/.test(e.key) && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        at = nextCell(cells, at, e.key);
+        mark(true);
+      }
     },
   });
+  const scroller = h("div", { class: "emoji-scroll" });
+  const caption = h("div", { class: "emoji-caption ellipsis" });
   const menu = h(
     "div",
     { class: "menu emoji-picker", onclick: (e) => e.stopPropagation() },
     h("div", { class: "emoji-top" }, input, ws.icon ? h("button", { class: "btn", onclick: () => choose("") }, "No icon") : null),
-    h(
-      "div",
-      { class: "emoji-scroll" },
-      EMOJI.map((set) => [
-        h("div", { class: "emoji-set" }, set.name),
-        h("div", { class: "emoji-grid" }, set.items.map((emoji) => h("button", { class: emoji === ws.icon ? "on" : "", onclick: () => choose(emoji) }, emoji))),
-      ])
-    )
+    scroller,
+    caption
   );
+  fill();
   showMenu(menu, anchor);
+  input.focus();
+  loadEmojiNames().then(() => menu.isConnected && fill());
 }
 
 document.addEventListener("click", closeMenu);

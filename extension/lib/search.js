@@ -32,7 +32,9 @@ export const bareUrl = (url) => (url || "").replace(/^[a-z][a-z0-9+.-]*:\/\//i, 
 const fieldsOf = (item) => [
   [item.title, 1],
   ...(item.also || []).map((name) => [name, 1]), // other names it goes by
-  [item.subtitle, 0.55],
+  // What a command says about itself names your tab or workspace: typing that
+  // name is not asking for the command.
+  [item.kind === "task" ? "" : item.subtitle, 0.55],
   [bareUrl(item.url), 0.6],
 ];
 

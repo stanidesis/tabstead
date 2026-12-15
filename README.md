@@ -8,7 +8,7 @@ Workspaces for Chrome, Brave and other Chromium browsers: a tab manager where ea
 
 TabStead is a personal project, built as a replacement for Workona (it can import a Workona export). It is not in the Chrome Web Store; you [install it from this repository](#install-the-extension), which takes about a minute. Your workspaces stay in your browser unless you set up your own sync server.
 
-**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Side panel by keyboard](#side-panel-by-keyboard) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
+**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Icons and names](#icons-and-names) · [Side panel by keyboard](#side-panel-by-keyboard) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
 
 ## Features
 
@@ -19,7 +19,7 @@ TabStead is a personal project, built as a replacement for Workona (it can impor
 A window holds one workspace, and switching swaps the window's tabs. The side panel lists them all.
 
 - **Sections** group workspaces. Drag to reorder.
-- **Icons**: give a workspace any emoji, by typing it in front of the name or picking one from its menu.
+- **Icons**: give a workspace any emoji, by typing it in front of the name or [searching for one](#icons-and-names).
 - **Saved links**: each workspace keeps its own links in named groups, separate from its open tabs.
 - **Tab groups and split views** are saved with the workspace and come back with it: a group's name, colour and collapsed state, and which two tabs were side by side. (A split's divider comes back in the middle; the browser doesn't tell extensions where it was.)
 - **Archive** puts a workspace away with its tabs and links, until you restore it.
@@ -66,6 +66,12 @@ Type the start of an engine's name, press `Tab`, and type your query. Or use its
 **Move tab** sends the tab you are on to another workspace, into a tab group if you like, and asks whether to go along. **Save tab** keeps it as a saved link, with the workspace you are in listed first. Type a name that doesn't exist yet to make a new workspace or group on the spot. `⌫` goes back a step.
 
 <img src="docs/screenshots/find-move.gif" alt="Moving a tab to another workspace without touching the mouse" width="620" />
+
+### Icons and names
+
+**Set icon** (or **Update icon**) and **Rename workspace** work on the workspace you are in. Search about 1,900 emoji by name or by what they go with ("invoice", "recipes", "travel"), move over them with the arrow keys, or paste one. A few that fit the workspace's name are offered first. The side panel has the same picker: click a workspace's icon, or use its menu.
+
+<img src="docs/screenshots/find-icon.gif" alt="Choosing a workspace's icon by searching for “paint”" width="620" />
 
 ### Side panel by keyboard
 
@@ -211,7 +217,7 @@ npm install && npx playwright install chromium
 npm run test:browser   # loads the extension into Chromium: switching, Open/Find, two-browser sync
 ```
 
-`node scripts/screenshots.mjs` retakes every picture in this README, from the real extension with made-up data (needs ffmpeg for the GIFs).
+`node scripts/make-emoji.mjs` rebuilds the list of emoji names (from [emojibase](https://emojibase.dev/), MIT). `node scripts/screenshots.mjs` retakes every picture in this README, from the real extension with made-up data (needs ffmpeg for the GIFs).
 
 ## Contributing
 

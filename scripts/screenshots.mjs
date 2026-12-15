@@ -198,6 +198,16 @@ await film.key("Enter", 1.2);
 await film.key("Enter", 1.4);
 await film.key("ArrowDown", 2);
 film.done();
+await clear();
+
+await size(palette, 760, 532);
+film = recorder(palette, "find-icon", 760);
+await film.snap(0.6);
+await film.type("icon", 1.2);
+await film.key("Enter", 1.8);
+for (const key of ["ArrowDown", "ArrowRight", "ArrowRight", "ArrowDown"]) await film.key(key, 0.4);
+await film.type("paint", 2.2);
+film.done();
 await palette.close();
 
 // ---- side panel ----
