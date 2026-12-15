@@ -2,37 +2,122 @@
 
 # TabStead
 
-Workspaces for Chrome, Brave and other Chromium browsers: a tab manager where each window holds one workspace, with a quick finder, tab suspension, saved links, and optional sync through a server you run yourself. No account, no cloud service, no tracking.
+Workspaces for Chrome, Brave and other Chromium browsers: a tab manager where each window holds one workspace, with a quick finder, tab suspension, saved links, and optional sync through a server you run yourself. No account, no cloud service, no tracking. Also, farm animals.
 
 ![The new tab page: the finder, recent workspaces, and farm animals wandering over them](docs/screenshots/newtab.png)
 
-<p>
-  <img src="docs/screenshots/panel.png" alt="The side panel: workspaces in sections, with tabs and saved links" width="270" />
-  <img src="docs/screenshots/palette-find.png" alt="Open/Find: workspaces first, then tabs, saved links and bookmarks" width="560" />
-</p>
+TabStead is a personal project, built as a replacement for Workona (it can import a Workona export). It is not in the Chrome Web Store; you [install it from this repository](#install-the-extension), which takes about a minute. Your workspaces stay in your browser unless you set up your own sync server.
 
-TabStead is a personal project, built as a replacement for Workona (it can import a Workona export). It is not in the Chrome Web Store; you install it from this repository, which takes about a minute. Everything stays in your browser unless you set up your own sync server.
+**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Side panel by keyboard](#side-panel-by-keyboard) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
 
 ## Features
 
-- **Workspaces**: a window holds one workspace; switching swaps the window's tabs. Every tab but the one you land on comes back asleep: it is unloaded the moment its address is known, before its page runs, and shows its saved title and a sleeping icon. It loads when you click it.
-- **Unsaved windows**: a window you just start browsing in gets an unsaved workspace under a made-up name ("🍎 Unsaved · Mossy Orchard" in the window's title), listed under Unsaved in the side panel. It stays on this browser and isn't synced. **Save workspace** (side panel, or Open/Find) gives it a name and a section. Quit the browser and it is still there next time; close its window yourself and it is thrown away.
-- **Icons**: every workspace can have an emoji as its icon. Type one in front of the name, or pick one from the workspace's menu or by clicking the icon. Uses the system's own emoji. Names that already start with an emoji are converted.
-- **Tab groups**: the browser's own tab groups are saved with the workspace (name, colour, collapsed or not), come back when you switch to it, and sync.
-- **Split views**: two tabs shown side by side are saved as a pair with the workspace, come back as a pair when you switch to it, and sync. The divider comes back in the middle (the browser doesn't tell extensions where it was).
-- **Saved links**: each workspace has its own list of links in named groups, separate from its open tabs. Save the current tab or type an address; a link opens as a tab in its workspace.
-- **Archive**: archive a workspace to put it away with its tabs and links; restore it later from the Archived list at the bottom of the side panel.
-- **Import from Workona**: Settings → Import from Workona takes Workona's JSON export and brings over sections, workspaces, tabs, resources (as saved links) and archived workspaces.
-- **Side panel**: workspaces grouped into sections. Drag to reorder, expand a workspace to see its tabs.
-- **Open / Find** (`⌘⇧2`, changeable, can be made global): jump to any workspace or tab, open an address, or search. Type the start of a search engine's name and press `Tab` (`eBa` → `Tab` → query), or use its keyword (`eb vintage lamp`).
-- **Bookmarks in Open / Find**: results are ordered workspaces first, then tabs and saved links, with your bookmarks last, each labelled (Open tab, Closed tab, Saved link, Bookmark; a bookmarked page that is open shows both and choosing it goes to the tab). “Bookmarks” is itself a result, found by typing any part of the word and ranked with everything else; choose it (`↵` or `Tab`) to search only what you have kept: the browser's bookmarks and the links saved in your workspaces. Search also looks at addresses, not just titles, and shows the address when that is what matched. `⌘↵` / `Ctrl+↵` (or `⇧↵`) opens the choice in a new window; a workspace that is already open is switched to instead.
-- **Move tab / Save tab**: in Open / Find, “Move tab” sends the tab you are on to another workspace and “Save tab” keeps it as a saved link in one. Both work from the keyboard: pick the workspace, then a section in it (a saved-links section for Save, a tab group or none for Move), or type a name to make a new one. Both name the tab they act on. A move ends by asking “Move only” or “Move and switch”, which takes you to that workspace, on the tab you moved. `⌫` goes back a step.
-- **Recently closed**: Open/Find also looks through pages you were on in the last 30 days (the browser's recently closed list and its history). They come after everything else, dimmed and marked "Recently closed", and only if the page isn't open, bookmarked or kept in a workspace. This is read from the browser when you search; TabStead doesn't store or sync it.
-- **Weather** (off by default): Settings → Weather on the new tab page. Pick your city and the farm gets its real weather (clouds, rain, snow, fog, thunder, wind), with the animals feeling it (hats and scarves below 30 °F or in snow, shivering, shaking off the rain, sweating from 86 °F, jumping at thunder), and with the sun and moon where they are over that city, and a small forecast on a wooden sign in the top right corner. Comes from [Open-Meteo](https://open-meteo.com/) (free for non-commercial use, CC BY 4.0), which is sent the city name you look up and then its position rounded to about 10 km, about every half hour while new tab pages are in use. Nothing is sent while it is off. `newtab.html?weather=75` shows any WMO weather code (add `&temp=34` for a temperature in °C).
-- **New tab page**: the TabStead logo, the finder below it, your most recently used workspaces below it (tab and saved-link counts, and whether each is open here or in another window), on the icon's farm scene, under a sky that follows the real one: the sun crosses it through the day about where it is for you, with dawn, daylight, dusk, and stars and the moon in its phase at night. Your place is guessed from the computer's time zone (no location permission, nothing looked up), which is good to about half an hour. Farm animals drop in, walk along the search box and cards, step off onto whatever is below, and wander the field; they graze, nap, hop and look at you, and you can pick one up. Double-click one for a young one of its kind, which grows up; each animal wears one of 120 skins (coat, marking, something worn). "Hide animals" in the corner turns them off.
-- **Tab suspension**: tabs you haven't looked at for a while are unloaded automatically. A tab TabStead unloads gets a dimmed icon with a small moon so you can see it is asleep; its own icon returns when it loads. (This is why the extension asks for access to all sites: it sets the icon in the page just before unloading it.)
-- **Window names**: each window is named after its workspace (macOS, needs the helper below).
-- **Sync**: optional. Username + password against your own server; changes made in two browsers are merged.
+### Workspaces
+
+<img align="right" src="docs/screenshots/panel.png" alt="The side panel: workspaces in sections, one expanded to its tabs and saved links" width="300" />
+
+A window holds one workspace, and switching swaps the window's tabs. The side panel lists them all.
+
+- **Sections** group workspaces. Drag to reorder.
+- **Icons**: give a workspace any emoji, by typing it in front of the name or picking one from its menu.
+- **Saved links**: each workspace keeps its own links in named groups, separate from its open tabs.
+- **Tab groups and split views** are saved with the workspace and come back with it: a group's name, colour and collapsed state, and which two tabs were side by side. (A split's divider comes back in the middle; the browser doesn't tell extensions where it was.)
+- **Archive** puts a workspace away with its tabs and links, until you restore it.
+- **The dot** is filled when a workspace is open somewhere, hollow when it is closed.
+
+<br clear="right" />
+
+### Unsaved windows
+
+Any window you just start browsing in is kept too, as an unsaved workspace with a made-up name (its title reads like "🍎 Unsaved · Mossy Orchard" if you use the [window name helper](#install-the-extension)). Quit the browser and it is still there next time. Close its window yourself and it is thrown away. **Save workspace**, here or in Open / Find, gives it a name and a section. Unsaved workspaces stay on this browser and aren't synced.
+
+<p>
+  <img src="docs/screenshots/unsaved.png" alt="The side panel in an unsaved window, offering to save it" width="340" />
+  <img src="docs/screenshots/unsaved-save.png" alt="Naming the workspace and choosing its section" width="340" />
+</p>
+
+### Open / Find
+
+Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, saved links, bookmarks and pages you closed lately, opens addresses, and searches the web.
+
+<img src="docs/screenshots/find.png" alt="Results for “acme”: the workspace, its open tabs, saved links, a bookmark, and a recently closed page" width="620" />
+
+- An exact name always comes first. Then workspaces, open tabs, closed tabs and saved links, and bookmarks. Each row says what it is.
+- Addresses are searched too, not only titles.
+- **Recently closed** pages come last, dimmed, and only if they aren't open, bookmarked or saved anywhere. They are read from the browser's own history (the last 30 days) when you open Open / Find; TabStead doesn't store or sync them.
+- **Archived** results wait behind one row at the end, such as "4 archived results".
+- `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
+- The shortcut can be changed, and made to work while another app is in front.
+
+### Look inside a workspace
+
+`Tab` on a workspace narrows the search to its tabs and saved links. `Tab` on **Bookmarks** does the same for everything you have kept: the browser's bookmarks and all saved links.
+
+<img src="docs/screenshots/find-workspace.gif" alt="Typing “acme”, pressing Tab, then searching only that workspace" width="620" />
+
+### Search engines
+
+Type the start of an engine's name, press `Tab`, and type your query. Or use its keyword: `eb vintage lamp`. Twelve engines are set up, and you can add your own in Settings.
+
+<img src="docs/screenshots/find-engine.gif" alt="Typing “eba”, pressing Tab, then searching eBay for “vintage lamp”" width="620" />
+
+### Move and save tabs
+
+**Move tab** sends the tab you are on to another workspace, into a tab group if you like, and asks whether to go along. **Save tab** keeps it as a saved link, with the workspace you are in listed first. Type a name that doesn't exist yet to make a new group. `⌫` goes back a step.
+
+<img src="docs/screenshots/find-move.gif" alt="Moving a tab to another workspace without touching the mouse" width="620" />
+
+### Side panel by keyboard
+
+<img align="right" src="docs/screenshots/panel-keys.gif" alt="Walking through the side panel with the arrow keys, then filtering it" width="300" />
+
+| Key | What it does |
+| --- | --- |
+| `↑` `↓` | Walk through workspaces, tabs and links, also from the filter box |
+| `→` `←` | Expand or collapse a workspace |
+| `↵` | Open it: an open tab is switched to, a link opens in this window |
+| `⌘↵` / `Ctrl+↵` | Open it in a new window |
+| `Esc` | Let go of the row, then clear the filter |
+
+The filter box searches workspaces, tabs and links at once.
+
+<br clear="right" />
+
+### Sleeping tabs
+
+Tabs you haven't looked at for 30 minutes (changeable) are unloaded to free memory. They stay in the tab strip with a dimmed icon and a small moon, as in the side panel picture above, and load again when you click them. Switching workspaces brings tabs back asleep too, all but the one you land on, so a big workspace opens quickly.
+
+Tabs playing sound are left alone, and so are pinned tabs unless you say otherwise, and any site you list. **Suspend other tabs** in Open / Find does it right away.
+
+### New tab page
+
+The finder, your recent workspaces, and a farm under a sky that follows the real one: the sun where it is for you, dusk and dawn, stars, and the moon in its current phase. Your place is guessed from the computer's time zone; nothing is looked up.
+
+The animals walk along the search box and the cards, graze, nap, and look at you. Pick one up and drop it somewhere. Double-click one for a young one of its kind, which grows up. Each wears one of 120 skins. **Hide animals** in the corner sends them away.
+
+<img src="docs/screenshots/animals.gif" alt="Animals in knitted hats and scarves on the search box, in the snow" width="700" />
+
+### Weather
+
+Off by default. Turn it on in Settings, pick your city, and the farm gets its real weather, with a small forecast on a wooden sign.
+
+| Snow | Thunderstorm | Clear night |
+| --- | --- | --- |
+| ![The farm in snow](docs/screenshots/weather-snow.png) | ![The farm in a thunderstorm](docs/screenshots/weather-storm.png) | ![The farm on a clear night](docs/screenshots/weather-night.png) |
+
+The animals feel it: hats and scarves below 30 °F or in snow, shivering in the cold, shaking off the rain, sweating from 86 °F, and jumping at thunder.
+
+The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-commercial use, CC BY 4.0). It is sent the city name you look up, then that city's position rounded to about 10 km, about every half hour while new tab pages are in use. Nothing is sent while the weather is off. To try any weather, add a WMO code and a temperature in °C to the page's address: `newtab.html?weather=75&temp=-4`.
+
+### And the rest
+
+| Feature | What it does |
+| --- | --- |
+| **Sync** | Optional, through [your own server](#run-the-server), with a username and password. Changes made in two browsers are merged. |
+| **Import from Workona** | Takes Workona's JSON export: sections, workspaces, tabs, resources (as saved links) and archived workspaces. Notes and tasks are not brought over. |
+| **Window names** | Names each window after its workspace (macOS, needs a small helper). |
+| **Backup** | Settings → Backup downloads everything as JSON. |
+| **Light and dark** | Follows the system. |
 
 ## Install the extension
 
@@ -40,13 +125,22 @@ Needs Chrome 121 or newer, or a browser built on it (Brave, Edge, Vivaldi, Arc).
 
 1. Get the code: `git clone https://github.com/stanidesis/tabstead.git`, or **Code → Download ZIP** on GitHub and unpack it.
 2. Open `chrome://extensions` (`brave://extensions`, `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick the `extension/` folder.
-3. Click the TabStead toolbar button to open the side panel. In a window with tabs, use **Save as workspace**.
+3. Click the TabStead toolbar button to open the side panel. In a window with tabs, use **Save workspace**.
 4. Shortcuts are at `chrome://extensions/shortcuts`. Set Open/Find to **Global** to use it from other apps.
 5. Optional, macOS only: `sh install.sh` registers a small helper that names each window after its workspace. Everything else works without it.
 
 To update, `git pull` (or download again) and press the reload button on the extension's card.
 
-The extension asks for access to all sites. It uses that for one thing: giving a tab a sleeping icon and its saved title just before unloading it. It sends nothing anywhere except to the sync server you configure, if you configure one.
+### What it asks for, and why
+
+| Permission | Used for |
+| --- | --- |
+| Access to all sites | Giving a tab a sleeping icon and its saved title just before unloading it |
+| Bookmarks, history, recently closed tabs | Finding them in Open / Find. Read when you open it, never stored or synced |
+| Tabs, tab groups | Workspaces |
+| Native messaging | The optional macOS window name helper |
+
+It sends nothing anywhere except to the sync server you configure, if you configure one, and to Open-Meteo if you turn on the weather. Web searches go to the engine you pick, like any other.
 
 ## Run the server
 
@@ -103,7 +197,7 @@ The workflow needs two repository secrets, `DOCKERHUB_USERNAME` and `DOCKERHUB_T
 | `extension/lib/workspaces.js` | Window ↔ workspace: snapshot, switch, apply remote changes |
 | `extension/lib/sync.js` | Pull, merge, push |
 | `extension/lib/model.js`, `search.js` | Pure logic (tab merging, layout, ranking) |
-| `extension/ui/` | Side panel, Open/Find window, settings |
+| `extension/ui/` | Side panel, Open/Find window, new tab page, settings |
 | `server/server.js` | Sync server: accounts, tokens, newest-version-wins record store |
 | `native-host/host.py` | Sets a window's name through AppleScript |
 
@@ -116,6 +210,8 @@ npm test               # logic and server
 npm install && npx playwright install chromium
 npm run test:browser   # loads the extension into Chromium: switching, Open/Find, two-browser sync
 ```
+
+`node scripts/screenshots.mjs` retakes every picture in this README, from the real extension with made-up data (needs ffmpeg for the GIFs).
 
 ## Contributing
 
