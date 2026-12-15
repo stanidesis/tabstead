@@ -402,6 +402,14 @@ test("weather: the service's answer becomes what the page draws", async () => {
   assert.equal(conditionsFor(12345).kind, "cloudy", "a code we don't know");
   assert.deepEqual([degrees(0, "f"), degrees(21.4, "c"), degrees(-0.3, "c"), degrees(undefined, "c")], ["32°", "21°", "0°", "–"]);
   assert.deepEqual([unitsFor("US"), unitsFor("FR")], ["f", "c"]);
+  const { feelOf } = await import("../extension/lib/weather.js");
+  const feel = (kind, temp) => Object.entries(feelOf({ kind, temp, wind: 5 })).filter(([, yes]) => yes).map(([name]) => name);
+  assert.deepEqual(feel("clear", -1), ["cold"], "30.2 °F: no hats yet");
+  assert.deepEqual(feel("clear", -1.2), ["bundled", "cold"], "29.8 °F");
+  assert.deepEqual(feel("snow", 1), ["bundled", "cold", "snowy"], "snow means hats whatever the temperature");
+  assert.deepEqual(feel("rain", 15), ["wet"]);
+  assert.deepEqual(feel("clear", 31), ["hot"]);
+  assert.ok(Object.values(feelOf(null)).every((x) => !x), "weather off");
   const look = lookFor(40);
   assert.equal(underCloud(look, 0), look, "a clear sky is left as it is");
   assert.notDeepEqual(underCloud(look, 1).sky, look.sky);

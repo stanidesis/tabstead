@@ -4,6 +4,7 @@ import { debounce, h, send } from "./dom.js";
 import { createFinder } from "./finder.js";
 import { startAnimals } from "./animals.js";
 import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
+import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -47,7 +48,7 @@ function now() {
 let sky = skyAt(now(), timeZone);
 
 // The real weather, if it was turned on in Settings: { place, units, forecast }.
-let weather = asked.get("weather") ? sampleWeather(asked.get("weather")) : null;
+let weather = asked.get("weather") ? sampleWeather(asked.get("weather"), asked.get("temp")) : null;
 // How hard the wind blows across the page, -1 (to the left) … 1. You look
 // towards the equator, so in the northern half of the world a west wind
 // comes from the right.
@@ -422,6 +423,9 @@ function drawWeather() {
   document.documentElement.toggleAttribute("data-snow", !!weather?.forecast.snowLying && sky.sun.altitude > 4);
   document.documentElement.dataset.weather = weather?.forecast.kind || "";
   drawFall(fall, weather?.forecast, windAcross());
+  // The animals dress for it, and feel it.
+  const feel = feelOf(weather?.forecast);
+  for (const name of ["bundled", "snowy", "windy"]) fall.parentElement.classList.toggle(name, feel[name]);
   clipFall();
 }
 
@@ -506,7 +510,10 @@ const stillPage = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 (function nextBolt() {
   setTimeout(() => {
-    if (weather?.forecast.kind === "storm" && !document.hidden && !stillPage) lightning(birdLayer);
+    if (weather?.forecast.kind === "storm" && !document.hidden && !stillPage) {
+      lightning(birdLayer);
+      farm?.startle();
+    }
     nextBolt();
   }, (9 + Math.random() * 16) * 1000);
 })();
@@ -581,6 +588,7 @@ function setAnimals() {
     count: Math.max(4, Math.min(8, Math.round(innerWidth / 240))),
     still: matchMedia("(prefers-reduced-motion: reduce)").matches,
     sleepy: () => sky.name === "night",
+    feel: () => feelOf(weather?.forecast),
   });
   globalThis.farm = farm;
 }

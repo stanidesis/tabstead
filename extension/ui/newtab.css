@@ -510,6 +510,135 @@ footer button:hover {
   transform: rotate(5deg);
 }
 
+/* ---- the weather ---- */
+.animal .winter,
+.animal .sweating,
+.animal .breath,
+.animal .spray {
+  display: none;
+}
+/* Hats and scarves; a bell, bow or flower is put away meanwhile. */
+.bundled .winter {
+  display: inline;
+}
+.bundled .fairwear {
+  display: none;
+}
+.animal .scarf-end,
+.animal .bead,
+.animal .puff {
+  transform-box: fill-box;
+}
+.animal .scarf-end {
+  transform-origin: 70% 0;
+}
+.windy .scarf-end {
+  animation: flutter 0.5s ease-in-out infinite alternate;
+}
+@keyframes flutter {
+  from { transform: rotate(16deg); }
+  to { transform: rotate(52deg); }
+}
+.animal .bead {
+  fill: #8fd3f2;
+  stroke: #1c0e24;
+  stroke-width: 1;
+}
+
+/* shivering, with its breath showing */
+.animal[data-state="shiver"] .whole {
+  animation: shiver 0.11s linear infinite;
+}
+.animal[data-state="shiver"] .eye {
+  animation: none;
+  transform: scaleY(0.35);
+}
+.animal[data-state="shiver"] .head {
+  transform: translateY(2px);
+}
+.animal[data-state="shiver"] .breath {
+  display: inline;
+}
+.animal .puff {
+  fill: #fff;
+  stroke: rgba(28, 14, 36, 0.35);
+  stroke-width: 0.7;
+  opacity: 0;
+  animation: puff 1s ease-out var(--late) infinite;
+}
+@keyframes shiver {
+  0%, 100% { transform: translateX(-0.9px); }
+  50% { transform: translateX(0.9px); }
+}
+@keyframes puff {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  30% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(12px, -7px) scale(1.7); }
+}
+
+/* shaking off the rain, or the snow */
+.animal[data-state="shake"] .whole {
+  animation: shakeoff 0.16s ease-in-out infinite;
+}
+.animal[data-state="shake"] .head {
+  animation: shakehead 0.16s ease-in-out -0.05s infinite;
+}
+.animal[data-state="shake"] .eye {
+  animation: none;
+  transform: scaleY(0.12);
+}
+.animal[data-state="shake"] .spray {
+  display: inline;
+}
+.animal .spray .bead {
+  opacity: 0;
+  animation: fling 0.48s ease-out var(--late) infinite;
+}
+.snowy .spray .bead {
+  fill: #fff;
+}
+@keyframes shakeoff {
+  0%, 100% { transform: rotate(-5deg) scaleX(1.04); }
+  50% { transform: rotate(5deg) scaleX(0.97); }
+}
+@keyframes shakehead {
+  0%, 100% { transform: rotate(13deg); }
+  50% { transform: rotate(-13deg); }
+}
+@keyframes fling {
+  0% { opacity: 0; transform: translate(calc(var(--dx) * 0.4), calc(var(--dy) * 0.4)) scale(0.6); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1); }
+}
+
+/* too hot: drooping, puffing, sweat running down */
+.animal[data-state="swelter"] .whole {
+  animation: puffing 0.7s ease-in-out infinite alternate;
+}
+.animal[data-state="swelter"] .head {
+  transform: rotate(9deg) translateY(2px);
+}
+.animal[data-state="swelter"] .eye {
+  animation: none;
+  transform: scaleY(0.5);
+}
+.animal[data-state="swelter"] .sweating {
+  display: inline;
+}
+.animal .sweating .bead {
+  opacity: 0;
+  animation: trickle 1.35s ease-in var(--late) infinite;
+}
+@keyframes puffing {
+  from { transform: scale(1, 1); }
+  to { transform: scale(1.03, 0.95); }
+}
+@keyframes trickle {
+  0% { opacity: 0; transform: scale(0.4); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: translateY(15px); }
+}
+
 /* the rancher */
 .animal.rancher {
   width: calc(48px * var(--scale, 1));

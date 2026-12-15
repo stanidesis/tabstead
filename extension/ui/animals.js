@@ -8,6 +8,10 @@
 // animals, which bolt for the edges of the page, the faster the nearer he
 // gets. With the field empty he tires and goes back in, and they creep back.
 //
+// They feel the weather, if the page says what it is (feel()): in the cold
+// they wear hats and scarves and shiver, in the rain they shake themselves
+// dry, in the heat they sweat, and thunder makes them jump.
+//
 // The page marks elements animals may stand on with `data-perch`, and gives
 // the shape of the ground as a function of x.
 
@@ -96,6 +100,39 @@ function light(hex) {
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.45;
 }
 
+// A hat and scarf for the cold. Which ones goes by the skin, so an animal has
+// its own and keeps them. [main colour, trim]
+const WOOLS = [["#e2522f", "#fff4e2"], ["#2f7fb8", "#ffd35a"], ["#4f9a3d", "#fff4e2"], ["#8a2f78", "#ffb7d0"], ["#ffb23e", "#8a2f55"], ["#3a9c96", "#fff4e2"]];
+function woollens(kind, skin, hy, o) {
+  let n = 0;
+  for (const ch of kind + skin) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) >>> 0; // neighbouring skins, different wool
+  n = (n ^ (n >>> 12)) >>> 0;
+  const [main, trim] = WOOLS[n % WOOLS.length];
+  const style = (n >>> 8) % 3; // striped, plain with a patch, or with ear flaps
+  const dome = `M41.6 ${hy - 6.5} q0.4 -12.5 8.4 -12.5 q8 0 8.4 12.5 z`;
+  const flaps = style === 2 ? `<path d="M37.6 ${hy - 7} h4.6 v9.5 q-2.6 3 -4.6 0 z M57.8 ${hy - 7} h4.6 v9.5 q-2 3 -4.6 0 z" fill="${main}" ${o}/>` : "";
+  const pattern = style === 0
+    ? `<path d="M42.8 ${hy - 12.6} q7.2 -2.6 14.4 0" fill="none" stroke="${trim}" stroke-width="2.6"/>`
+    : style === 1
+      ? `<path d="M46 ${hy - 12} l2 -2 l2 2 l2 -2 l2 2" fill="none" stroke="${trim}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`
+      : "";
+  return {
+    // Round the neck, with an end hanging down that flies in the wind.
+    scarf: `<g class="winter"><g class="scarf-end"><path d="M42 ${hy + 9} q-4 5 -2.4 13.5 l6 0.6 q-0.6 -7 2 -12 z" fill="${main}" ${o}/><path d="M39.5 ${hy + 18.4} l6 0.7" stroke="${trim}" stroke-width="2"/></g>
+      <path d="M41 ${hy + 7} q9 7 18 0" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M41 ${hy + 7} q9 7 18 0" fill="none" stroke="${main}" stroke-width="5" stroke-linecap="round"/><path d="M44.2 ${hy + 6.8} l-1.4 4.2 M56 ${hy + 6.8} l1.2 4" stroke="${trim}" stroke-width="1.8"/></g>`,
+    hat: `<g class="winter">${flaps}<path d="${dome}" fill="${main}" ${o}/>${pattern}<rect x="40" y="${hy - 9.6}" width="20" height="5" rx="2.5" fill="${trim}" ${o}/><circle cx="50" cy="${hy - 20}" r="3.5" fill="${trim}" ${o}/></g>`,
+  };
+}
+
+// Shown only while the animal does the thing (see newtab.css): what flies off
+// as it shakes itself, sweat, and breath in cold air.
+const SPRAY = [[-30, -20], [-21, -33], [-7, -40], [9, -41], [23, -33], [32, -18], [-35, -5], [36, -3]]
+  .map(([dx, dy], i) => `<path class="bead" style="--dx:${dx}px;--dy:${dy}px;--late:${((i * 3) % 5) * 0.06}s" d="M32 24 q4.4 5.6 0 8 q-4.4 -2.4 0 -8 z"/>`)
+  .join("");
+const sweat = (hy) => [[39.5, hy - 9, 0], [60.5, hy - 8, 0.45], [45, hy - 13, 0.9]].map(([x, y, late]) => `<path class="bead" style="--late:${late}s" d="M${x} ${y} q5 6.4 0 8.6 q-5 -2.2 0 -8.6 z"/>`).join("");
+const breath = (hy) => [[59, 3, 0], [62, 2.4, 0.5]].map(([x, r, late]) => `<circle class="puff" style="--late:${late}s" cx="${x}" cy="${hy + 5}" r="${r}"/>`).join("");
+
 export function draw(kind, skin = "0-plain-nothing") {
   const [coat, marking, wear] = skin.split("-");
   const s = { ...SPECIES[kind], ...COATS[kind][Number(coat)] };
@@ -160,11 +197,13 @@ export function draw(kind, skin = "0-plain-nothing") {
     flower: `${petals}<circle cx="58.5" cy="${hy - 8}" r="1.7" fill="#ffb23e" ${o} stroke-width="0.9"/>`,
     tag: `<rect x="36.2" y="${hy - 2.5}" width="4.4" height="5.6" rx="1.2" fill="#ffb23e" ${o} stroke-width="1.1"/>`,
   }[wear] || "";
+  const wool = woollens(kind, skin, hy, o);
   const eye = (x) =>
     `<g class="eye"><circle cx="${x}" cy="${hy - 1.5}" r="2.6" fill="#fff" ${o} stroke-width="1"/><circle class="pupil" cx="${x}" cy="${hy - 1.5}" r="1.5" fill="${INK}"/></g>`;
 
   return `<svg xmlns="${NS}" viewBox="0 0 64 56" width="64" height="56" aria-hidden="true">
     <defs><clipPath id="b-${kind}"><ellipse cx="30" cy="${by}" rx="19.5" ry="13.5"/></clipPath></defs>
+    <g class="spray">${SPRAY}</g>
     <g class="whole">
       ${leg(16, "l2", far)}${leg(37, "l1", far)}
       <g class="tail">${tail}</g>
@@ -176,9 +215,11 @@ export function draw(kind, skin = "0-plain-nothing") {
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="${s.spots}"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${eye(46)}${eye(54)}
-        ${neck}${muzzle}${extras}${worn}
+        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"}">${worn}</g>${wool.hat}
+        <g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>
       </g>
     </g>
+
   </svg>`;
 }
 
@@ -227,13 +268,14 @@ const H = 56;
 // groundY(x): the y of the field's surface at x.
 // grounds: instead of groundY, several fields one behind the other, furthest
 //   first: [{ y(x), scale }]. Animals on a further one are drawn smaller.
+// feel: what the weather is like for them, see feelOf() in lib/weather.js.
 // near: how big an animal is up on the page's boxes and in your hand.
 // count: how many animals to keep around. still: no movement at all.
 //
 // Things standing on a field (a fence, a tree) can be put in the same layer
 // to have that field's animals walk behind them: animals are at z-index
 // 2 × field + 1, so such things go at 2 × field + 2.
-export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, still = false, sleepy = () => false }) {
+export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, still = false, sleepy = () => false, feel = () => ({}) }) {
   const planes = grounds?.length ? grounds : [{ y: groundY, scale: 1 }];
   const FRONT = planes.length - 1;
   const zOf = (plane) => 2 * plane + 1;
@@ -408,7 +450,34 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     setState(a, "land", 0.28);
   }
 
+  // Now and then an animal does something about the weather.
+  function minds(a) {
+    const { cold, hot, wet, snowy } = feel();
+    const doings = [cold && "shiver", (wet || snowy) && "shake", hot && "swelter"].filter(Boolean);
+    if (!doings.length || Math.random() > 0.17) return false;
+    const doing = pick(doings);
+    const [seconds, word] = { shiver: [rand(1.4, 2.6), "brrr"], shake: [0.95, ""], swelter: [rand(3, 5.5), "phew"] }[doing];
+    setState(a, doing, seconds);
+    if (word && Math.random() < 0.4) say(a, word);
+    return true;
+  }
+
+  // Thunder: most of them jump, those asleep too.
+  function startle() {
+    if (still) return;
+    for (const a of animals) {
+      if (["fall", "held", "flee", "creep", "leave"].includes(a.state) || a.creepTo != null || Math.random() < 0.3) continue;
+      a.perch = null;
+      a.onGround = false;
+      a.vx = 0;
+      a.vy = -rand(170, 270);
+      setState(a, "fall");
+      say(a, "!");
+    }
+  }
+
   function decide(a) {
+    if (minds(a)) return;
     if (sleepy() && Math.random() < 0.4) return setState(a, "nap", rand(9, 22)); // it's night
     const roll = Math.random();
     if (roll < 0.24) return setState(a, "graze", rand(2.5, 6));
@@ -794,6 +863,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     fled,
     breed,
     chase,
+    startle,
     get rancher() {
       return rancher;
     },

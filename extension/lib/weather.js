@@ -59,6 +59,21 @@ export function readForecast(json) {
   };
 }
 
+// What it is like for an animal out in it.
+export function feelOf(forecast) {
+  if (!forecast) return { bundled: false, cold: false, hot: false, wet: false, snowy: false, windy: false };
+  const { kind, temp, wind } = forecast;
+  const snowy = kind === "snow";
+  return {
+    bundled: snowy || temp < (30 - 32) / 1.8, // hats and scarves: below 30 °F, or snow
+    cold: snowy || temp <= 2,
+    hot: temp >= 30, // 86 °F
+    wet: kind === "drizzle" || kind === "rain" || kind === "storm",
+    snowy,
+    windy: wind >= 25,
+  };
+}
+
 export function degrees(celsius, units) {
   if (typeof celsius !== "number") return "–";
   return `${Math.round(units === "f" ? celsius * 1.8 + 32 : celsius) || 0}°`;

@@ -124,7 +124,8 @@ export function lightning(el) {
 }
 
 // A made-up forecast, for trying the page out: newtab.html?weather=75 (a WMO code).
-export function sampleWeather(code) {
+// `temp` (°C) is optional: newtab.html?weather=0&temp=34
+export function sampleWeather(code, temp) {
   const found = conditionsFor(Number(code));
   const cold = found.kind === "snow";
   const day = (i) => new Date(Date.now() + i * 86_400_000).toISOString().slice(0, 10);
@@ -133,7 +134,7 @@ export function sampleWeather(code) {
     units: "c",
     forecast: {
       ...found,
-      temp: cold ? -2 : 14,
+      temp: temp ? Number(temp) : cold ? -2 : 14,
       cloud: { clear: 0.1, partly: 0.45, cloudy: 0.9, fog: 0.85, drizzle: 0.85 }[found.kind] ?? 1,
       wind: 24,
       windFrom: 250,

@@ -1219,12 +1219,13 @@ test("saved links, archive and Workona import", async (t) => {
 
     await page.locator("#import-file").setInputFiles(file);
     await page.locator("#import-result", { hasText: "Nothing to add: all 5 workspaces in the file already exist." }).waitFor();
-    assert.equal(Object.keys((await a.state()).workspaces).length, Object.keys(state.workspaces).length);
+    const saved = (st) => Object.values(st.workspaces).filter((w) => !w.unsaved); // windows left without a workspace get one of their own
+    assert.equal(saved(await a.state()).length, saved(state).length);
     await page.close();
 
     await syncBoth();
     const other = await b.state();
-    assert.deepEqual(Object.values(other.workspaces).map((w) => w.name).sort(), Object.keys(byName).sort());
+    assert.deepEqual(saved(other).map((w) => w.name).sort(), saved(state).map((w) => w.name).sort());
     assert.deepEqual(other.layout.sections.map((s) => s.name), ["Workspaces", "Personal", "Work"]);
 
     // An imported workspace opens like any other.
@@ -1561,6 +1562,49 @@ test("weather on the new tab page", async (t) => {
     assert.equal(await tab.locator(".cloud").count(), 5);
     assert.equal(await b.evaluate(() => chrome.storage.local.get("weather").then((x) => x.weather)), undefined);
     await options.close();
+  });
+
+  await t.test("the animals dress for it and feel it", async () => {
+    // Have them all think again until every one of `states` was seen.
+    const see = async (query, states) => {
+      const page = await open(`newtab.html?${query}`);
+      await until(async () => page.evaluate(() => farm.animals.length >= 4 && farm.animals.some((a) => a.state !== "fall")), "animals to land");
+      const seen = new Set();
+      const weathered = ["shiver", "shake", "swelter"];
+      await until(
+        async () => {
+          (await page.evaluate(() => {
+            const now = farm.animals.map((a) => a.state);
+            for (const a of farm.animals) if (["walk", "look", "graze", "nap"].includes(a.state)) a.until = 0;
+            return now;
+          })).forEach((s) => weathered.includes(s) && seen.add(s));
+          return states.every((s) => seen.has(s)) && (states.length || seen.size === 0);
+        },
+        `the animals to ${states.join(" and ")}`,
+        40_000
+      );
+      assert.deepEqual([...seen].sort(), [...states].sort(), query);
+      const dressed = await page.evaluate(() => farm.animals.every((a) => [...a.el.querySelectorAll(".winter")].length === 2 && [...a.el.querySelectorAll(".winter")].every((el) => getComputedStyle(el).display !== "none")));
+      return { page, dressed };
+    };
+    const snow = await see("weather=73", ["shiver", "shake"]);
+    assert.equal(snow.dressed, true, "hats and scarves in the snow");
+    await snow.page.close();
+    const frost = await see("weather=0&temp=-5", ["shiver"]);
+    assert.equal(frost.dressed, true, "and in hard frost under a clear sky");
+    await frost.page.close();
+    const hot = await see("weather=0&temp=34", ["swelter"]);
+    assert.equal(hot.dressed, false);
+    await hot.page.close();
+    const storm = await see("weather=95", ["shake"]);
+    assert.equal(storm.dressed, false);
+    await until(async () => storm.page.evaluate(() => farm.animals.filter((a) => a.state !== "fall").length >= 4), "them to stand");
+    assert.ok(await storm.page.evaluate(() => {
+      const calm = farm.animals.filter((a) => a.state !== "fall");
+      for (let i = 0; i < 6; i++) farm.startle();
+      return calm.some((a) => a.state === "fall" && a.vy < 0);
+    }), "thunder makes them jump");
+    await storm.page.close();
   });
 
   await t.test("a service that can't be reached leaves the page as it was", async () => {
