@@ -385,3 +385,24 @@ test("pageKey ignores a place in the page, not a route", async () => {
   assert.notEqual(pageKey("https://x.test/#/settings"), pageKey("https://x.test/#/home"));
   assert.notEqual(pageKey("https://mail.test/#inbox/1"), pageKey("https://mail.test/#inbox/2"));
 });
+
+test("weather: the service's answer becomes what the page draws", async () => {
+  const { conditionsFor, degrees, readForecast, unitsFor } = await import("../extension/lib/weather.js");
+  const { underCloud } = await import("../extension/lib/sky.js");
+  const answer = (now) => ({
+    current: { temperature_2m: 12.9, weather_code: 61, cloud_cover: 40, wind_speed_10m: 19, wind_direction_10m: 220, snow_depth: 0, ...now },
+    daily: { time: ["2026-12-15", "2026-12-16"], weather_code: [61, 0], temperature_2m_max: [13.9, 12.6], temperature_2m_min: [11.8, 6.9] },
+  });
+  const f = readForecast(answer());
+  assert.deepEqual([f.kind, f.label, f.temp, f.snowLying], ["rain", "Light rain", 12.9, false]);
+  assert.equal(f.cloud, 0.85, "it can't rain from a clear sky");
+  assert.deepEqual(f.days[1], { date: "2026-12-16", kind: "clear", label: "Clear", fall: 0, high: 12.6, low: 6.9 });
+  assert.equal(readForecast(answer({ weather_code: 3, snow_depth: 0.08 })).snowLying, true, "snow on the ground after it stopped");
+  assert.throws(() => readForecast({ error: true }));
+  assert.equal(conditionsFor(12345).kind, "cloudy", "a code we don't know");
+  assert.deepEqual([degrees(0, "f"), degrees(21.4, "c"), degrees(-0.3, "c"), degrees(undefined, "c")], ["32°", "21°", "0°", "–"]);
+  assert.deepEqual([unitsFor("US"), unitsFor("FR")], ["f", "c"]);
+  const look = lookFor(40);
+  assert.equal(underCloud(look, 0), look, "a clear sky is left as it is");
+  assert.notDeepEqual(underCloud(look, 1).sky, look.sky);
+});

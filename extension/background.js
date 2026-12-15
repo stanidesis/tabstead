@@ -9,6 +9,7 @@ import { suspendOthers, sweep } from "./lib/suspend.js";
 import { forgetAsleep, movedAsleep, sleepLog, wokeUp } from "./lib/asleep.js";
 import { syncNames } from "./lib/namer.js";
 import { SETTINGS_ID, pageKey, savableUrl } from "./lib/model.js";
+import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
 import { readWorkona } from "./lib/workona.js";
 
 const RECENT_DAYS = 30; // how far back Open/Find looks for pages you closed
@@ -422,6 +423,12 @@ const api = {
       const rec = await store.getSettingsRec();
       await store.saveRec({ ...rec, id: SETTINGS_ID, kind: "settings", deleted: false, data: { ...rec.data, ...patch } });
     }),
+
+  // Weather on the new tab page: this browser only, off unless turned on.
+  weather: () => getWeather(),
+  weatherSettings: () => getWeatherSettings(),
+  setWeatherSettings: ({ patch }) => setWeatherSettings(patch),
+  findCity: ({ name }) => findCity(name),
 
   async login(args) {
     await login(args);

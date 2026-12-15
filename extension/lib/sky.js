@@ -133,10 +133,27 @@ export function lookFor(altitude) {
 }
 
 // Everything the page needs to draw the sky at a moment in a time zone.
-export function skyAt(date, timeZone) {
-  const place = placeFor(timeZone, date);
+// (or, if `spot` { lat, lon } is given, there).
+export function skyAt(date, timeZone, spot = null) {
+  const place = spot ? { lat: spot.lat, lon: spot.lon } : placeFor(timeZone, date);
   const sun = sunAt(date, place.lat, place.lon);
   const moon = moonAt(date, place.lat, place.lon);
   const name = sun.altitude > 7 ? "day" : sun.altitude > -6 ? (sun.azimuth < 180 ? "dawn" : "dusk") : "night";
   return { place, sun, moon, phase: moonPhase(date), look: lookFor(sun.altitude), name };
+}
+
+// A colour as it is under cloud: greyer, cooler and a little darker. t 0..1.
+export function dull(hex, t) {
+  const [r, g, b] = rgb(hex);
+  const light = (0.3 * r + 0.59 * g + 0.11 * b) * 0.84;
+  return mix(hex, "#" + [0.94, 1, 1.1].map((k) => Math.min(255, Math.round(light * k)).toString(16).padStart(2, "0")).join(""), t);
+}
+
+// The look of the sky under `cloud` (0..1): duller, and the land with it.
+export function underCloud(look, cloud) {
+  const gloom = Math.max(0, (cloud - 0.3) / 0.7);
+  if (!gloom) return look;
+  const k = 0.2 * gloom; // how much of the land's colour goes to slate
+  const shade = 1 - (1 - look.shade) * (1 - k);
+  return { ...look, sky: look.sky.map((hex) => dull(hex, gloom * 0.85)), tint: mix(look.tint, "#56607a", (k * (1 - look.shade)) / shade), shade, stars: look.stars * (1 - gloom) };
 }

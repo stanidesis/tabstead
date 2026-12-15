@@ -126,6 +126,27 @@
     </section>
 
     <section>
+      <h2>Weather on the new tab page</h2>
+      <p class="muted">
+        Draws the real weather over the farm (clouds, rain, snow, fog, wind) and hangs a small forecast in the corner. Off unless you turn it on.
+        The city's name and its rough position go to <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>, which
+        supplies the weather; nothing else does. Applies to this browser only.
+      </p>
+      <label class="row"><input id="weather-on" type="checkbox" /> Show the weather</label>
+      <div id="weather-options" hidden>
+        <form id="weather-form" class="row">
+          <input id="weather-city" type="text" placeholder="Your city" aria-label="Your city" spellcheck="false" style="flex: 1" />
+          <button class="btn" type="submit">Find city</button>
+        </form>
+        <div id="weather-found" class="row"></div>
+        <p id="weather-result" class="muted" style="margin: 12px 0 0"></p>
+        <label class="field" style="margin-top: 14px">Temperatures in
+          <select id="weather-units"><option value="c">°C</option><option value="f">°F</option></select>
+        </label>
+      </div>
+    </section>
+
+    <section>
       <h2>Import from Workona</h2>
       <p class="muted">
         In Workona, export your data as JSON, then choose that file here. Sections, workspaces, their tabs, saved resources and archived

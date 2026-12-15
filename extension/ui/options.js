@@ -209,6 +209,60 @@ $("site-access-allow").addEventListener("click", async () => {
 });
 checkSiteAccess();
 
+// ---- weather ---------------------------------------------------------------
+
+const cityName = (p) => [p.name, p.region, p.country].filter((x, i, all) => x && all.indexOf(x) === i).join(", ");
+
+async function renderWeather() {
+  const { on, place, units } = await send("weatherSettings");
+  $("weather-on").checked = on;
+  $("weather-options").hidden = !on;
+  $("weather-units").value = units;
+  $("weather-result").className = "muted";
+  $("weather-result").textContent = place ? `Showing the weather in ${cityName(place)}.` : "Choose your city to see its weather.";
+}
+$("weather-on").addEventListener("change", async (e) => {
+  await send("setWeatherSettings", { patch: { on: e.target.checked } });
+  await renderWeather();
+  if (e.target.checked) $("weather-city").focus();
+});
+$("weather-units").addEventListener("change", (e) => send("setWeatherSettings", { patch: { units: e.target.value } }));
+$("weather-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const result = $("weather-result");
+  const name = $("weather-city").value.trim();
+  if (!name) return;
+  $("weather-found").replaceChildren();
+  result.className = "muted";
+  result.textContent = "Looking…";
+  try {
+    const found = await send("findCity", { name });
+    result.textContent = found.length ? "Which one?" : `No city called “${name}” was found.`;
+    $("weather-found").replaceChildren(
+      ...found.map(({ units, ...place }) =>
+        h(
+          "button",
+          {
+            class: "btn",
+            type: "button",
+            onclick: async () => {
+              await send("setWeatherSettings", { patch: { place, units } });
+              $("weather-found").replaceChildren();
+              $("weather-city").value = "";
+              renderWeather();
+            },
+          },
+          cityName(place)
+        )
+      )
+    );
+  } catch (err) {
+    result.className = "error";
+    result.textContent = err.message;
+  }
+});
+renderWeather();
+
 $("sleep-log").addEventListener("click", async () => {
   const log = await send("sleepLog");
   const { version } = chrome.runtime.getManifest();
