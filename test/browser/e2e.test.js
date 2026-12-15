@@ -1590,6 +1590,51 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     assert.deepEqual(await page.locator(".item", { hasText: "Page Docs-index" }).locator(".tag").allInnerTexts(), ["Open tab"]);
   });
 
+  await t.test("pages that were closed are found, marked as such, unless they are still somewhere", async () => {
+    const other = await b.evaluate(() => chrome.windows.create({}).then((w) => w.id));
+    const names = ["zebra-gone", "zebra-marked", "zebra-open", "zebra-linked"];
+    const ids = {};
+    for (const name of names) ids[name] = await b.openTab(other, site.page(name));
+    await until(async () => (await b.evaluate(() => chrome.history.search({ text: "zebra" }))).length === names.length, "the visits to be in the history");
+    await b.evaluate((url) => chrome.bookmarks.create({ title: "Zebra bookmark", url }), site.page("zebra-marked"));
+    await b.call("addLink", { wsId: docs, url: site.page("zebra-linked"), title: "Zebra link" });
+    for (const name of names) if (name !== "zebra-open") await b.evaluate((id) => chrome.tabs.remove(id), ids[name]);
+
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    await page.waitForSelector(".item");
+    await page.locator("#query").fill("zebra");
+    const gone = page.locator(".item.closed");
+    await gone.waitFor();
+    assert.deepEqual(await gone.locator(".title").allInnerTexts(), ["Page zebra-gone"], "only the one that is nowhere else");
+    assert.equal(await gone.locator(".tag").innerText(), "RECENTLY CLOSED");
+    assert.match(await gone.locator(".subtitle").innerText(), /zebra-gone · just now$/);
+    assert.equal(await gone.locator(".title").evaluate((el) => getComputedStyle(el).fontStyle), "italic");
+    assert.ok((await gone.locator(".text").evaluate((el) => Number(getComputedStyle(el).opacity))) < 1);
+    const tagsOf = (text) => page.locator(".item", { hasText: text }).locator(".tag").allInnerTexts();
+    assert.deepEqual(await tagsOf("Zebra bookmark"), ["Bookmark"]);
+    assert.deepEqual(await tagsOf("Page zebra-open"), ["Open tab"]);
+    assert.ok((await tagsOf("Zebra link")).includes("Saved link"));
+    const order = await page.locator(".item .title").allInnerTexts();
+    assert.ok(order.indexOf("Page zebra-gone") > order.findIndex((x) => /^Search /.test(x)), "below the web search");
+    if (process.env.SHOT) await page.setViewportSize({ width: 760, height: 532 }).then(() => page.screenshot({ path: process.env.SHOT }));
+    // Choosing it opens the page again.
+    await gone.click();
+    await until(async () => (await b.evaluate(() => chrome.tabs.query({}))).some((x) => (x.pendingUrl || x.url).endsWith("/zebra-gone")), "the page to open again");
+    await b.evaluate(async ([id, url]) => {
+      for (const x of await chrome.tabs.query({})) if ((x.pendingUrl || x.url) === url) await chrome.tabs.remove(x.id);
+      await chrome.windows.remove(id).catch(() => {});
+    }, [other, site.page("zebra-gone")]);
+    // Leave things as they were for the tests below.
+    const group = (await b.state()).workspaces[docs].links.find((g) => g.items.some((l) => l.title === "Zebra link"));
+    await b.call("removeLinkGroup", { wsId: docs, groupId: group.id });
+    await b.evaluate(async () => {
+      for (const x of await chrome.bookmarks.search({ title: "Zebra bookmark" })) await chrome.bookmarks.remove(x.id);
+    });
+    await page.close().catch(() => {});
+  });
+
   await t.test("typing “bookm” and Tab searches bookmarks only", async () => {
     const page = finderPage;
     await b.call("addLink", { wsId: docs, url: "https://kept.example.com/handbook", title: "Docs handbook" });

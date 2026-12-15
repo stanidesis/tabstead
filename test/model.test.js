@@ -378,3 +378,10 @@ test("unsaved workspaces get a made-up name nobody else has, and say so in the w
   assert.equal(windowTitle({ name: "Taxes", icon: "🧾" }), "🧾 Taxes");
   assert.equal(windowTitle({ name: "Taxes" }), "Taxes");
 });
+
+test("pageKey ignores a place in the page, not a route", async () => {
+  const { pageKey } = await import("../extension/lib/model.js");
+  assert.equal(pageKey("https://x.test/a#intro"), pageKey("https://x.test/a"));
+  assert.notEqual(pageKey("https://x.test/#/settings"), pageKey("https://x.test/#/home"));
+  assert.notEqual(pageKey("https://mail.test/#inbox/1"), pageKey("https://mail.test/#inbox/2"));
+});

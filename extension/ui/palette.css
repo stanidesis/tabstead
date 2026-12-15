@@ -115,6 +115,26 @@ body {
   color: var(--aubergine);
 }
 
+/* Not open, bookmarked or kept anywhere: a page you were on lately. */
+.item.closed .favicon,
+.item.closed .glyph,
+.item.closed img,
+.item.closed .text {
+  opacity: 0.6;
+}
+
+.item.closed .title,
+.item.closed .subtitle {
+  font-style: italic;
+}
+
+.item.closed .tag {
+  border-style: dashed;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10.5px;
+}
+
 .item .dot {
   width: 9px;
   height: 9px;

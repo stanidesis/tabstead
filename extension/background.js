@@ -8,9 +8,10 @@ import { login, logout, syncNow } from "./lib/sync.js";
 import { suspendOthers, sweep } from "./lib/suspend.js";
 import { forgetAsleep, movedAsleep, sleepLog, wokeUp } from "./lib/asleep.js";
 import { syncNames } from "./lib/namer.js";
-import { SETTINGS_ID, savableUrl } from "./lib/model.js";
+import { SETTINGS_ID, pageKey, savableUrl } from "./lib/model.js";
 import { readWorkona } from "./lib/workona.js";
 
+const RECENT_DAYS = 30; // how far back Open/Find looks for pages you closed
 const PALETTE = { width: 760, height: 560 };
 
 // ---- timers ----------------------------------------------------------------
@@ -391,6 +392,23 @@ const api = {
     };
     walk(await chrome.bookmarks.getTree(), []);
     return out;
+  },
+
+  // Pages you were on lately, newest first: what the browser lists as
+  // recently closed, then its history. Stays in the browser; never stored or
+  // synced. One row per page, however often it was visited.
+  async recentPages() {
+    const [sessions, visits] = await Promise.all([
+      chrome.sessions.getRecentlyClosed().catch(() => []),
+      chrome.history.search({ text: "", startTime: Date.now() - RECENT_DAYS * 86_400_000, maxResults: 3000 }).catch(() => []),
+    ]);
+    const closed = sessions.flatMap((s) => (s.tab ? [s.tab] : s.window?.tabs || []).map((t) => ({ url: t.url, title: t.title, at: s.lastModified * 1000 })));
+    const all = [...closed, ...visits.map((v) => ({ url: v.url, title: v.title, at: v.lastVisitTime }))].filter((p) => savableUrl(p.url));
+    const seen = new Set();
+    return all
+      .sort((a, b) => b.at - a.at)
+      .filter((p) => !seen.has(pageKey(p.url)) && seen.add(pageKey(p.url)))
+      .map((p) => ({ ...p, title: p.title || p.url }));
   },
 
   async gotoTab({ tabId }) {

@@ -17,6 +17,12 @@ export function savableUrl(url) {
   return typeof url === "string" && /^(https?|file):/i.test(url);
 }
 
+// The same page, whatever place in it the address points to. A fragment with a
+// slash in it is a route of its own ("#/settings", "#inbox/123"), so it counts.
+export function pageKey(url) {
+  return (url || "").replace(/#[^/]*$/, "");
+}
+
 export function looksLikeUrl(title) {
   if (!title) return true;
   const t = title.trim();

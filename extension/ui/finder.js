@@ -1,9 +1,9 @@
 // The finder: one search box over workspaces, tabs, saved links, search
 // engines and addresses. Used by the Open/Find window and the new tab page.
 
-import { favicon, h, send } from "./dom.js";
+import { ago, favicon, h, send } from "./dom.js";
 import { asUrl, bareUrl, engineUrl, foundByUrl, isExact, keywordQuery, matchEngines, rank, scoreItem } from "../lib/search.js";
-import { splitSide } from "../lib/model.js";
+import { pageKey, splitSide } from "../lib/model.js";
 
 const STRONG = 95; // a workspace/tab match this good outranks engine suggestions
 
@@ -21,6 +21,8 @@ let items = [];
 let selected = 0;
 let engine = null; // set while typing a query for one search engine, or for bookmarks only
 let bookmarks = []; // { kind: "bookmark", url, title, subtitle }
+let pages = []; // { kind: "closed", url, title, at }: visited lately, newest first
+let closed = []; // those of them that are nowhere else to be found (see label)
 
 // A tab that is half of a split view says which half.
 const SIDES = { left: "Left side of a split view", right: "Right side of a split view" };
@@ -86,6 +88,10 @@ function label() {
     b.tabId = open.get(b.url)?.tabId;
     b.tags = b.tabId ? ["Open tab", "Bookmark"] : ["Bookmark"];
   }
+  // A page that is open, bookmarked or kept in a workspace is listed as that;
+  // only what is left was really closed.
+  const known = new Set([...data.index.filter((i) => i.url && !i.archived), ...bookmarks].map((i) => pageKey(i.url)));
+  closed = pages.filter((p) => !known.has(pageKey(p.url)));
 }
 
 // Sending the tab you were on somewhere: first pick a workspace, then a
@@ -167,6 +173,7 @@ const COMMANDS = [
 // What a row says after its title. An item found by its address shows the
 // address, since the title alone wouldn't explain why it is listed.
 function detail(item) {
+  if (item.kind === "closed") return `${bareUrl(item.url).replace(/\/$/, "")} · ${ago(item.at)}`;
   const text = input.value.trim();
   if (!text || !["tab", "saved", "link", "page", "bookmark"].includes(item.kind) || !foundByUrl(text, item)) return item.subtitle || "";
   return [item.subtitle, bareUrl(item.url).replace(/\/$/, "")].filter(Boolean).join(" · ");
@@ -230,6 +237,8 @@ function compute() {
   out.push(...workspaces, ...tabs, ...strong, ...suggestions, ...weak, ...rank(text, bookmarks.filter((b) => !listed.has(b.url)), 8));
 
   if (fallback && !keyword) out.push({ kind: "search", engine: fallback, query: text, title: `Search ${fallback.name} for “${text}”` });
+  // Below the web search: there is so much of it that it would often take ↵ otherwise.
+  out.push(...rank(text, closed, 8));
   out.push({ kind: "new-workspace", name: text, title: `New workspace “${text}”` });
   return tuckArchived(out);
 }
@@ -274,7 +283,7 @@ function render() {
         h(
           "div",
           {
-            class: `item${i === selected ? " selected" : ""}${item.kind === "archived" ? " archived-toggle" : ""}`,
+            class: `item${i === selected ? " selected" : ""}${item.kind === "archived" ? " archived-toggle" : ""}${item.kind === "closed" ? " closed" : ""}`,
             onclick: (e) => run(item, e.shiftKey || e.metaKey || e.ctrlKey),
             onmousemove: () => {
               if (selected !== i) {
@@ -353,7 +362,7 @@ async function run(item, newWindow = false) {
     else if (item.kind === "saved") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
     else if (item.kind === "link") await send("openLink", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
     else if (item.kind === "bookmark" && item.tabId && !newWindow) await send("gotoTab", { tabId: item.tabId });
-    else if (item.kind === "page" || item.kind === "bookmark") await goTo(item.url, newWindow);
+    else if (item.kind === "page" || item.kind === "bookmark" || item.kind === "closed") await goTo(item.url, newWindow);
     else if (item.kind === "tab") await send("gotoTab", { tabId: item.tabId });
     else if (item.kind === "url") await goTo(item.url, newWindow);
     else if (item.kind === "search") await goTo(engineUrl(item.engine, item.query), newWindow);
@@ -425,6 +434,13 @@ async function load() {
   send("bookmarks")
     .then((list) => {
       bookmarks = list.map((b) => ({ kind: "bookmark", url: b.url, title: b.title, subtitle: b.folder }));
+      label();
+      render();
+    })
+    .catch(() => {});
+  send("recentPages")
+    .then((list) => {
+      pages = list.map((p) => ({ kind: "closed", url: p.url, title: p.title, at: p.at, tags: ["Recently closed"] }));
       label();
       render();
     })
