@@ -323,6 +323,7 @@ export async function snapshotWindow(windowId) {
   const oldTitle = new Map(old.map((t) => [t.url, t.title]));
   const oldFav = new Map(old.map((t) => [t.url, t.fav]));
   const asleep = await store.sess("asleep");
+  const marked = await store.sess("marked"); // own icons of tabs that wear the saved-link mark
   const live = await liveGroups(windowId);
   const keys = await groupKeys(live, tabs, intended, old);
   const next = [];
@@ -336,8 +337,9 @@ export async function snapshotWindow(windowId) {
     let title = tab.title;
     if (intended[tab.id] || looksLikeUrl(title)) title = oldTitle.get(url) || (looksLikeUrl(title) ? url : title);
     // The tab's own icon, kept so it can be shown (dimmed) while the tab sleeps.
-    const own = /^https?:/i.test(tab.favIconUrl || "") && tab.favIconUrl.length < 400 && !(tab.id in asleep) && !intended[tab.id];
-    const fav = own ? tab.favIconUrl : oldFav.get(url);
+    const icon = marked[tab.id] || tab.favIconUrl || "";
+    const own = /^https?:/i.test(icon) && icon.length < 400 && !(tab.id in asleep) && !intended[tab.id];
+    const fav = own ? icon : oldFav.get(url);
     if (oldTitle.get(url) !== title || oldFav.get(url) !== fav) titlesChanged = true;
     const group = tab.pinned ? undefined : keys.get(tab.groupId);
     if (group) {

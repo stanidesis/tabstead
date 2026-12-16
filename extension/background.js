@@ -7,6 +7,7 @@ import * as ws from "./lib/workspaces.js";
 import { login, logout, syncNow } from "./lib/sync.js";
 import { suspendOthers, sweep } from "./lib/suspend.js";
 import { forgetAsleep, movedAsleep, sleepLog, wokeUp } from "./lib/asleep.js";
+import * as savedmark from "./lib/savedmark.js";
 import { syncNames } from "./lib/namer.js";
 import { SETTINGS_ID, pageKey, savableUrl } from "./lib/model.js";
 import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
@@ -68,14 +69,16 @@ store.onDirty(() => syncSoon());
 // ---- browser events --------------------------------------------------------
 
 chrome.tabs.onCreated.addListener((tab) => snapshotLater(tab.windowId));
-chrome.tabs.onUpdated.addListener((_id, info, tab) => {
-  if (info.status === "complete") wokeUp(tab).catch(() => {});
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (info.status === "complete") wokeUp(tab).catch(() => {}).then(() => savedmark.lookSoon(tabId));
+  savedmark.tabChanged(tabId, info);
   if (info.url !== undefined || info.pinned !== undefined || info.groupId !== undefined || info.splitViewId !== undefined) snapshotLater(tab.windowId);
   else if (info.title !== undefined) snapshotLater(tab.windowId, 5000);
 });
 chrome.tabs.onRemoved.addListener((tabId, info) => {
   ws.forgetIntended(tabId);
   forgetAsleep(tabId);
+  savedmark.tabGone(tabId);
   if (!info.isWindowClosing) snapshotLater(info.windowId);
 });
 chrome.tabs.onMoved.addListener((_id, info) => snapshotLater(info.windowId));
@@ -95,7 +98,9 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
 chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
   ws.moveIntended(removedTabId, addedTabId);
   movedAsleep(removedTabId, addedTabId);
+  savedmark.tabGone(removedTabId);
 });
+chrome.storage.local.onChanged.addListener(savedmark.storageChanged);
 
 if (chrome.tabGroups) {
   chrome.tabGroups.onUpdated.addListener((group) => snapshotLater(group.windowId));
@@ -171,6 +176,7 @@ async function start() {
         .catch(console.error);
     }, delay);
   }
+  savedmark.lookAll().catch(() => {});
   syncSoon(3000);
 }
 

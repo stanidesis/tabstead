@@ -16,6 +16,8 @@
 //   intended   { tabId: url }           tabs we opened that the user hasn't visited
 //   named      { windowId: name }       window names we applied
 //   tossing    { workspaceId: timestamp } unsaved workspaces whose window was just closed
+//   asleep     { tabId: favicon address } sleeping tabs' own icons (asleep.js)
+//   marked     { tabId: favicon address } same, for tabs wearing the saved-link mark (savedmark.js)
 //   devices    other signed-in browsers, as reported by the server
 
 import { DEFAULT_SETTINGS } from "./engines.js";

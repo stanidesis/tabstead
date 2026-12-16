@@ -2144,3 +2144,128 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     await b.evaluate((id) => chrome.tabs.remove(id), tab.id);
   });
 });
+
+test("open tabs that are saved links wear a bookmark", async (t) => {
+  const svg = (colour) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="${colour}"/></svg>`;
+  const heads = {
+    svg: `<link rel="icon" type="image/svg+xml" href="/blue.svg">`,
+    two: `<link rel="icon" type="image/svg+xml" href="/blue.svg"><link rel="shortcut icon" href="/teal.svg">`,
+    strict: `<link rel="icon" type="image/svg+xml" href="/blue.svg">`,
+    bare: "",
+    // Keeps hold of its <link>, as mail and chat pages do for unread counts.
+    counter: `<link rel="icon" type="image/svg+xml" href="/blue.svg"><script>const mine = document.querySelector("link"); addEventListener("unread", () => (mine.href = "/teal.svg"))</script>`,
+  };
+  const server = http.createServer((req, res) => {
+    const name = new URL(req.url, "http://x").pathname.slice(1);
+    if (name.endsWith(".svg")) return res.writeHead(200, { "content-type": "image/svg+xml" }).end(svg(name === "teal.svg" ? "#0a9a8a" : "#2060e0"));
+    if (!(name in heads)) return res.writeHead(404).end();
+    res.writeHead(200, { "content-type": "text/html", ...(name === "strict" ? { "content-security-policy": "img-src 'self'" } : {}) });
+    res.end(`<!doctype html><head><title>Page ${name}</title>${heads[name]}</head><h1>${name}</h1>`);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const page = (name) => `${origin}/${name}`;
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    server.close();
+  });
+  const [win] = await b.windows();
+  const ids = {};
+  const tab = (name) => b.evaluate((id) => chrome.tabs.get(id), ids[name]);
+  const icon = async (name) => (await tab(name)).favIconUrl || "";
+  const MARK = /^data:image\/png;base64,.*#tabstead-saved$/;
+  const marked = (name) => until(async () => MARK.test(await icon(name)), `the bookmark on ${name}`);
+  const own = (name, file) => until(async () => (await icon(name)) === page(file), `${name} to show its own icon`);
+  // Colour at a spot of the icon the tab shows, on a 64 × 64 grid.
+  const colour = async (name, x, y) =>
+    b.evaluate(
+      async ([url, x, y]) => {
+        const ctx = new OffscreenCanvas(64, 64).getContext("2d");
+        ctx.drawImage(await createImageBitmap(await (await fetch(url)).blob()), 0, 0, 64, 64);
+        return [...ctx.getImageData(x, y, 1, 1).data];
+      },
+      [await icon(name), x, y]
+    );
+  const near = (a, want) => a.every((v, i) => Math.abs(v - want[i]) < 12);
+  const BLUE = [0x20, 0x60, 0xe0, 255];
+  const TEAL = [0x0a, 0x9a, 0x8a, 255];
+  const AMBER = [0xff, 0xb2, 0x3e, 255];
+  let wsId;
+  const linkId = async (name) => (await b.state()).workspaces[wsId].links.flatMap((g) => g.items).find((l) => l.url === page(name))?.id;
+  const save = (name) => b.call("addLink", { wsId, url: page(name), title: name });
+
+  await t.test("it appears when the page is saved, over the page's own icon", async () => {
+    for (const name of Object.keys(heads)) ids[name] = await b.openTab(win.id, page(name));
+    await until(async () => (await Promise.all(Object.keys(heads).map(tab))).every((x) => x.status === "complete"), "the pages to load");
+    wsId = await b.call("adoptWindow", { windowId: win.id, name: "Kept" });
+    await own("svg", "blue.svg");
+    await save("svg");
+    await marked("svg");
+    assert.ok(near(await colour("svg", 16, 16), BLUE), "its own icon is still there");
+    assert.ok(near(await colour("svg", 45, 40), AMBER), "with the bookmark in the corner");
+    assert.ok(!MARK.test(await icon("two")), "a page that isn't saved has none");
+    await save("two");
+    await marked("two");
+    await save("bare");
+    await marked("bare");
+    assert.ok(near(await colour("bare", 45, 40), AMBER));
+    if (process.env.SHOT_MARK) for (const name of ["svg", "bare"]) fs.writeFileSync(`${process.env.SHOT_MARK}-${name}.png`, Buffer.from((await icon(name)).split(",")[1], "base64"));
+  });
+
+  await t.test("a page that changes its icon keeps the bookmark, on the new icon", async () => {
+    await save("counter");
+    await marked("counter");
+    const before = await icon("counter");
+    const p = b.context.pages().find((x) => x.url() === page("counter"));
+    await p.evaluate(() => dispatchEvent(new Event("unread")));
+    await until(async () => MARK.test(await icon("counter")) && (await icon("counter")) !== before, "the new icon to be marked");
+    assert.ok(near(await colour("counter", 16, 16), TEAL));
+  });
+
+  await t.test("a site that refuses icons made on the spot keeps its own", async () => {
+    await save("strict");
+    await new Promise((r) => setTimeout(r, 4000));
+    await own("strict", "blue.svg");
+  });
+
+  await t.test("it survives a reload and follows the address within a page", async () => {
+    await b.evaluate((id) => chrome.tabs.reload(id), ids.svg);
+    await new Promise((r) => setTimeout(r, 1200));
+    await marked("svg");
+    const p = b.context.pages().find((x) => x.url() === page("svg"));
+    await p.evaluate(() => history.pushState(null, "", "/elsewhere"));
+    await own("svg", "blue.svg");
+    await p.evaluate(() => history.back());
+    await marked("svg");
+  });
+
+  await t.test("asleep it wears the moon instead, and the bookmark again when woken", async () => {
+    await b.evaluate((id) => chrome.tabs.update(id, { active: true }), ids.bare);
+    await b.call("suspendOthers");
+    const find = (name) => b.evaluate(async (url) => (await chrome.tabs.query({})).find((x) => x.url === url), page(name));
+    for (const name of ["svg", "two", "counter"]) {
+      const x = await find(name);
+      ids[name] = x.id;
+      assert.equal(x.discarded, true);
+      assert.match(x.favIconUrl, /^data:image\/png;base64,[^#]*$/, `the moon on ${name}`);
+    }
+    assert.ok(near(await colour("svg", 51, 40), [28, 14, 36, 255]), "nothing of the bookmark shows under the moon");
+    if (process.env.SHOT_MARK) fs.writeFileSync(`${process.env.SHOT_MARK}-asleep.png`, Buffer.from((await icon("svg")).split(",")[1], "base64"));
+    await b.evaluate((id) => chrome.tabs.update(id, { active: true }), ids.svg);
+    await marked("svg");
+    assert.ok(near(await colour("svg", 16, 16), BLUE), "in full colour");
+  });
+
+  await t.test("it goes when the link is removed or its workspace archived", async () => {
+    await b.call("removeLink", { wsId, linkId: await linkId("svg") });
+    await own("svg", "blue.svg");
+    await b.call("removeLink", { wsId, linkId: await linkId("bare") });
+    await until(async () => !MARK.test(await icon("bare")), "the bookmark to go from a page without an icon");
+    const other = await b.call("createWorkspace", { name: "Other", open: false });
+    await b.call("addLink", { wsId: other, url: page("svg"), title: "svg" });
+    await marked("svg"); // saved in any workspace counts
+    await b.call("archiveWorkspace", { wsId: other });
+    await own("svg", "blue.svg");
+  });
+});

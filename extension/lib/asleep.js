@@ -8,17 +8,22 @@
 
 import { sess, sessUpdate } from "./store.js";
 
-const SIZE = 64;
+export const SIZE = 64;
 const NIGHT = [28, 14, 36]; // the badge's exact colour, also how we recognise our own icons
+export const drowsy = new Set(); // tabs being put to sleep right now: their icon is ours to set
 const cache = new Map(); // favicon address → sleeping icon (data URL)
 
-function badge(ctx) {
+export function drawDisc(ctx) {
   ctx.globalAlpha = 1;
   ctx.filter = "none";
   ctx.fillStyle = `rgb(${NIGHT})`;
   ctx.beginPath();
   ctx.arc(45, 45, 19, 0, Math.PI * 2);
   ctx.fill();
+}
+
+function badge(ctx) {
+  drawDisc(ctx);
   // crescent moon
   ctx.fillStyle = "#ffb23e";
   ctx.beginPath();
@@ -48,15 +53,16 @@ async function plainIcon() {
 }
 
 // Is this already one of our sleeping icons? The browser may hand it back
-// scaled, so the badge is recognised by colour in three places, with slack.
-function isOurs(ctx) {
+// scaled, so the badge is recognised by colour in four places, with slack.
+// The last, the dark side of the moon, is bright in a saved-link mark.
+export function isOurs(ctx) {
   const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
   const dark = ([r, g, b, a]) => a > 200 && Math.abs(r - NIGHT[0]) < 48 && Math.abs(g - NIGHT[1]) < 48 && Math.abs(b - NIGHT[2]) < 48;
   const amber = ([r, g, b, a]) => a > 200 && r > 190 && g > 120 && b < 130;
-  return dark(at(45, 61)) && dark(at(29, 45)) && amber(at(36, 47));
+  return dark(at(45, 61)) && dark(at(29, 45)) && amber(at(36, 47)) && dark(at(51, 40));
 }
 
-async function toDataUrl(canvas) {
+export async function toDataUrl(canvas) {
   const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -66,9 +72,9 @@ async function toDataUrl(canvas) {
 // The icon the browser itself has on file for a page: works for every format
 // (SVG and .ico included) and needs no network. A page it has never seen gets
 // the browser's default globe.
-const browserIcon = (pageUrl) => chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${SIZE}`);
+export const browserIcon = (pageUrl) => chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${SIZE}`);
 
-async function loadImage(url) {
+export async function loadImage(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`No icon at ${url}`);
   return createImageBitmap(await res.blob());
@@ -113,7 +119,7 @@ async function sleepingIcon(sources) {
   return url;
 }
 
-async function isSleepingIcon(url) {
+export async function isSleepingIcon(url) {
   if (!url) return false;
   if (ours.has(url) || url === STOCK) return true;
   if (!url.startsWith("data:image/png;base64,")) return false;
@@ -128,6 +134,7 @@ async function isSleepingIcon(url) {
 }
 
 function setIcon(href) {
+  globalThis.tabsteadIcon?.watch?.disconnect(); // the saved-link mark (savedmark.js) gives way
   for (const link of document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="mask-icon"]')) link.remove();
   const link = document.createElement("link");
   link.rel = "icon";
@@ -137,7 +144,7 @@ function setIcon(href) {
 
 // Resolves with the tab once it passes `test`, or with null when time is up
 // or the tab is gone.
-function waitTab(tabId, test, timeout) {
+export function waitTab(tabId, test, timeout) {
   return new Promise((resolve) => {
     const finish = (tab) => {
       chrome.tabs.onUpdated.removeListener(listener);
@@ -193,7 +200,23 @@ export async function sleepLog() {
 // does. A tab that is still loading is given `wait` ms to finish; if it
 // hasn't by then, its page is emptied and it is unloaded anyway (it loads
 // afresh when woken). `path` says who asked, for the record.
-export async function putToSleep(tab, { wait = 0, path = "sleep" } = {}) {
+export async function putToSleep(tab, options) {
+  drowsy.add(tab.id);
+  try {
+    return await unload(tab, options);
+  } finally {
+    drowsy.delete(tab.id);
+  }
+}
+
+// The tab's own icon address: not a moon, and not one with a saved-link mark.
+async function ownIcon(tab) {
+  const marked = (await sess("marked"))[tab.id];
+  if (marked) return marked;
+  return (await isSleepingIcon(tab.favIconUrl)) ? "" : tab.favIconUrl || "";
+}
+
+async function unload(tab, { wait = 0, path = "sleep" } = {}) {
   const started = Date.now();
   if (tab.active) throw new Error("The tab is in use.");
   const canTouch = (t) => chrome.scripting && /^https?:/i.test(t.url || "");
@@ -204,7 +227,7 @@ export async function putToSleep(tab, { wait = 0, path = "sleep" } = {}) {
       if (now.active) throw new Error("The tab is in use.");
       if (now.discarded) return now;
       if (canTouch(now)) {
-        const own = (await isSleepingIcon(now.favIconUrl)) ? "" : now.favIconUrl || "";
+        const own = await ownIcon(now);
         const icon = await sleepingIcon([browserIcon(now.url), now.favIconUrl]);
         try {
           return await sleepEarly(now.id, { title: now.title || "", icon, favIconUrl: own, path: `${path}, still loading` });
@@ -220,7 +243,7 @@ export async function putToSleep(tab, { wait = 0, path = "sleep" } = {}) {
     }
     tab = done;
   }
-  const own = (await isSleepingIcon(tab.favIconUrl)) ? "" : tab.favIconUrl || "";
+  const own = await ownIcon(tab);
   let marked = false;
   try {
     if (canTouch(tab)) {
@@ -314,6 +337,8 @@ async function settle(tabId, title, icon) {
 export async function sleepEarly(tabId, { title, icon, favIconUrl, path = "switch" }) {
   const started = Date.now();
   const before = await chrome.tabs.get(tabId).catch(() => ({}));
+  const outer = drowsy.has(tabId);
+  drowsy.add(tabId);
   try {
     const marked = await settle(tabId, title, icon);
     const tab = await chrome.tabs.get(tabId);
@@ -332,6 +357,8 @@ export async function sleepEarly(tabId, { title, icon, favIconUrl, path = "switc
     await chrome.tabs.reload(tabId).catch(() => {});
     await note(before, path, `could not be put to sleep early: ${err.message}`, started);
     throw err;
+  } finally {
+    if (!outer) drowsy.delete(tabId);
   }
 }
 

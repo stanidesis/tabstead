@@ -95,6 +95,8 @@ Tabs you haven't looked at for 30 minutes (changeable) are unloaded to free memo
 
 Tabs playing sound are left alone, and so are pinned tabs unless you say otherwise, and any site you list. **Suspend other tabs** in Open / Find does it right away.
 
+Awake tabs whose page is one of your saved links, in any workspace that isn't archived, have a small bookmark in the same corner of their icon. A few sites don't allow their icon to be changed; their tabs look as usual.
+
 ### New tab page
 
 The finder, your recent workspaces, and a farm under a sky that follows the real one: the sun where it is for you, dusk and dawn, stars, and the moon in its current phase. Your place is guessed from the computer's time zone; nothing is looked up.
