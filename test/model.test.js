@@ -22,6 +22,7 @@ import { asUrl, engineUrl, foundByUrl, inAbout, keywordQuery, matchEngines, isEx
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
+import { createParade } from "../extension/ui/parade.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
 
@@ -459,4 +460,23 @@ test("your own description of a link goes before the page's, and emptying it bri
   list = links.describeLink(list, id, " ");
   assert.equal("note" in list[0].items[0], false);
   assert.equal(list[0].items[0].about, "From the page");
+});
+
+test("the animals in the title bar keep to their track and don't repeat themselves", () => {
+  const run = (ticks) => {
+    const parade = createParade();
+    return Array.from({ length: ticks }, () => parade.tick());
+  };
+  const animals = (track) => track.match(/\p{Extended_Pictographic}/gu) || [];
+  const tracks = run(20_000);
+  for (const track of tracks) {
+    const there = animals(track);
+    assert.ok(there.length <= 3 && new Set(there).size === there.length, track);
+    // Always as long: an animal stands in for three spaces.
+    assert.equal([...track].length + there.length * 2, 45);
+    assert.equal(/\p{Extended_Pictographic}{2}/u.test(track), false, "none on top of another");
+  }
+  assert.equal(new Set(tracks.flatMap(animals)).size, 20, "everyone gets a turn");
+  assert.ok(tracks.filter((x) => animals(x).length).length > 10_000, "seldom empty");
+  assert.notDeepEqual(run(300), run(300));
 });

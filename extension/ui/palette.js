@@ -1,6 +1,7 @@
 // Open/Find window: the finder in a small window of its own.
 
 import { createFinder } from "./finder.js";
+import { startParade } from "./parade.js";
 
 const params = new URLSearchParams(location.search);
 const stay = params.has("stay"); // keep open when it loses focus (for testing)
@@ -22,3 +23,4 @@ document.addEventListener("click", () => input.focus());
 if (!stay) window.addEventListener("blur", () => setTimeout(() => !document.hasFocus() && window.close(), 150));
 
 finder.load().then(() => input.focus());
+startParade();

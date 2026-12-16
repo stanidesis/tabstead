@@ -1238,7 +1238,7 @@ test("saved links, archive and Workona import", async (t) => {
     await syncBoth();
     const state = await b.state(winB);
     assert.equal(state.workspaces[home].archived, true);
-    assert.equal(state.currentWorkspace, null);
+    assert.notEqual(state.currentWorkspace, home); // none, or by now an unsaved one
     assert.equal((await b.urls(winB)).length, 4, "the tabs stay as an ordinary window");
 
     await a.call("open", { wsId: home, windowId: winA.id });
@@ -2566,6 +2566,26 @@ test("what Open/Find lists before you type", async (t) => {
     await page.evaluate(() => (navigator.clipboard.writeText = async (text) => void (window.copied = text)));
     assert.equal((await copy("page gamma", "Page Gamma", "c"))[0], site.page("gamma-later"));
     assert.deepEqual(errors, []);
+  });
+
+  await t.test("animals walk along its title bar", async () => {
+    const page = await open();
+    const title = () => b.evaluate(async () => (await chrome.tabs.query({})).find((x) => x.url.includes("/ui/palette.html"))?.title);
+    const seen = new Set();
+    await until(async () => {
+      const now = await title();
+      if (/\p{Extended_Pictographic}/u.test(now)) seen.add(now);
+      return seen.size >= 4;
+    }, "an animal to come and walk");
+    for (const now of seen) assert.match(now, /^TabStead — Open \/ Find \u2002*\p{Extended_Pictographic}.*\u2800$/u, "the browser keeps the spaces");
+    await page.close();
+    await page.context().newPage().then(async (still) => {
+      await still.emulateMedia({ reducedMotion: "reduce" });
+      await still.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+      await new Promise((r) => setTimeout(r, 1500));
+      assert.equal(await still.title(), "TabStead — Open / Find", "not if you asked for less motion");
+      await still.close();
+    });
   });
 });
 

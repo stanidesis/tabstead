@@ -50,6 +50,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 - `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
 - `⌘C` / `Ctrl+C` copies the link of the highlighted row (`⌘L` / `Ctrl+L` too, in the Open / Find window).
 - The shortcut can be changed, and made to work while another app is in front.
+- Yes, those are animals walking along the title bar. They stay home if your system is set to reduce motion.
 
 ### Look inside a workspace
 
