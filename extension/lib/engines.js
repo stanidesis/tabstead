@@ -21,4 +21,5 @@ export const DEFAULT_SETTINGS = {
   suspendMinutes: 30, // 0 = never suspend automatically
   suspendPinned: false,
   neverSuspend: [], // hostnames
+  keepAlive: true, // keep tabs of closed workspaces running in a minimized window (parking.js)
 };

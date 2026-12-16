@@ -3,6 +3,7 @@
 
 import { getSettings } from "./store.js";
 import { putToSleep } from "./asleep.js";
+import { overLimit, parkedTabs } from "./parking.js";
 
 function hostOf(url) {
   try {
@@ -19,10 +20,10 @@ async function shownSplits() {
   return new Set(active.map((t) => t.splitViewId).filter((id) => id !== undefined && id !== NO_SPLIT));
 }
 
-function isExempt(tab, settings, shown = new Set()) {
+function isExempt(tab, settings, shown, parked) {
   if (tab.active || tab.audible || tab.discarded || tab.autoDiscardable === false) return true;
   if (shown.has(tab.splitViewId)) return true;
-  if (tab.pinned && !settings.suspendPinned) return true;
+  if ((tab.pinned || parked[tab.id]?.pinned) && !settings.suspendPinned) return true;
   if (!/^https?:/i.test(tab.url || "")) return true;
   const host = hostOf(tab.url);
   return (settings.neverSuspend || []).some((h) => h && (host === h || host.endsWith("." + h)));
@@ -49,17 +50,19 @@ async function discardAll(tabs, options) {
 export async function sweep() {
   const settings = await getSettings();
   const minutes = Number(settings.suspendMinutes) || 0;
-  if (minutes <= 0) return 0;
-  const cutoff = Date.now() - minutes * 60_000;
-  const tabs = await chrome.tabs.query({ discarded: false, active: false });
+  const parked = await parkedTabs();
   const shown = await shownSplits();
-  return discardAll(tabs.filter((t) => !isExempt(t, settings, shown) && t.status === "complete" && (t.lastAccessed || 0) < cutoff), { path: "timer" });
+  const tabs = (await chrome.tabs.query({ discarded: false, active: false })).filter((t) => !isExempt(t, settings, shown, parked));
+  if (minutes <= 0) return discardAll(overLimit(tabs, parked), { path: "too many parked" });
+  const cutoff = Date.now() - minutes * 60_000;
+  return discardAll(tabs.filter((t) => t.status === "complete" && (t.lastAccessed || 0) < cutoff), { path: "timer" });
 }
 
 export async function suspendOthers() {
   const settings = await getSettings();
   const tabs = await chrome.tabs.query({ discarded: false, active: false });
   const shown = await shownSplits();
+  const parked = await parkedTabs();
   // Tabs that are still loading get a moment to finish, then are unloaded regardless.
-  return discardAll(tabs.filter((t) => !isExempt(t, settings, shown)), { wait: 3000, path: "suspend others" });
+  return discardAll(tabs.filter((t) => !isExempt(t, settings, shown, parked)), { wait: 3000, path: "suspend others" });
 }

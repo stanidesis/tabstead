@@ -7,9 +7,10 @@ import * as ws from "./lib/workspaces.js";
 import { login, logout, syncNow } from "./lib/sync.js";
 import { suspendOthers, sweep } from "./lib/suspend.js";
 import { forgetAsleep, movedAsleep, sleepLog, wokeUp } from "./lib/asleep.js";
+import * as parking from "./lib/parking.js";
 import * as savedmark from "./lib/savedmark.js";
 import { syncNames } from "./lib/namer.js";
-import { SETTINGS_ID, pageKey, savableUrl } from "./lib/model.js";
+import { SETTINGS_ID, looksLikeUrl, pageKey, savableUrl } from "./lib/model.js";
 import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
 import { readWorkona } from "./lib/workona.js";
 
@@ -72,6 +73,7 @@ chrome.tabs.onCreated.addListener((tab) => snapshotLater(tab.windowId));
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.status === "complete") wokeUp(tab).catch(() => {}).then(() => savedmark.lookSoon(tabId));
   savedmark.tabChanged(tabId, info);
+  if (parking.isParkingPage(info.url)) tidyStrays();
   if (info.url !== undefined || info.pinned !== undefined || info.groupId !== undefined || info.splitViewId !== undefined) snapshotLater(tab.windowId);
   else if (info.title !== undefined) snapshotLater(tab.windowId, 5000);
 });
@@ -79,10 +81,12 @@ chrome.tabs.onRemoved.addListener((tabId, info) => {
   ws.forgetIntended(tabId);
   forgetAsleep(tabId);
   savedmark.tabGone(tabId);
+  parking.parkedTabGone(tabId).catch(console.error);
   if (!info.isWindowClosing) snapshotLater(info.windowId);
 });
 chrome.tabs.onMoved.addListener((_id, info) => snapshotLater(info.windowId));
-chrome.tabs.onAttached.addListener((_id, info) => {
+chrome.tabs.onAttached.addListener((tabId, info) => {
+  parking.parkedTabAttached(tabId).catch(console.error);
   snapshotLater(info.newWindowId);
   namesSoon({ verify: true });
 });
@@ -99,8 +103,25 @@ chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
   ws.moveIntended(removedTabId, addedTabId);
   movedAsleep(removedTabId, addedTabId);
   savedmark.tabGone(removedTabId);
+  parking.parkedTabReplaced(removedTabId, addedTabId).catch(console.error);
 });
 chrome.storage.local.onChanged.addListener(savedmark.storageChanged);
+
+// ---- the parking window ----------------------------------------------------
+
+// Closes a parking window the browser restored, as soon as it shows itself.
+function tidyStrays() {
+  store.locked(() => parking.closeStrays()).catch(console.error);
+}
+
+// A workspace with parked tabs changed (here or in another browser), or the
+// setting was switched off.
+chrome.storage.local.onChanged.addListener(async (changes) => {
+  const off = changes["rec:" + SETTINGS_ID]?.newValue?.data?.keepAlive === false;
+  const parked = Object.values(await parking.parkedTabs());
+  if (off) await store.locked(() => parking.closeParking()).catch(console.error);
+  else if (parked.some((t) => changes["rec:" + t.ws])) await store.locked(() => parking.trimParked()).catch(console.error);
+});
 
 if (chrome.tabGroups) {
   chrome.tabGroups.onUpdated.addListener((group) => snapshotLater(group.windowId));
@@ -123,6 +144,8 @@ function tossSoon(delay = 4200) {
 }
 
 chrome.windows.onRemoved.addListener((windowId) => {
+  parking.parkingWindowClosed(windowId).catch(console.error);
+  setTimeout(() => store.locked(() => parking.closeIfAlone()).catch(console.error), 1200);
   store
     .locked(() => ws.windowClosed(windowId))
     .then((unsaved) => unsaved && tossSoon())
@@ -147,6 +170,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
         await ws.tossClosed();
         await ws.pruneUnsaved();
         await ws.trackWindows();
+        await parking.tidyParking();
       })
       .catch(console.error);
     namesSoon({ verify: true });
@@ -159,6 +183,8 @@ chrome.commands.onCommand.addListener((command) => {
 });
 
 async function start() {
+  await store.locked(() => parking.recoverParking()).catch(console.error);
+  tidyStrays();
   await store.ensureDevice();
   await store.locked(() => ws.adoptNameIcons()).catch(console.error);
   chrome.alarms.create("tick", { periodInMinutes: 1 });
@@ -194,7 +220,8 @@ async function openPalette() {
       return;
     }
   }
-  const target = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+  let target = await chrome.windows.getLastFocused({ windowTypes: ["normal"], populate: true }).catch(() => null);
+  if (target && (await parking.isParking(target))) target = null;
   const opts = { url: `ui/palette.html?win=${target?.id ?? ""}`, type: "popup", focused: true, ...PALETTE };
   if (target && target.state !== "minimized" && target.width) {
     opts.left = Math.round(target.left + (target.width - PALETTE.width) / 2);
@@ -206,8 +233,8 @@ async function openPalette() {
 
 async function normalWindow(windowId) {
   if (windowId == null) return null;
-  const win = await chrome.windows.get(windowId).catch(() => null);
-  return win && win.type === "normal" ? win : null;
+  const win = await chrome.windows.get(windowId, { populate: true }).catch(() => null);
+  return win && win.type === "normal" && !(await parking.isParking(win)) ? win : null;
 }
 
 // ---- requests from our pages -----------------------------------------------
@@ -276,7 +303,7 @@ const api = {
     const savedTitle = {};
     for (const w of Object.values(workspaces)) for (const t of w.tabs) savedTitle[t.url] = t.title;
 
-    const live = (await chrome.tabs.query({ windowType: "normal" })).sort((x, y) => x.windowId - y.windowId || x.index - y.index);
+    const live = (await parking.realWindows()).flatMap((w) => w.tabs).sort((x, y) => x.windowId - y.windowId || x.index - y.index);
     const liveTabs = [];
     const noSplit = chrome.tabs.SPLIT_VIEW_ID_NONE ?? -1;
     const inSplit = (t) => t && t.splitViewId !== undefined && t.splitViewId !== noSplit;
@@ -287,8 +314,23 @@ const api = {
       // Which half of a split view it is, going by its neighbour in the window.
       const pairs = (other) => inSplit(other) && other.windowId === tab.windowId && other.splitViewId === tab.splitViewId;
       const side = !inSplit(tab) ? "" : pairs(live[at + 1]) ? "left" : pairs(live[at - 1]) ? "right" : "";
-      liveTabs.push({ tabId: tab.id, url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side });
+      liveTabs.push({ tabId: tab.id, url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, playing: !!tab.audible });
     }
+    // Tabs of a closed workspace that are still running say what they show now.
+    const parked = await parking.parkedTabs();
+    const running = new Map((await Promise.all(Object.keys(parked).map((id) => chrome.tabs.get(Number(id)).catch(() => null)))).filter(Boolean).map((t) => [t.id, t]));
+    const closedTabs = async (w) => {
+      if (!Object.values(parked).some((t) => t.ws === w.id)) return w.tabs;
+      const ids = await parking.parkedFor(w.id, w.tabs);
+      return w.tabs.map((t, i) => {
+        const tab = running.get(ids[i]);
+        if (!tab) return t;
+        const title = tab.discarded || intended[tab.id] || looksLikeUrl(tab.title) ? t.title : tab.title;
+        return { ...t, title, running: !tab.discarded, playing: !!tab.audible };
+      });
+    };
+    const tabsOf = {};
+    for (const w of Object.values(workspaces)) tabsOf[w.id] = openIds.has(w.id) ? [] : await closedTabs(w);
     return {
       workspaces: Object.values(workspaces).map((w) => ({
         id: w.id,
@@ -299,7 +341,7 @@ const api = {
         open: openIds.has(w.id),
         tabCount: w.tabs.length,
         recent: cfg.recent?.[w.id] || 0,
-        tabs: openIds.has(w.id) ? [] : w.tabs,
+        tabs: tabsOf[w.id],
         links: w.links,
         groups: w.groups || {},
         archived: w.archived,
@@ -485,4 +527,4 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 // For automated tests and for poking around in the service worker console.
-globalThis.tabstead = { dispatch, syncNow, store, ws };
+globalThis.tabstead = { dispatch, syncNow, store, ws, parking };

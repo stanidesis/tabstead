@@ -89,9 +89,17 @@ The filter box searches workspaces, tabs and links at once.
 
 <br clear="right" />
 
+### Tabs keep running
+
+Switch workspaces, or move a tab to one that is closed, and the tabs stay as they are: typed text, scroll position, a playing song. Come back and you get the very same tabs, not reloaded ones.
+
+Browsers don't let extensions hide tabs, so they wait in one minimized window, which shows in the Dock or taskbar. Closing it is safe: workspaces keep their list of tabs, and the pages load again when needed. Open / Find lists the waiting tabs too, marked **Running**, and **Playing** if they make sound. Tabs you haven't used for a while are still put to sleep (below). Closing a workspace's window closes its tabs as usual, and nothing keeps running across a browser restart.
+
+Turn it off under Settings → Keep tabs running.
+
 ### Sleeping tabs
 
-Tabs you haven't looked at for 30 minutes (changeable) are unloaded to free memory. They stay in the tab strip with a dimmed icon and a small moon, as in the side panel picture above, and load again when you click them. Switching workspaces brings tabs back asleep too, all but the one you land on, so a big workspace opens quickly.
+Tabs you haven't looked at for 30 minutes (changeable) are unloaded to free memory. They stay in the tab strip with a dimmed icon and a small moon, as in the side panel picture above, and load again when you click them. Tabs of a workspace that have to be opened anew start asleep too, all but the one you land on, so a big workspace opens quickly.
 
 Tabs playing sound are left alone, and so are pinned tabs unless you say otherwise, and any site you list. **Suspend other tabs** in Open / Find does it right away.
 

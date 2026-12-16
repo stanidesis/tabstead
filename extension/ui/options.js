@@ -162,6 +162,7 @@ async function load() {
   defaultEngine = s.defaultEngine;
   $("suspend-minutes").value = s.suspendMinutes;
   $("suspend-pinned").checked = !!s.suspendPinned;
+  $("keep-alive").checked = !!s.keepAlive;
   $("never-suspend").value = (s.neverSuspend || []).join(", ");
   renderSync();
   renderEngines();
@@ -173,6 +174,7 @@ async function load() {
 
 $("suspend-minutes").addEventListener("input", (e) => saveSettings({ suspendMinutes: Math.max(0, Number(e.target.value) || 0) }));
 $("suspend-pinned").addEventListener("change", (e) => saveSettings({ suspendPinned: e.target.checked }));
+$("keep-alive").addEventListener("change", (e) => saveSettings({ keepAlive: e.target.checked }));
 $("never-suspend").addEventListener("input", (e) =>
   saveSettings({
     neverSuspend: e.target.value

@@ -72,7 +72,10 @@ async function launch({ dir: profile } = {}) {
     context,
     call: async (type, args = {}) => (await worker()).evaluate(([t, a]) => self.tabstead.dispatch({ type: t, ...a }), [type, args]),
     evaluate: async (fn, arg) => (await worker()).evaluate(fn, arg),
-    windows: () => browser.evaluate(() => chrome.windows.getAll({ windowTypes: ["normal"], populate: true })),
+    // Without the one where tabs of closed workspaces wait (see parked).
+    windows: async () => (await browser.allWindows()).filter((w) => !w.tabs.some((x) => (x.pendingUrl || x.url).endsWith("/ui/parking.html"))),
+    allWindows: () => browser.evaluate(() => chrome.windows.getAll({ windowTypes: ["normal"], populate: true })),
+    parked: async () => (await browser.allWindows()).find((w) => w.tabs.some((x) => (x.pendingUrl || x.url).endsWith("/ui/parking.html"))),
     // Addresses of the web pages in a window, in tab order.
     urls: async (windowId) => {
       const tabs = await browser.evaluate((id) => chrome.tabs.query({ windowId: id }), windowId);
@@ -144,6 +147,7 @@ test("workspaces in one browser", async (t) => {
   });
 
   await t.test("switching swaps the window's tabs and keeps each workspace's own", async () => {
+    await b.call("saveSettings", { patch: { keepAlive: false } }); // tabs are closed and opened anew
     two = await b.call("createWorkspace", { name: "Two", windowId: win.id });
     assert.equal((await b.windows()).length, 1, "switches in place");
     await until(async () => (await b.urls(win.id)).length === 0, "window to be emptied");
@@ -171,6 +175,7 @@ test("workspaces in one browser", async (t) => {
     }, "background tabs to be discarded");
     assert.equal(tabs.filter((x) => x.active).length, 1);
     assert.deepEqual((await b.state()).workspaces[one].tabs.map((x) => x.title), ["Page a", "Page b", "Page c"]);
+    await b.call("saveSettings", { patch: { keepAlive: true } });
   });
 
   await t.test("a workspace opens in a new window on request, and is only open once", async () => {
@@ -675,6 +680,7 @@ test("split views", async (t) => {
   });
 
   await t.test("switching away and back brings the split back, its tabs asleep", async () => {
+    await a.call("saveSettings", { patch: { keepAlive: false } }); // the other way: "tabs keep running…"
     other = await a.call("createWorkspace", { name: "Other", windowId: winA.id });
     await until(async () => (await a.urls(winA.id)).length === 0, "window to be emptied");
     await a.call("open", { wsId: one, windowId: winA.id });
@@ -2267,5 +2273,158 @@ test("open tabs that are saved links wear a bookmark", async (t) => {
     await marked("svg"); // saved in any workspace counts
     await b.call("archiveWorkspace", { wsId: other });
     await own("svg", "blue.svg");
+  });
+});
+
+test("tabs keep running while their workspace is closed", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const [win] = await b.windows();
+  let one, two;
+  const tabsOf = async (windowId) => (await b.evaluate((id) => chrome.tabs.query({ windowId: id }), windowId)).sort((x, y) => x.index - y.index);
+  const tabAt = async (name) => (await b.evaluate(() => chrome.tabs.query({}))).find((x) => x.url === site.page(name));
+  const inPage = (id, func, ...args) => b.evaluate(async ([id, src, args]) => (await chrome.scripting.executeScript({ target: { tabId: id }, func: (src, args) => (0, eval)(`(${src})`)(...args), args: [src, args], world: "MAIN" }))[0].result, [id, func.toString(), args]);
+  // Something only a page that was never reloaded still has.
+  const mark = (id, text) => inPage(id, (text) => void (window.typed = text), text);
+  const marked = (id) => inPage(id, () => window.typed ?? null);
+  const parkedUrls = async () => ((await b.parked())?.tabs || []).map((x) => x.url).filter((u) => u.startsWith("http"));
+  const switchTo = (wsId, extra = {}) => b.call("open", { wsId, windowId: win.id, ...extra });
+  const ids = {};
+
+  await t.test("switching away and back finds the same tabs, with pins, groups, splits and order", async () => {
+    for (const name of ["pin", "g1", "g2", "s1", "s2", "last"]) ids[name] = await b.openTab(win.id, site.page(name));
+    await until(async () => (await tabsOf(win.id)).filter((x) => x.url.startsWith("http")).every((x) => x.status === "complete"), "the pages to load");
+    await b.evaluate((id) => chrome.tabs.update(id, { pinned: true }), ids.pin);
+    await b.group(win.id, [site.page("g1"), site.page("g2")], { title: "Pair", color: "red" });
+    const splits = await b.evaluate(async ([a, c]) => !!chrome.tabs.createSplit && chrome.tabs.createSplit([a, c]).then(() => true), [ids.s1, ids.s2]);
+    for (const [name, id] of Object.entries(ids)) await mark(id, `text in ${name}`);
+    await b.evaluate((id) => chrome.tabs.update(id, { active: true }), ids.g2);
+    one = await b.call("adoptWindow", { windowId: win.id, name: "One" });
+    const before = (await b.state()).workspaces[one];
+
+    two = await b.call("createWorkspace", { name: "Two", windowId: win.id });
+    assert.deepEqual(await b.urls(win.id), [], "they left the window");
+    assert.equal((await parkedUrls()).length, 6);
+    await until(async () => (await b.parked()).state === "minimized", "the window they wait in to be minimized");
+    await b.openTab(win.id, site.page("x"));
+    await until(async () => (await b.saved(two)).length === 1, "a tab in Two");
+    await new Promise((r) => setTimeout(r, 2000));
+    const st = await b.state();
+    assert.equal(Object.values(st.workspaces).length, 2, "the parking window isn't taken for a workspace");
+    assert.deepEqual(Object.keys(st.bindings), [String(win.id)]);
+
+    await switchTo(one);
+    const back = (await tabsOf(win.id)).filter((x) => x.url.startsWith("http"));
+    assert.deepEqual(back.map((x) => x.id), Object.values(ids), "the very same tabs, in order");
+    for (const [name, id] of Object.entries(ids)) assert.equal(await marked(id), `text in ${name}`);
+    assert.equal(back.find((x) => x.active).id, ids.g2);
+    assert.equal(back[0].pinned, true);
+    assert.deepEqual(await b.groups(win.id), [{ title: "Pair", color: "red", collapsed: false, urls: [site.page("g1"), site.page("g2")] }]);
+    if (splits) assert.ok(back[3].splitViewId > -1 && back[3].splitViewId === back[4].splitViewId, "the split view is back");
+    assert.deepEqual(await parkedUrls(), [site.page("x")]);
+    await new Promise((r) => setTimeout(r, 2000));
+    const after = (await b.state()).workspaces[one];
+    assert.deepEqual(after.tabs.map((x) => [x.url, !!x.pinned, x.group]), before.tabs.map((x) => [x.url, !!x.pinned, x.group]), "and the saved workspace is unchanged");
+  });
+
+  await t.test("moving a tab to a closed workspace keeps it running, with or without going there", async () => {
+    await b.call("moveTabTo", { tabId: ids.last, wsId: two });
+    assert.ok((await parkedUrls()).includes(site.page("last")));
+    assert.deepEqual(await b.saved(two), [site.page("x"), site.page("last")]);
+    assert.ok(!(await b.saved(one)).includes(site.page("last")));
+    await switchTo(two, { url: site.page("last") });
+    const now = (await tabsOf(win.id)).find((x) => x.active);
+    assert.equal(now.id, ids.last);
+    assert.equal(await marked(ids.last), "text in last");
+
+    const three = await b.call("moveTabTo", { tabId: ids.last, newWorkspace: "Three", groupName: "Fresh" });
+    await switchTo(three);
+    assert.equal(await marked(ids.last), "text in last");
+    assert.deepEqual((await b.groups(win.id)).map((g) => [g.title, g.urls]), [["Fresh", [site.page("last")]]]);
+    await switchTo(two);
+    await b.call("deleteWorkspace", { wsId: three });
+    await until(async () => !(await parkedUrls()).includes(site.page("last")), "a deleted workspace's tabs to be closed");
+  });
+
+  await t.test("a page that moved on while it waited is still found and comes back", async () => {
+    await inPage(ids.g1, () => (history.pushState(null, "", "/moved-on"), (document.title = "Now playing: zither")));
+    await until(() => tabAt("moved-on"), "the address to change");
+    const page = await b.context.newPage();
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    await page.waitForSelector(".item");
+    await page.locator("#query").fill("zither");
+    const row = page.locator(".item.selected", { hasText: "Now playing: zither" });
+    await row.waitFor();
+    assert.match(await row.innerText(), /One/);
+    assert.deepEqual(await row.locator(".tag").allInnerTexts(), ["Running"]);
+    await page.locator("#query").fill("one");
+    const ws = page.locator(".item", { hasText: "One" }).first();
+    assert.equal(await ws.locator(".dot.open").count(), 0, "its workspace doesn't count as open");
+    await page.locator("#query").fill("zither");
+    await row.waitFor();
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.state(win.id)).currentWorkspace === one, "its workspace to open");
+    const now = (await tabsOf(win.id)).find((x) => x.active);
+    assert.equal(now.id, ids.g1);
+    assert.equal(await marked(ids.g1), "text in g1");
+    await until(async () => (await b.saved(one)).includes(site.page("moved-on")), "the new address to be saved");
+    await page.close().catch(() => {});
+  });
+
+  await t.test("a tab removed from the closed workspace's list is closed", async () => {
+    await switchTo(two);
+    const at = (await b.saved(one)).indexOf(site.page("g2"));
+    await b.call("removeTab", { wsId: one, index: at });
+    await until(async () => !(await parkedUrls()).includes(site.page("g2")), "the parked tab to close");
+    assert.ok((await parkedUrls()).includes(site.page("s1")), "the others stay");
+  });
+
+  await t.test("it carries on after the extension loses its session, and sorts out a restored window", async () => {
+    await b.evaluate(() => chrome.storage.session.remove("parking"));
+    await b.evaluate(() => self.tabstead.store.locked(() => self.tabstead.parking.recoverParking()));
+    await switchTo(one, { url: site.page("s1") });
+    assert.equal(await marked(ids.s1), "text in s1");
+    // A second parking window, as after a restart.
+    await b.evaluate((url) => chrome.windows.create({ url: [chrome.runtime.getURL("ui/parking.html"), url] }), site.page("stale"));
+    await until(async () => (await b.allWindows()).length === 2 && !(await tabAt("stale")), "the restored one to be closed");
+    assert.equal(Object.values((await b.state()).workspaces).some((w) => w.unsaved), false);
+  });
+
+  await t.test("closing the window they wait in loses nothing but the running pages", async () => {
+    await switchTo(two);
+    const saved = await b.saved(one);
+    await b.evaluate((ids) => chrome.tabs.remove(ids), (await b.parked()).tabs.map((x) => x.id)); // Brave asks before closing a window with several
+    await until(async () => !(await b.parked()), "it to close");
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.deepEqual(await b.saved(one), saved);
+    await switchTo(one);
+    await until(async () => (await b.urls(win.id)).length === saved.length, "the tabs to open anew");
+    assert.deepEqual(await b.urls(win.id), saved);
+  });
+
+  await t.test("turned off in Settings, the window goes and switching opens tabs anew", async () => {
+    assert.ok(await b.parked(), "Two waits");
+    const page = await b.context.newPage();
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/options.html`);
+    await page.locator("#keep-alive:checked").uncheck();
+    await until(async () => !(await b.parked()), "the window to close");
+    await page.close();
+    await switchTo(two);
+    assert.equal(await b.parked(), undefined);
+    await switchTo(one);
+    assert.equal(await b.parked(), undefined);
+    await b.call("saveSettings", { patch: { keepAlive: true } });
+    await switchTo(two);
+    assert.ok(await b.parked(), "and on again");
+  });
+
+  await t.test("it doesn't outlive the last ordinary window", async () => {
+    await b.evaluate(() => chrome.windows.create({ type: "popup", url: "about:blank" })); // keeps the test's browser alive
+    await b.evaluate((ids) => chrome.tabs.remove(ids), (await tabsOf(win.id)).map((x) => x.id));
+    await until(async () => (await b.allWindows()).length === 0, "the parking window to close too");
   });
 });

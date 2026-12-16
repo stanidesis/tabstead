@@ -7,6 +7,7 @@
 
 import * as store from "./store.js";
 import * as linkOps from "./links.js";
+import { dropParked, isParking, park, parkedFor, realWindows } from "./parking.js";
 import { putToSleep, sleepEarly, sleepingIconFor } from "./asleep.js";
 import {
   LAYOUT_ID,
@@ -105,7 +106,7 @@ export async function rebindWindows({ minShared = 2, only } = {}) {
   const standIn = new Set(all.filter((w) => w.data.unsaved && !linkCount(w)).map((w) => w.id));
   const workspaces = all.filter((w) => !taken.has(w.id) && !w.data.archived && w.data.tabs?.length);
   if (!workspaces.length) return;
-  const windows = await chrome.windows.getAll({ windowTypes: ["normal"], populate: true });
+  const windows = await realWindows();
   const candidates = [];
   for (const win of windows) {
     if ((bindings[win.id] && !standIn.has(bindings[win.id])) || (only !== undefined && win.id !== only)) continue;
@@ -142,7 +143,7 @@ export async function trackWindow(windowId) {
   const busy = (await store.sess("busy"))[windowId];
   if (busy && Date.now() - busy < BUSY_TTL_MS) return null;
   const win = await chrome.windows.get(windowId, { populate: true }).catch(() => null);
-  if (!win || win.type !== "normal" || win.incognito) return null;
+  if (!win || win.type !== "normal" || win.incognito || (await isParking(win))) return null;
   if (!win.tabs.some((t) => savableUrl(t.pendingUrl || t.url))) return null;
   // It may be a window we know, reopened.
   await rebindWindows({ only: windowId });
@@ -157,7 +158,7 @@ export async function trackWindow(windowId) {
 }
 
 export async function trackWindows() {
-  for (const win of await chrome.windows.getAll({ windowTypes: ["normal"] })) await trackWindow(win.id);
+  for (const win of await realWindows()) await trackWindow(win.id);
 }
 
 // The window is gone. An unsaved workspace goes with it, but not at once:
@@ -185,7 +186,7 @@ export async function tossClosed() {
   const tossing = await store.sess("tossing");
   const ids = Object.keys(tossing);
   if (!ids.length) return 0;
-  const windows = await chrome.windows.getAll({ windowTypes: ["normal"] });
+  const windows = await realWindows();
   const done = [];
   for (const id of ids) {
     const age = Date.now() - tossing[id];
@@ -448,9 +449,13 @@ async function createLazyTab(windowId, tab, extra = {}) {
   return created;
 }
 
-// Open `tabs` in the window, grouped as saved, then close `removeIds` (the
-// tabs that were there).
-async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
+// Show a workspace's `tabs` in the window, grouped as saved: the ones still
+// running are brought back (parking.js), the rest opened. Then the tabs that
+// were there go: `leaving` ([{ id, ws, url, pinned }]) are parked if they can
+// be, and what is left of `removeIds` is closed.
+async function fillWindow(windowId, tabs, groups, activeIndex, removeIds, { wsId, leaving = [] } = {}) {
+  const running = wsId ? await parkedFor(wsId, tabs) : [];
+  const showing = [...tabs]; // with the address each has now
   if (!tabs.length) await chrome.tabs.create({ windowId, active: true });
   const made = new Map(); // our group id → the browser's
   for (let i = 0; i < tabs.length; i++) {
@@ -458,7 +463,11 @@ async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
       // The tab you land on loads, and so does the one it shares a split
       // view with: that one is on screen too.
       const shown = i === activeIndex || (!!tabs[i].split && tabs[i].split === tabs[activeIndex]?.split);
-      const tab = shown
+      const back = running[i] == null ? null : await bringBack(running[i], windowId, { pinned: !!tabs[i].pinned, active: i === activeIndex });
+      if (back) showing[i] = { ...tabs[i], url: liveUrl(back, await store.sess("intended")) };
+      const tab = back
+        ? back
+        : shown
         ? await chrome.tabs.create({ windowId, url: tabs[i].url, pinned: !!tabs[i].pinned, active: i === activeIndex })
         : await createLazyTab(windowId, tabs[i]);
       const group = tabs[i].group;
@@ -468,7 +477,7 @@ async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
       }
       // The tab is where it belongs; nothing below needs its id again, so it
       // can be put to sleep right away, before its page gets far.
-      if (!shown) lazyDiscard(tab.id, tabs[i]);
+      if (!shown && !back) lazyDiscard(tab.id, tabs[i]);
     } catch (err) {
       console.warn("Could not open", tabs[i].url, err);
     }
@@ -481,8 +490,22 @@ async function fillWindow(windowId, tabs, groups, activeIndex, removeIds) {
     await chrome.tabGroups.update(id, { ...groupLook(groups[group]), collapsed }).catch(() => {});
   }
   if (made.size) await rememberGroups(remember);
-  if (removeIds.length) await chrome.tabs.remove(removeIds).catch(() => {});
-  await applySplits(windowId, tabs);
+  if (wsId) await dropParked(wsId); // whatever it no longer lists
+  const parked = await park(leaving);
+  const close = removeIds.filter((id) => !parked.has(id));
+  if (close.length) await chrome.tabs.remove(close).catch(() => {});
+  await applySplits(windowId, showing);
+}
+
+// Move a parked tab to the end of a window. Pins don't survive the trip.
+async function bringBack(tabId, windowId, { pinned, active }) {
+  try {
+    await chrome.tabs.move(tabId, { windowId, index: -1 });
+    if (pinned || active) await chrome.tabs.update(tabId, { ...(pinned ? { pinned } : {}), ...(active ? { active } : {}) });
+    return await chrome.tabs.get(tabId);
+  } catch {
+    return null; // closed, or the window won't have it: opened anew
+  }
 }
 
 const isSplit = (tab) => tab.splitViewId !== undefined && tab.splitViewId !== (chrome.tabs.SPLIT_VIEW_ID_NONE ?? -1);
@@ -626,9 +649,11 @@ export async function openWorkspace(wsId, { windowId, newWindow = false, url } =
 
   await setBusy(win.id);
   try {
-    const removeIds = (await chrome.tabs.query({ windowId: win.id })).map((t) => t.id);
+    const before = (await chrome.tabs.query({ windowId: win.id })).sort((a, b) => a.index - b.index);
+    const intended = await store.sess("intended");
+    const leaving = inPlace && here ? before.map((t) => ({ id: t.id, ws: here.id, url: liveUrl(t, intended), pinned: t.pinned })).filter((t) => savableUrl(t.url)) : [];
     await bind(win.id, wsId);
-    await fillWindow(win.id, tabs, rec.data.groups || {}, activeIndex, removeIds);
+    await fillWindow(win.id, tabs, rec.data.groups || {}, activeIndex, before.map((t) => t.id), { wsId, leaving: win.incognito ? [] : leaving });
     if (inPlace) await chrome.windows.update(win.id, { focused: true }).catch(() => {});
   } finally {
     await clearBusy(win.id);
@@ -861,7 +886,7 @@ export async function archiveWorkspace(wsId) {
   if (windowId !== null) {
     await snapshotWindow(windowId);
     await unbind(windowId);
-    const others = (await chrome.windows.getAll({ windowTypes: ["normal"] })).filter((w) => w.id !== windowId);
+    const others = (await realWindows()).filter((w) => w.id !== windowId);
     if (others.length) {
       await chrome.windows.remove(windowId).catch(() => {});
     } else {
@@ -943,7 +968,7 @@ export async function saveTabTo(tabId, wsId, { newWorkspace, groupId, groupName 
 }
 
 // Move the tab to another workspace: into its window if it is open, else
-// onto its list of tabs. `group` is one of that workspace's tab groups;
+// onto its list of tabs, and the tab itself is parked until that is opened. `group` is one of that workspace's tab groups;
 // `groupName` makes a new one.
 export async function moveTabTo(tabId, wsId, { newWorkspace, group, groupName } = {}) {
   const { tab, url, title, fav, from } = await tabToSend(tabId);
@@ -990,7 +1015,9 @@ export async function moveTabTo(tabId, wsId, { newWorkspace, group, groupName } 
       const next = normalizeTabs([...tabs, { url, title, pinned: false, ...(group ? { group } : {}), ...(fav ? { fav } : {}) }]);
       await store.saveRec({ ...rec, data: { ...rec.data, tabs: next, groups: pruneGroups(groups, next) } });
     }
-    await chrome.tabs.remove(tabId);
+    await dropParked(wsId, url); // an older copy of the page: this one is what you were looking at
+    const parked = tab.incognito ? new Set() : await park([{ id: tabId, ws: wsId, url }]);
+    if (!parked.has(tabId)) await chrome.tabs.remove(tabId);
   }
   await snapshotWindow(tab.windowId);
   return wsId;

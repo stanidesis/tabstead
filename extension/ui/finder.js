@@ -61,7 +61,7 @@ function buildIndex() {
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
     for (const [i, t] of w.tabs.entries()) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, tags: ["Closed tab"], side: splitSide(w.tabs, i), archived: w.archived });
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
     }
     for (const g of w.links) {
       for (const l of g.items) {
@@ -71,7 +71,7 @@ function buildIndex() {
     }
   }
   for (const t of data.liveTabs) {
-    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", side: t.side, boost: 5 });
+    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", side: t.side, playing: t.playing, boost: 5 });
   }
   return index;
 }
@@ -83,7 +83,7 @@ function label() {
   const bookmarked = new Set(bookmarks.map((b) => b.url));
   const linked = new Set(data.index.filter((i) => i.kind === "link").map((i) => i.url));
   for (const item of open.values()) {
-    item.tags = ["Open tab", bookmarked.has(item.url) && "Bookmark", linked.has(item.url) && "Saved link"].filter(Boolean);
+    item.tags = [item.playing && "Playing", "Open tab", bookmarked.has(item.url) && "Bookmark", linked.has(item.url) && "Saved link"].filter(Boolean);
   }
   for (const b of bookmarks) {
     b.tabId = open.get(b.url)?.tabId;

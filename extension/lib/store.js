@@ -9,6 +9,7 @@
 //              `dirty` = changed here and not yet accepted by the server.
 //              `base`  = the tab list both sides last agreed on (for merging).
 //   cfg        this device only: server URL, token, device id, UI state
+//   parking    copy of the session map of that name, for when the extension reloads
 //
 // chrome.storage.session (forgotten when the browser quits)
 //   bindings   { windowId: workspaceId }
@@ -18,6 +19,7 @@
 //   tossing    { workspaceId: timestamp } unsaved workspaces whose window was just closed
 //   asleep     { tabId: favicon address } sleeping tabs' own icons (asleep.js)
 //   marked     { tabId: favicon address } same, for tabs wearing the saved-link mark (savedmark.js)
+//   parking    { windowId, tabs }       the window where tabs of closed workspaces wait (parking.js)
 //   devices    other signed-in browsers, as reported by the server
 
 import { DEFAULT_SETTINGS } from "./engines.js";
