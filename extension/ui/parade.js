@@ -2,7 +2,10 @@
 // name. Only text: the title is written anew a few times a second.
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
-const TRACK = 44; // steps from one end to the other
+// Steps from one end to the other. The title bar gives a title about 400 points
+// of the window's 760 and cuts the middle out of a longer one: after
+// "TabStead", 51 steps fit and 53 don't (Brave on macOS).
+const TRACK = 46;
 const WIDE = 3; // steps an animal takes up
 const MOST = 3; // at a time
 const TICK_MS = 120;

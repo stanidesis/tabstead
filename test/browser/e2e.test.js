@@ -2577,13 +2577,13 @@ test("what Open/Find lists before you type", async (t) => {
       if (/\p{Extended_Pictographic}/u.test(now)) seen.add(now);
       return seen.size >= 4;
     }, "an animal to come and walk");
-    for (const now of seen) assert.match(now, /^TabStead — Open \/ Find \u2002*\p{Extended_Pictographic}.*\u2800$/u, "the browser keeps the spaces");
+    for (const now of seen) assert.match(now, /^TabStead \u2002*\p{Extended_Pictographic}.*\u2800$/u, "the browser keeps the spaces");
     await page.close();
     await page.context().newPage().then(async (still) => {
       await still.emulateMedia({ reducedMotion: "reduce" });
       await still.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
       await new Promise((r) => setTimeout(r, 1500));
-      assert.equal(await still.title(), "TabStead — Open / Find", "not if you asked for less motion");
+      assert.equal(await still.title(), "TabStead", "not if you asked for less motion");
       await still.close();
     });
   });

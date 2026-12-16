@@ -473,7 +473,7 @@ test("the animals in the title bar keep to their track and don't repeat themselv
     const there = animals(track);
     assert.ok(there.length <= 3 && new Set(there).size === there.length, track);
     // Always as long: an animal stands in for three spaces.
-    assert.equal([...track].length + there.length * 2, 45);
+    assert.equal([...track].length + there.length * 2, 47);
     assert.equal(/\p{Extended_Pictographic}{2}/u.test(track), false, "none on top of another");
   }
   assert.equal(new Set(tracks.flatMap(animals)).size, 20, "everyone gets a turn");
