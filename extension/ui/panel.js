@@ -2,6 +2,7 @@
 // links, and the archived workspaces at the bottom.
 
 import { ago, debounce, favicon, h, send } from "./dom.js";
+import { inAbout, snippet } from "../lib/search.js";
 import { emojiChoices, emojiName, loadEmojiNames, nextCell } from "./emoji.js";
 import { splitSide } from "../lib/model.js";
 
@@ -60,24 +61,25 @@ function stopEditing() {
 }
 
 // An input that commits on Enter / blur and cancels on Escape.
-function inlineInput(value, placeholder, commit) {
+// `multiline`: a small text area (⇧↵ for a new line) that may be left empty.
+function inlineInput(value, placeholder, commit, { multiline = false } = {}) {
   let done = false;
   const finish = async (save) => {
     if (done) return;
     done = true;
     const text = input.value.trim();
-    if (save && text) await commit(text);
+    if (save && (text || (multiline && value))) await commit(text);
     stopEditing();
   };
-  const input = h("input", {
-    type: "text",
+  const input = h(multiline ? "textarea" : "input", {
+    ...(multiline ? { rows: 3 } : { type: "text" }),
     class: "inline-edit",
     value,
     placeholder,
     spellcheck: false,
     onkeydown: (e) => {
       e.stopPropagation();
-      if (e.key === "Enter") finish(true);
+      if (e.key === "Enter" && !(multiline && e.shiftKey)) finish(true);
       if (e.key === "Escape") finish(false);
     },
     onblur: () => finish(true),
@@ -86,6 +88,7 @@ function inlineInput(value, placeholder, commit) {
   queueMicrotask(() => {
     input.focus();
     input.select();
+    input.scrollIntoView({ block: "nearest" });
   });
   return input;
 }
@@ -253,11 +256,21 @@ function matches(text, query) {
   return (text || "").toLowerCase().includes(query);
 }
 
+// While filtering, the first few tabs and links listed say in a second line
+// what their page is about. Counted anew for each render.
+const ABOUT_ROWS = 3;
+let aboutShown = 0;
+function aboutLine(text) {
+  const query = filterInput.value.trim();
+  if (!query || aboutShown++ >= ABOUT_ROWS || !text) return null;
+  return h("div", { class: "about ellipsis" }, snippet(query, text));
+}
+
 function workspaceRow(ws, section, query) {
   const open = Object.values(state.bindings).includes(ws.id);
   const current = state.currentWorkspace === ws.id;
-  const matchingTabs = query ? ws.tabs.map((t, i) => ({ t, i })).filter(({ t }) => matches(t.title, query) || matches(t.url, query)) : null;
-  const linkMatches = (l) => matches(l.title, query) || matches(l.url, query) || matches(l.note, query);
+  const matchingTabs = query ? ws.tabs.map((t, i) => ({ t, i })).filter(({ t }) => matches(t.title, query) || matches(t.url, query) || inAbout(query, t.about)) : null;
+  const linkMatches = (l) => matches(l.title, query) || matches(l.url, query) || inAbout(query, l.note || l.about);
   const linksFound = query ? ws.links.some((g) => g.items.some(linkMatches)) : false;
   if (query && !matches(ws.name, query) && !matchingTabs.length && !linksFound) return null;
   const showTabs = query ? matchingTabs.length > 0 || linksFound : expanded.has(ws.id);
@@ -532,13 +545,14 @@ function linksBlock(ws, only) {
 
 function linkRow(ws, group, link, canDrag) {
   const renaming = editing?.kind === "link" && editing.id === link.id;
+  const describing = editing?.kind === "link-about" && editing.id === link.id;
   const row = h(
     "div",
     {
       class: "tab link",
-      title: [link.note, link.url].filter(Boolean).join("\n"),
+      title: [link.note || link.about, link.url].filter(Boolean).join("\n"),
       onclick: () => {
-        if (renaming) return;
+        if (renaming || describing) return;
         // A link in an archived workspace opens here; the workspace stays archived.
         if (ws.archived) act("openUrl", { url: link.url, windowId });
         else act("openLink", { wsId: ws.id, url: link.url, windowId });
@@ -563,6 +577,13 @@ function linkRow(ws, group, link, canDrag) {
                 render();
               },
             },
+            {
+              label: link.note ? "Edit description" : "Add a description",
+              run: () => {
+                editing = { kind: "link-about", id: link.id };
+                render();
+              },
+            },
             { label: "Open in this window", run: () => act("openUrl", { url: link.url, windowId }) },
             { label: "Copy link", run: () => navigator.clipboard.writeText(link.url).then(() => toast("Link copied"), () => toast("Couldn't copy the link")) },
             { label: "Remove", danger: true, run: () => act("removeLink", { wsId: ws.id, linkId: link.id }) },
@@ -570,9 +591,12 @@ function linkRow(ws, group, link, canDrag) {
         },
       },
       "⋯"
-    )
+    ),
+    describing
+      ? inlineInput(link.note || "", link.about || "What is it about? You can search for this.", (text) => act("describeLink", { wsId: ws.id, linkId: link.id, text }), { multiline: true })
+      : aboutLine(link.note || link.about)
   );
-  if (canDrag) {
+  if (canDrag && !describing) {
     draggable(row, { kind: "link", id: link.id, wsId: ws.id });
     dropTarget(
       row,
@@ -610,7 +634,7 @@ function tabRow(ws, t, i, group, side) {
       {
         class: `tab${group ? " grouped" : ""}${side ? ` split-${side}` : ""}`,
         ...(group ? { "data-color": group.color } : {}),
-        title: t.url,
+        title: [t.about, t.url].filter(Boolean).join("\n"),
         onclick: () => act("open", { wsId: ws.id, windowId, url: t.url }),
       },
       favicon(t.url),
@@ -627,7 +651,8 @@ function tabRow(ws, t, i, group, side) {
           },
         },
         "×"
-      )
+      ),
+      aboutLine(t.about)
   );
 }
 
@@ -795,6 +820,7 @@ function render() {
   if (unsaved.length) sections.unshift({ id: null, unsaved: true, name: "Unsaved", workspaces: unsaved.sort((a, b) => Number(b === state.currentWorkspace) - Number(a === state.currentWorkspace)) });
   if (loose.length) sections.push({ id: null, name: "Unsorted", workspaces: loose });
 
+  aboutShown = 0;
   const blocks = [...sections.map((s, i) => sectionBlock(s, query, i)), archivedBlock(query)].filter(Boolean);
   if (editing?.kind === "new-section") {
     blocks.push(

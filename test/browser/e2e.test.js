@@ -2568,3 +2568,151 @@ test("what Open/Find lists before you type", async (t) => {
     assert.deepEqual(errors, []);
   });
 });
+
+test("descriptions of pages", async (t) => {
+  const texts = {
+    boats: "A slow guide to repairing wooden boats, with plans for a small dinghy, the tools you need for it, and a glossary of knots",
+    bread: "Sourdough for people with no patience",
+    plain: "",
+    og: "Told through Open Graph: a lighthouse on the moor",
+    mine: "The page's own words about quokkas",
+    spa: "One description for a whole quince application",
+    dup: "More about sourdough",
+  };
+  const server = http.createServer((req, res) => {
+    const name = new URL(req.url, "http://x").pathname.slice(1);
+    if (!(name in texts)) return res.writeHead(404).end();
+    res.writeHead(200, { "content-type": "text/html" });
+    const meta = !texts[name] ? "" : name === "og" ? `<meta property="og:description" content="${texts[name]}">` : `<meta name="Description" content="${texts[name]}">`;
+    res.end(`<!doctype html><head><title>Page ${name}</title>${meta}</head>`);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const url = (name) => `http://127.0.0.1:${server.address().port}/${name}`;
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    server.close();
+  });
+  const [win] = await b.windows();
+  const errors = [];
+  const about = () => b.evaluate(async () => (await chrome.storage.local.get("about")).about || {});
+  const open = async (file) => {
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/${file}`);
+    return page;
+  };
+  const row = (page, text) => page.locator(".item", { hasText: text });
+  let wsId;
+  const link = async (name) => (await b.state()).workspaces[wsId].links.flatMap((g) => g.items).find((l) => l.url === url(name));
+
+  await t.test("they are read from pages, and go with a link that is saved", async () => {
+    for (const name of Object.keys(texts)) await b.openTab(win.id, url(name));
+    await until(async () => Object.keys(await about()).length === 6, "the descriptions to be read");
+    const known = await about();
+    assert.equal(known[url("boats")], texts.boats);
+    assert.equal(known[url("og")], texts.og);
+    assert.equal(url("plain") in known, false);
+    wsId = await b.call("adoptWindow", { windowId: win.id, name: "Shelf" });
+    await b.call("addLink", { wsId, url: url("mine"), title: "Marsupials" });
+    assert.equal((await link("mine")).about, texts.mine);
+    // A link added before its page was ever read gets it on the first visit.
+    await b.call("addLink", { wsId, url: url("late"), title: "Late" });
+    assert.equal((await link("late")).about, undefined);
+    texts.late = "Better late than never: persimmons";
+    const before = await b.evaluate((id) => self.tabstead.store.getRec(id), wsId);
+    const id = await b.openTab(win.id, url("late"));
+    await until(async () => (await link("late")).about === texts.late, "the link to get its description");
+    const after = await b.evaluate((id) => self.tabstead.store.getRec(id), wsId);
+    assert.equal(after.data.linksAt, before.data.linksAt, "not counted as an edit of yours");
+    await b.evaluate((id) => chrome.tabs.remove(id), id);
+  });
+
+  await t.test("a page that changes address but not its words doesn't pass them on", async () => {
+    const p = b.context.pages().find((x) => x.url() === url("spa"));
+    await p.evaluate(() => history.pushState(null, "", "/spa-inner"));
+    await new Promise((r) => setTimeout(r, 2500));
+    assert.equal(url("spa-inner") in (await about()), false);
+    await p.evaluate(() => ((document.querySelector("meta").content = "Inner rooms"), history.pushState(null, "", "/spa-inner-2")));
+    await until(async () => (await about())[url("spa-inner-2")] === "Inner rooms", "the new one to be read");
+  });
+
+  await t.test("Open/Find searches them, and shows a line in the first three results", async () => {
+    const page = await open(`palette.html?win=${win.id}&stay=1`);
+    await page.setViewportSize({ width: 760, height: 532 });
+    await page.waitForSelector(".item");
+    assert.equal(await page.locator(".about").count(), 0, "none before you type");
+    await page.locator("#query").fill("dinghy");
+    await row(page, "Page boats").waitFor();
+    assert.match(await page.locator(".item.selected").innerText(), /^Search /, "↵ still searches the web");
+    assert.match(await row(page, "Page boats").locator(".about").innerText(), /^….*small dinghy/);
+    if (process.env.SHOT_ABOUT) await page.screenshot({ path: process.env.SHOT_ABOUT });
+    // Found by title: first, and its description shows all the same.
+    await page.locator("#query").fill("bread");
+    await page.locator(".item.selected", { hasText: "Page bread" }).waitFor();
+    assert.equal(await page.locator(".item.selected .about").innerText(), texts.bread);
+    // Only the first three rows are two lines tall; below, what matched is on the row itself.
+    await page.locator("#query").fill("page");
+    await until(async () => (await page.locator(".item").count()) > 6, "many results");
+    assert.ok((await page.locator(".about").count()) <= 3);
+    const rows = await page.locator(".item").evaluateAll((els) => els.map((el) => !!el.querySelector(".about")));
+    assert.equal(rows.slice(3).some(Boolean), false);
+    await page.locator("#query").fill("ughy");
+    await until(async () => (await row(page, "Page boats").count()) === 0, "no match inside a word");
+    await page.close();
+  });
+
+  await t.test("a link's own description is written in the side panel, and searched there", async () => {
+    const page = await open("panel.html");
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.locator(".ws", { hasText: "Shelf" }).locator(".chev").click();
+    const item = page.locator(".tab.link", { hasText: "Marsupials" });
+    const edit = async (label, type) => {
+      await item.hover();
+      await item.locator(".icon-btn").click();
+      await page.locator(".menu button", { hasText: label }).click();
+      assert.equal(await page.locator("textarea").getAttribute("placeholder"), texts.mine, "the page's own words show through");
+      await page.locator("textarea").fill(type);
+      if (process.env.SHOT_ABOUT && type) await page.screenshot({ path: process.env.SHOT_ABOUT.replace(".png", "-edit.png") });
+      await page.locator("textarea").press("Enter");
+    };
+    await edit("Add a description", "Holiday idea: Rottnest");
+    await until(async () => (await link("mine")).note === "Holiday idea: Rottnest", "it to be saved");
+    await page.locator("#filter").fill("rottnest");
+    await page.locator(".tab.link .about", { hasText: "Holiday idea: Rottnest" }).waitFor();
+    await page.locator("#filter").fill("page");
+    await until(async () => (await page.locator(".tab").count()) > 5, "many rows");
+    assert.ok((await page.locator(".about").count()) <= 3);
+    await page.locator("#filter").fill("sourdough");
+    await until(async () => (await page.locator(".tab .about").count()) === 2, "tabs to be found by theirs");
+    if (process.env.SHOT_ABOUT) await page.screenshot({ path: process.env.SHOT_ABOUT.replace(".png", "-panel.png") });
+    await page.locator("#filter").fill("");
+
+    // Yours counts for the open tab of that page too.
+    const finder = await open(`palette.html?win=${win.id}&stay=1`);
+    await finder.waitForSelector(".item");
+    await finder.locator("#query").fill("rottnest");
+    await finder.locator(".item", { hasText: "Marsupials" }).waitFor();
+    assert.ok((await finder.locator(".item", { hasText: "Holiday idea" }).count()) >= 2);
+    await finder.close();
+    await page.bringToFront(); // a box that loses the window's focus is done with
+
+    await edit("Edit description", "");
+    await until(async () => (await link("mine")).note === undefined, "it to be gone");
+    assert.equal((await link("mine")).about, texts.mine);
+    await page.locator("#filter").fill("quokkas");
+    await page.locator(".tab.link .about", { hasText: "quokkas" }).waitFor();
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("what is no longer open or kept is forgotten", async () => {
+    const tabs = await b.evaluate(() => chrome.tabs.query({}));
+    await b.evaluate((id) => chrome.tabs.remove(id), tabs.find((x) => x.url === url("bread")).id);
+    await until(async () => !(await b.saved(wsId)).includes(url("bread")), "the tab to leave the workspace");
+    texts.next = "Something else to read";
+    await b.openTab(win.id, url("next"));
+    await until(async () => (await about())[url("next")], "another page to be read");
+    assert.equal(url("bread") in (await about()), false);
+  });
+});

@@ -8,7 +8,7 @@ Workspaces for Chrome, Brave and other Chromium browsers: a tab manager where ea
 
 TabStead is a personal project, built as a replacement for Workona (it can import a Workona export). It is not in the Chrome Web Store; you [install it from this repository](#install-the-extension), which takes about a minute. Your workspaces stay in your browser unless you set up your own sync server.
 
-**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Icons and names](#icons-and-names) · [Side panel by keyboard](#side-panel-by-keyboard) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
+**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Icons and names](#icons-and-names) · [Descriptions](#descriptions) · [Side panel by keyboard](#side-panel-by-keyboard) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
 
 ## Features
 
@@ -44,7 +44,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 
 - Before you type, it lists your open workspaces, the last 3 you had open, tabs you were on lately (up to 5 open ones and 3 you closed), then commands. The selection starts on the first workspace you aren't already in.
 - An exact name always comes first. Then workspaces, open tabs, closed tabs and saved links, and bookmarks. Each row says what it is.
-- Addresses are searched too, not only titles.
+- Addresses are searched too, not only titles, and so are [descriptions](#descriptions): the first three results show a line of theirs.
 - **Recently closed** pages come last, dimmed, and only if they aren't open, bookmarked or saved anywhere. They are read from the browser's own history (the last 30 days) when you open Open / Find; TabStead doesn't store or sync them.
 - **Archived** results wait behind one row at the end, such as "4 archived results".
 - `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
@@ -74,6 +74,14 @@ Type the start of an engine's name, press `Tab`, and type your query. Or use its
 **Set icon** (or **Update icon**) and **Rename workspace** work on the workspace you are in. Search about 1,900 emoji by name or by what they go with ("invoice", "recipes", "travel"), move over them with the arrow keys, or paste one. A few that fit the workspace's name are offered first. The side panel has the same picker: click a workspace's icon, or use its menu.
 
 <img src="docs/screenshots/find-icon.gif" alt="Choosing a workspace's icon by searching for “paint”" width="620" />
+
+### Descriptions
+
+Many pages say in a sentence what they are about. TabStead notes that for your tabs and saved links, and you can search for it in Open / Find and in the side panel. Matches by description alone come after everything found by name or address.
+
+Give a saved link a description of your own with **Add a description** in its `⋯` menu in the side panel (`↵` saves, `⇧↵` starts a new line). It goes before the page's; empty it to have the page's back.
+
+A saved link's descriptions sync with it. Those of ordinary tabs stay on this browser, and only for pages that are open or in a workspace. Some pages have no description, and a tab has none until it has been loaded once.
 
 ### Side panel by keyboard
 

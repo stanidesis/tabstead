@@ -18,7 +18,7 @@ import {
   sameStructure,
   savableUrl,
 } from "../extension/lib/model.js";
-import { asUrl, engineUrl, foundByUrl, keywordQuery, matchEngines, isExact, rank, score, scoreItem } from "../extension/lib/search.js";
+import { asUrl, engineUrl, foundByUrl, inAbout, keywordQuery, matchEngines, isExact, onlyByAbout, rank, score, scoreItem, snippet } from "../extension/lib/search.js";
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
@@ -431,4 +431,32 @@ test("weather: the service's answer becomes what the page draws", async () => {
   const look = lookFor(40);
   assert.equal(underCloud(look, 0), look, "a clear sky is left as it is");
   assert.notDeepEqual(underCloud(look, 1).sky, look.sky);
+});
+
+test("descriptions are searched word by word, below everything else", () => {
+  const about = "A slow guide to repairing wooden boats, with plans for a small dinghy and the tools you need";
+  const boat = { title: "Harbour", about };
+  assert.equal(inAbout("wooden boat", about), true);
+  assert.equal(inAbout("oden", about), false, "not in the middle of a word");
+  assert.equal(inAbout("wooden spoon", about), false, "all the words");
+  assert.equal(scoreItem("harbour wooden", boat), 0, "not spread over title and description");
+  assert.equal(onlyByAbout("dinghy", boat), true);
+  assert.equal(onlyByAbout("harbour", boat), false);
+  const named = { title: "x", subtitle: "Plans and dinghy things" };
+  assert.deepEqual(rank("dinghy", [{ ...boat, boost: 15 }, named]), [named, { ...boat, boost: 15 }]);
+  assert.equal(snippet("slow", about), about);
+  assert.match(snippet("dinghy", about), /^…\S.*small dinghy/);
+});
+
+test("your own description of a link goes before the page's, and emptying it brings that back", () => {
+  let list = links.addLink([], { url: "https://a.example/x#top", title: "X" });
+  const { id } = list[0].items[0];
+  list = links.describePage(list, "https://a.example/x", "From the page");
+  assert.equal(list[0].items[0].about, "From the page");
+  assert.equal(links.describePage(list, "https://a.example/x", "Something newer"), null, "filled once");
+  list = links.describeLink(list, id, "  Mine ");
+  assert.deepEqual([list[0].items[0].note, list[0].items[0].about], ["Mine", "From the page"]);
+  list = links.describeLink(list, id, " ");
+  assert.equal("note" in list[0].items[0], false);
+  assert.equal(list[0].items[0].about, "From the page");
 });

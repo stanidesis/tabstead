@@ -58,6 +58,43 @@ export function scoreItem(query, item) {
   return s + (item.boost || 0);
 }
 
+// What is said about a page (`item.about`) is longer and looser than a name.
+// So all the words have to be in there, each at the start of a word, and it
+// counts only for what isn't found any other way, below everything that is.
+const startsIn = (token, text) => {
+  for (let i = text.indexOf(token); i >= 0; i = text.indexOf(token, i + 1)) {
+    if (i === 0 || !/[\p{L}\p{N}]/u.test(text[i - 1])) return i;
+  }
+  return -1;
+};
+const words = (query) => query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+export function inAbout(query, about) {
+  const text = (about || "").toLowerCase();
+  const tokens = words(query);
+  return !!text && tokens.length > 0 && tokens.every((token) => startsIn(token, text) >= 0);
+}
+
+function aboutScore(query, item) {
+  if (!inAbout(query, item.about)) return 0;
+  const together = startsIn(query.trim().toLowerCase().replace(/\s+/g, " "), item.about.toLowerCase()) >= 0;
+  return (together ? 14 : 8) + (item.boost || 0) / 5;
+}
+
+// True when only what is said about it matches.
+export const onlyByAbout = (query, item) => !scoreItem(query, item) && inAbout(query, item.about);
+
+// The part of a description to show: from its start, or if the words you
+// typed come late in it, from a little before the first of them.
+export function snippet(query, about) {
+  const text = about || "";
+  const at = words(query).map((token) => startsIn(token, text.toLowerCase())).filter((i) => i >= 0);
+  const first = at.length ? Math.min(...at) : 0;
+  if (first < 50) return text;
+  const from = text.indexOf(" ", first - 25) + 1;
+  return "…" + text.slice(from > 0 && from <= first ? from : first);
+}
+
 // True when what was typed is the item's whole name (or one of its other
 // names). Such an item goes above everything else, whatever its kind.
 export function isExact(query, item) {
@@ -76,7 +113,7 @@ export function foundByUrl(query, item) {
 
 export function rank(query, items, limit = 40) {
   return items
-    .map((item, i) => ({ item, s: scoreItem(query, item), i }))
+    .map((item, i) => ({ item, s: scoreItem(query, item) || aboutScore(query, item), i }))
     .filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .slice(0, limit)

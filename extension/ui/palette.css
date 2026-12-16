@@ -87,6 +87,23 @@ body {
   gap: 12px;
 }
 
+/* A second line: what the page is about. */
+.item .text:has(.about) {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+
+.item .text:has(.about) .subtitle {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.item .about {
+  flex: 0 0 100%;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .item .title {
   flex: none;
   max-width: 70%;

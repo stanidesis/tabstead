@@ -9,6 +9,7 @@
 //              `dirty` = changed here and not yet accepted by the server.
 //              `base`  = the tab list both sides last agreed on (for merging).
 //   cfg        this device only: server URL, token, device id, UI state
+//   about      { page address: its description }, this browser only (about.js)
 //   parking    copy of the session map of that name, for when the extension reloads
 //
 // chrome.storage.session (forgotten when the browser quits)

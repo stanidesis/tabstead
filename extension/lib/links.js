@@ -1,9 +1,11 @@
 // Saved links: a workspace's own list of links, in named groups, kept apart
 // from its open tabs. Pure helpers; every function returns a new list.
 //
-//   links = [{ id, name, items: [{ id, url, title, note? }] }]
+//   links = [{ id, name, items: [{ id, url, title, note?, about? }] }]
+//
+// `note` is your own description of the link, `about` the page's (about.js).
 
-import { uid } from "./model.js";
+import { pageKey, uid } from "./model.js";
 
 export const DEFAULT_LINK_GROUP = "Saved links";
 
@@ -39,12 +41,12 @@ export function moveLinkGroup(links, groupId, index) {
 
 // Add a link to `groupId` (the first group if omitted; one is made if there
 // is none). A link already in that group is not added twice.
-export function addLink(links, { url, title, note }, groupId, index) {
+export function addLink(links, { url, title, note, about }, groupId, index) {
   let next = clone(links);
   if (!next.length) next = addLinkGroup(next, DEFAULT_LINK_GROUP);
   const group = next.find((g) => g.id === groupId) || next[0];
   if (group.items.some((l) => l.url === url)) return next;
-  const link = { id: uid("l_"), url, title: (title || "").trim() || url, ...(note ? { note } : {}) };
+  const link = { id: uid("l_"), url, title: (title || "").trim() || url, ...(note ? { note } : {}), ...(about ? { about } : {}) };
   group.items.splice(clamp(index, group.items.length), 0, link);
   return next;
 }
@@ -57,6 +59,27 @@ export function renameLink(links, linkId, title) {
   const clean = (title || "").trim();
   if (!clean) return clone(links);
   return clone(links).map((g) => ({ ...g, items: g.items.map((l) => (l.id === linkId ? { ...l, title: clean } : l)) }));
+}
+
+// Your own description; nothing goes back to what the page says.
+export function describeLink(links, linkId, text) {
+  const note = (text || "").trim().slice(0, 2000);
+  return clone(links).map((g) => ({
+    ...g,
+    items: g.items.map((l) => {
+      if (l.id !== linkId) return l;
+      const { note: _, ...rest } = l;
+      return note ? { ...rest, note } : rest;
+    }),
+  }));
+}
+
+// Give every link to the page (a pageKey) that lacks one the page's
+// description. Null if there was none to give it to.
+export function describePage(links, key, about) {
+  const lacks = (l) => !l.about && pageKey(l.url) === key;
+  if (!(links || []).some((g) => (g.items || []).some(lacks))) return null;
+  return clone(links).map((g) => ({ ...g, items: g.items.map((l) => (lacks(l) ? { ...l, about } : l)) }));
 }
 
 // Move a link to `groupId` at `index` (end if omitted).

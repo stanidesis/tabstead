@@ -7,6 +7,7 @@
 
 import * as store from "./store.js";
 import * as linkOps from "./links.js";
+import { aboutPage } from "./about.js";
 import { dropParked, isParking, park, parkedFor, realWindows } from "./parking.js";
 import { putToSleep, sleepEarly, sleepingIconFor } from "./asleep.js";
 import {
@@ -929,11 +930,13 @@ export async function addLink(wsId, { url, title, note, groupId, index, fromWind
   }
   if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = "https://" + url;
   if (!savableUrl(url)) throw new Error(fromWindowId != null ? "This tab can't be saved as a link." : "That isn't a web address.");
-  await editLinks(wsId, (links) => linkOps.addLink(links, { url, title, note }, groupId, index));
+  const about = await aboutPage(url);
+  await editLinks(wsId, (links) => linkOps.addLink(links, { url, title, note, about }, groupId, index));
 }
 
 export const removeLink = (wsId, linkId) => editLinks(wsId, (links) => linkOps.removeLink(links, linkId));
 export const renameLink = (wsId, linkId, title) => editLinks(wsId, (links) => linkOps.renameLink(links, linkId, title));
+export const describeLink = (wsId, linkId, text) => editLinks(wsId, (links) => linkOps.describeLink(links, linkId, text));
 export const moveLink = (wsId, linkId, groupId, index) => editLinks(wsId, (links) => linkOps.moveLink(links, linkId, groupId, index));
 export const addLinkGroup = (wsId, name) => editLinks(wsId, (links) => linkOps.addLinkGroup(links, name));
 export const renameLinkGroup = (wsId, groupId, name) => editLinks(wsId, (links) => linkOps.renameLinkGroup(links, groupId, name));

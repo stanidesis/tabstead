@@ -2,7 +2,7 @@
 // engines and addresses. Used by the Open/Find window and the new tab page.
 
 import { ago, favicon, h, send } from "./dom.js";
-import { asUrl, bareUrl, engineUrl, foundByUrl, isExact, keywordQuery, matchEngines, rank, scoreItem } from "../lib/search.js";
+import { asUrl, bareUrl, engineUrl, foundByUrl, isExact, keywordQuery, matchEngines, onlyByAbout, rank, scoreItem, snippet } from "../lib/search.js";
 import { pageKey, splitSide } from "../lib/model.js";
 import { emojiChoices, emojiName, loadEmojiNames, nextCell } from "./emoji.js";
 
@@ -42,6 +42,10 @@ goTo ||= (url, newWindow) => send("openUrl", { url, windowId: targetWindow, newW
 
 function buildIndex() {
   const names = Object.fromEntries(data.workspaces.map((w) => [w.id, w.name]));
+  // What you wrote about a saved link holds for the page wherever it is listed.
+  const notes = new Map();
+  for (const w of data.workspaces) for (const g of w.links) for (const l of g.items) if (l.note && !w.archived) notes.set(pageKey(l.url), l.note);
+  const aboutTab = (t) => notes.get(pageKey(t.url)) || t.about || "";
   const index = [];
   for (const w of data.workspaces) {
     index.push({
@@ -61,17 +65,17 @@ function buildIndex() {
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
     for (const [i, t] of w.tabs.entries()) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, shows: t.shows, running: !!t.running, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, about: aboutTab(t), shows: t.shows, running: !!t.running, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
     }
     for (const g of w.links) {
       for (const l of g.items) {
-        const subtitle = [where, g.name, l.note].filter(Boolean).join(" · ");
-        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle, within: [g.name, l.note].filter(Boolean).join(" · "), tags: ["Saved link"], archived: w.archived });
+        const subtitle = [where, g.name].filter(Boolean).join(" · ");
+        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle, within: g.name, about: l.note || l.about || "", tags: ["Saved link"], archived: w.archived });
       }
     }
   }
   for (const t of data.liveTabs) {
-    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", side: t.side, playing: t.playing, at: t.at, boost: 5 });
+    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", about: aboutTab(t), side: t.side, playing: t.playing, at: t.at, boost: 5 });
   }
   return index;
 }
@@ -194,12 +198,19 @@ const COMMANDS = [
   { kind: "command", title: "Settings", subtitle: "Sync, search engines, tab suspension", run: () => chrome.runtime.openOptionsPage() },
 ];
 
+// The first few results say in a second line what the page is about.
+const ABOUT_ROWS = 3;
+const aboutLine = (item, i) => (i < ABOUT_ROWS && item.about && !task && input.value.trim() ? h("div", { class: "about ellipsis" }, snippet(input.value, item.about)) : null);
+
 // What a row says after its title. An item found by its address shows the
 // address, since the title alone wouldn't explain why it is listed.
-function detail(item) {
+function detail(item, i) {
   if (item.kind === "closed") return `${bareUrl(item.url).replace(/\/$/, "")} · ${ago(item.at)}`;
   const text = input.value.trim();
-  if (!text || !["tab", "saved", "link", "page", "bookmark"].includes(item.kind) || !foundByUrl(text, item)) return item.subtitle || "";
+  if (!text || !["tab", "saved", "link", "page", "bookmark"].includes(item.kind)) return item.subtitle || "";
+  // Found by its description, which the first few rows show below (see aboutLine).
+  if (onlyByAbout(text, item)) return [item.subtitle, i < ABOUT_ROWS ? "" : snippet(text, item.about)].filter(Boolean).join(" · ");
+  if (!foundByUrl(text, item)) return item.subtitle || "";
   return [item.subtitle, bareUrl(item.url).replace(/\/$/, "")].filter(Boolean).join(" · ");
 }
 
@@ -296,7 +307,8 @@ function compute() {
   // everything, whatever kind of thing it is.
   const exact = found.filter((i) => isExact(text, i));
   out.unshift(...exact);
-  const ranked = found.filter((i) => !exact.includes(i));
+  const said = found.filter((i) => onlyByAbout(text, i)); // found by their description alone
+  const ranked = found.filter((i) => !exact.includes(i) && !said.includes(i));
   const suggestions = matchEngines(text, engines)
     .slice(0, 3)
     .map((e) => ({ kind: "engine", engine: e, title: `Search ${e.name}`, subtitle: "then type your query", hint: "Tab" }));
@@ -312,7 +324,8 @@ function compute() {
   out.push(...workspaces, ...tabs, ...strong, ...suggestions, ...weak, ...rank(text, bookmarks.filter((b) => !listed.has(b.url)), 8));
 
   if (fallback && !keyword) out.push({ kind: "search", engine: fallback, query: text, title: `Search ${fallback.name} for “${text}”` });
-  // Below the web search: there is so much of it that it would often take ↵ otherwise.
+  // Below the web search: there is so much of these that they would often take ↵ otherwise.
+  out.push(...said.filter((i) => !i.archived).slice(0, 8), ...said.filter((i) => i.archived));
   out.push(...rank(text, closed, 8));
   out.push({ kind: "new-workspace", name: text, title: `New workspace “${text}”` });
   return tuckArchived(out);
@@ -371,7 +384,7 @@ function render() {
             },
           },
           glyph(item),
-          h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, detail(item))),
+          h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, detail(item, i)), aboutLine(item, i)),
           item.side ? h("span", { class: `split-mark ${item.side}`, title: SIDES[item.side], role: "img", "aria-label": SIDES[item.side] }) : null,
           (item.tags || []).map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
           // The side panel's mark: filled when the workspace is open, hollow when it is not.

@@ -7,6 +7,7 @@ import * as ws from "./lib/workspaces.js";
 import { login, logout, syncNow } from "./lib/sync.js";
 import { suspendOthers, sweep } from "./lib/suspend.js";
 import { forgetAsleep, movedAsleep, sleepLog, wokeUp } from "./lib/asleep.js";
+import { aboutTabChanged, knownAbout, readAllAbout } from "./lib/about.js";
 import * as parking from "./lib/parking.js";
 import * as savedmark from "./lib/savedmark.js";
 import { syncNames } from "./lib/namer.js";
@@ -73,6 +74,7 @@ chrome.tabs.onCreated.addListener((tab) => snapshotLater(tab.windowId));
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.status === "complete") wokeUp(tab).catch(() => {}).then(() => savedmark.lookSoon(tabId));
   savedmark.tabChanged(tabId, info);
+  aboutTabChanged(tabId, info);
   if (parking.isParkingPage(info.url)) tidyStrays();
   if (info.url !== undefined || info.pinned !== undefined || info.groupId !== undefined || info.splitViewId !== undefined) snapshotLater(tab.windowId);
   else if (info.title !== undefined) snapshotLater(tab.windowId, 5000);
@@ -203,6 +205,7 @@ async function start() {
     }, delay);
   }
   savedmark.lookAll().catch(() => {});
+  readAllAbout().catch(() => {});
   syncSoon(3000);
 }
 
@@ -265,9 +268,14 @@ async function describe() {
   return { workspaces, layout: layoutRec.data, settings, bindings, cfg, intended };
 }
 
+// Tabs with what their page says about itself, where that is known.
+const withAbout = (tabs, about) => tabs.map((t) => (about[pageKey(t.url)] ? { ...t, about: about[pageKey(t.url)] } : t));
+
 const api = {
   async state({ windowId }) {
     const { workspaces, layout, settings, bindings, cfg } = await describe();
+    const about = await knownAbout();
+    for (const w of Object.values(workspaces)) w.tabs = withAbout(w.tabs, about);
     const { devices = [], namerError = null } = await chrome.storage.session.get(["devices", "namerError"]);
     let unsavedTabs = 0;
     if (windowId != null && !bindings[windowId]) {
@@ -329,8 +337,9 @@ const api = {
         return { ...t, title, shows: intended[tab.id] || tab.url, running: !tab.discarded, playing: !!tab.audible, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 };
       });
     };
+    const about = await knownAbout();
     const tabsOf = {};
-    for (const w of Object.values(workspaces)) tabsOf[w.id] = openIds.has(w.id) ? [] : await closedTabs(w);
+    for (const w of Object.values(workspaces)) tabsOf[w.id] = openIds.has(w.id) ? [] : withAbout(await closedTabs(w), about);
     return {
       workspaces: Object.values(workspaces).map((w) => ({
         id: w.id,
@@ -346,7 +355,7 @@ const api = {
         groups: w.groups || {},
         archived: w.archived,
       })),
-      liveTabs,
+      liveTabs: withAbout(liveTabs, about),
       // The tab you were on when you opened this, if it is one that can be kept.
       currentTab: liveTabs.find((t) => live.some((x) => x.id === t.tabId && x.active && x.windowId === windowId)) || null,
       sections: layout.sections.map((s) => ({ id: s.id, name: s.name })),
@@ -396,6 +405,7 @@ const api = {
     store.locked(() => ws.addLink(wsId, { url, title, groupId, index, fromWindowId: url ? undefined : windowId })),
   removeLink: ({ wsId, linkId }) => store.locked(() => ws.removeLink(wsId, linkId)),
   renameLink: ({ wsId, linkId, title }) => store.locked(() => ws.renameLink(wsId, linkId, title)),
+  describeLink: ({ wsId, linkId, text }) => store.locked(() => ws.describeLink(wsId, linkId, text)),
   moveLink: ({ wsId, linkId, groupId, index }) => store.locked(() => ws.moveLink(wsId, linkId, groupId, index)),
   addLinkGroup: ({ wsId, name }) => store.locked(() => ws.addLinkGroup(wsId, name)),
   renameLinkGroup: ({ wsId, groupId, name }) => store.locked(() => ws.renameLinkGroup(wsId, groupId, name)),
