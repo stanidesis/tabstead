@@ -195,3 +195,28 @@ body {
 #results .emoji-set {
   padding-left: 8px;
 }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 54px;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  gap: 10px;
+  max-width: calc(100vw - 40px);
+  padding: 9px 16px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13.5px;
+  box-shadow: var(--shadow);
+}
+
+.toast b {
+  flex: none;
+}
+
+.toast span {
+  opacity: 0.75;
+}

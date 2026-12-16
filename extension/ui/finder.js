@@ -61,7 +61,7 @@ function buildIndex() {
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
     for (const [i, t] of w.tabs.entries()) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, running: !!t.running, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, shows: t.shows, running: !!t.running, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
     }
     for (const g of w.links) {
       for (const l of g.items) {
@@ -388,8 +388,8 @@ function render() {
     ...(task
       ? [h("span", { class: "does" }, task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
-      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⌫ back")]
-      : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, "⇥ look inside a workspace, search engine or bookmarks"), h("span", {}, "esc close")])
+      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), engine.local ? h("span", {}, `${MOD}C copy link`) : null, h("span", {}, "⌫ back")].filter(Boolean)
+      : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, `${MOD}C copy link`), h("span", {}, "⇥ look inside a workspace, search engine or bookmarks"), h("span", {}, "esc close")])
   );
 }
 
@@ -507,7 +507,36 @@ input.addEventListener("input", () => {
   render();
 });
 
+// ⌘C / Ctrl+C copies the address of the row you are on (unless you selected
+// text to copy), and so does ⌘L / Ctrl+L in the Open/Find window. On the new
+// tab page that goes to the address bar, as everywhere.
+function wantsLink(e) {
+  if (!(MOD === "⌘" ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) || e.shiftKey || e.altKey) return false;
+  const key = e.key.toLowerCase();
+  return (key === "c" && input.selectionStart === input.selectionEnd && !String(getSelection())) || (key === "l" && listWhenEmpty);
+}
+
+async function copyLink(item) {
+  // A tab still running in a closed workspace may have moved on since it was saved.
+  const url = item?.shows || item?.url;
+  if (!url) return toast("No link to copy here: go to a tab or a saved link");
+  await navigator.clipboard.writeText(url).then(() => toast("Link copied", bareUrl(url)), () => toast("Couldn't copy the link"));
+}
+
+let toastTimer;
+function toast(text, more) {
+  document.querySelector(".toast")?.remove();
+  const el = h("div", { class: "toast", role: "status" }, h("b", {}, text), more ? h("span", { class: "ellipsis" }, more) : null);
+  document.body.append(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 2500);
+}
+
 input.addEventListener("keydown", (e) => {
+  if (wantsLink(e)) {
+    e.preventDefault();
+    return void copyLink(items[selected]);
+  }
   if (e.key === "Escape") {
     if (!escapeClears || (!engine && !task && !input.value)) return cancel();
     engine = null;

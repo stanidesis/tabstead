@@ -1755,7 +1755,8 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     assert.equal(await page.locator(".item", { hasText: "Remove icon" }).count(), 0, "there is none to remove");
     // The arrows go over the grid: along, and down to the row below.
     const picked = () => page.evaluate(() => [...document.querySelectorAll(".cell")].findIndex((x) => x.classList.contains("picked")));
-    const box = () => page.locator(".cell.picked").boundingBox();
+    // In one go: the grid may be redrawn at any moment, as bookmarks come in.
+    const box = () => page.evaluate(() => document.querySelector(".cell.picked").getBoundingClientRect().toJSON());
     await page.keyboard.press("ArrowRight");
     assert.equal(await picked(), 1);
     const first = await box();
@@ -2520,6 +2521,50 @@ test("what Open/Find lists before you type", async (t) => {
     assert.ok((await page.evaluate(() => document.querySelector("#results").scrollTop)) > 0);
     for (let i = 0; i < 14; i++) await page.keyboard.press("ArrowUp");
     assert.equal(await page.evaluate(() => document.querySelector("#results").scrollTop), 0);
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("⌘/Ctrl+C or L copies the link of the highlighted row", async () => {
+    const mod = process.platform === "darwin" ? "Meta" : "Control";
+    const page = await open();
+    // Headless browsers have no clipboard to speak of, so catch what is written.
+    await page.evaluate(() => (navigator.clipboard.writeText = async (text) => void (window.copied = text)));
+    const copy = async (typed, row, key) => {
+      await page.locator("#query").fill(typed);
+      await page.locator(".item.selected", { hasText: row }).waitFor();
+      await page.evaluate(() => ((window.copied = null), document.querySelector(".toast")?.remove()));
+      await page.keyboard.press(`${mod}+${key}`);
+      await page.locator(".toast").waitFor();
+      return [await page.evaluate(() => window.copied), await page.locator(".toast").innerText()];
+    };
+    for (const key of ["c", "l"]) {
+      const [url, toast] = await copy("page t4", "Page t4", key);
+      assert.equal(url, site.page("t4"));
+      assert.match(toast, /Link copied/);
+    }
+    if (process.env.SHOT_COPY) await page.screenshot({ path: process.env.SHOT_COPY });
+    assert.equal((await copy("page z3", "Page z3", "c"))[0], null, "the web search comes first there");
+    await page.locator(".item.closed").hover();
+    await page.keyboard.press(`${mod}+c`);
+    await until(async () => (await page.evaluate(() => window.copied)) === site.page("z3"), "a closed page's link");
+    const [none, why] = await copy("alpha", "Alpha", "c");
+    assert.equal(none, null);
+    assert.match(why, /No link to copy/);
+    // With text selected in the box, copying is about that text.
+    await page.evaluate(() => document.querySelector(".toast")?.remove());
+    await page.keyboard.press(`${mod}+a`);
+    await page.keyboard.press(`${mod}+c`);
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(await page.locator(".toast").count(), 0);
+    // A running page that moved on gives the address it shows now.
+    await b.evaluate(async (url) => {
+      const [tab] = (await chrome.tabs.query({})).filter((x) => x.url === url);
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => history.pushState(null, "", "/gamma-later") });
+    }, site.page("Gamma"));
+    await page.reload();
+    await page.waitForSelector(".item");
+    await page.evaluate(() => (navigator.clipboard.writeText = async (text) => void (window.copied = text)));
+    assert.equal((await copy("page gamma", "Page Gamma", "c"))[0], site.page("gamma-later"));
     assert.deepEqual(errors, []);
   });
 });

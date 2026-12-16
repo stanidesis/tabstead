@@ -48,6 +48,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 - **Recently closed** pages come last, dimmed, and only if they aren't open, bookmarked or saved anywhere. They are read from the browser's own history (the last 30 days) when you open Open / Find; TabStead doesn't store or sync them.
 - **Archived** results wait behind one row at the end, such as "4 archived results".
 - `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
+- `⌘C` / `Ctrl+C` copies the link of the highlighted row (`⌘L` / `Ctrl+L` too, in the Open / Find window).
 - The shortcut can be changed, and made to work while another app is in front.
 
 ### Look inside a workspace

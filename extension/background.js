@@ -326,7 +326,7 @@ const api = {
         const tab = running.get(ids[i]);
         if (!tab) return t;
         const title = tab.discarded || intended[tab.id] || looksLikeUrl(tab.title) ? t.title : tab.title;
-        return { ...t, title, running: !tab.discarded, playing: !!tab.audible, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 };
+        return { ...t, title, shows: intended[tab.id] || tab.url, running: !tab.discarded, playing: !!tab.audible, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 };
       });
     };
     const tabsOf = {};
