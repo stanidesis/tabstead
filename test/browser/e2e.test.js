@@ -2428,3 +2428,98 @@ test("tabs keep running while their workspace is closed", async (t) => {
     await until(async () => (await b.allWindows()).length === 0, "the parking window to close too");
   });
 });
+
+test("what Open/Find lists before you type", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const [win] = await b.windows();
+  const errors = [];
+  const open = async (windowId = win.id) => {
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 760, height: 532 });
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${windowId}&stay=1`);
+    await page.waitForSelector(".item");
+    return page;
+  };
+  // { heading: [titles] }
+  const sections = (page) =>
+    page.evaluate(() => {
+      const out = {};
+      let head = "";
+      for (const el of document.querySelector("#results").children) {
+        if (el.className === "group") out[(head = el.textContent)] = [];
+        else (out[head] ||= []).push(el.querySelector(".title").textContent);
+      }
+      return out;
+    });
+  const picked = (page) => page.locator(".item.selected .title").innerText();
+  const look = (id) => b.evaluate(async (id) => (await chrome.tabs.update(id, { active: true }), new Promise((r) => setTimeout(r, 60))), id);
+  const ids = {};
+  const made = {};
+
+  await t.test("the open workspace you are in, then 3 recent ones; ↵ starts on the last one you used", async () => {
+    for (const name of ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"]) {
+      made[name] = await b.call("createWorkspace", { name, windowId: win.id });
+      ids[name] = await b.openTab(win.id, site.page(name));
+      await until(async () => (await b.saved(made[name])).length === 1 && (await b.evaluate((id) => chrome.tabs.get(id), ids[name])).status === "complete", "its tab to be saved");
+    }
+    const page = await open();
+    const list = await until(async () => {
+      const now = await sections(page);
+      return now.Tabs && now;
+    }, "tabs to be listed");
+    assert.deepEqual(Object.keys(list), ["Open", "Recent", "Tabs", "Commands"]);
+    assert.deepEqual(list.Open, ["Epsilon"]);
+    assert.deepEqual(list.Recent, ["Delta", "Gamma", "Beta"], "the latest three; Alpha is left out");
+    assert.equal(await picked(page), "Delta", "not the one you are in");
+    assert.deepEqual(list.Tabs.slice(0, 4), ["Page Delta", "Page Gamma", "Page Beta", "Page Alpha"], "tabs that kept running, latest first, without the one you are on");
+    assert.ok(list.Commands.includes("Move tab") && list.Commands.includes("Settings"));
+    await page.locator("#query").fill("alpha");
+    await page.locator(".item.selected", { hasText: "Alpha" }).waitFor();
+    assert.equal(await page.locator(".group").count(), 0, "no headings once you type");
+    // Typing the name of the one you are in does pick it.
+    await page.locator("#query").fill("epsilon");
+    await page.locator(".item.selected", { hasText: "Epsilon" }).waitFor();
+    assert.equal(await page.locator(".item").first().getAttribute("class"), "item selected");
+    await page.locator("#query").fill("");
+    await until(async () => (await picked(page)) === "Delta", "to start over when emptied");
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.state(win.id)).currentWorkspace === made.Delta, "the switch");
+    await page.close().catch(() => {});
+  });
+
+  await t.test("several open workspaces, at most 5 open tabs and 3 closed ones", async () => {
+    const second = await b.call("open", { wsId: made.Alpha, newWindow: true });
+    for (const name of ["t1", "t2", "t3", "t4", "t5", "t6"]) ids[name] = await b.openTab(second, site.page(name));
+    for (const name of ["z1", "z2", "z3", "z4"]) {
+      const id = await b.openTab(second, site.page(name));
+      await until(async () => (await b.evaluate((url) => chrome.history.search({ text: url }), site.page(name))).length, "the visit to be in the history");
+      await b.evaluate((id) => chrome.tabs.remove(id), id);
+    }
+    for (const name of ["t2", "t6", "t4"]) await look(ids[name]);
+    await b.evaluate((url) => chrome.bookmarks.create({ title: "Kept", url }), site.page("z4"));
+    await until(async () => (await b.saved(made.Alpha)).length === 7, "its tabs to be saved");
+    const page = await open();
+    const list = await until(async () => {
+      const now = await sections(page);
+      return now.Tabs?.length === 8 && now;
+    }, "open and closed tabs");
+    assert.deepEqual(list.Open, ["Alpha", "Delta"], "the one you are in last");
+    assert.equal(list.Recent.length, 3);
+    assert.equal(await picked(page), "Alpha");
+    assert.deepEqual(list.Tabs.slice(0, 3), ["Page t4", "Page t6", "Page t2"]);
+    assert.deepEqual(list.Tabs.slice(5), ["Page z4", "Page z3", "Page z2"], "closed ones after the open ones, bookmarked or not");
+    if (process.env.SHOT_HOME) await page.screenshot({ path: process.env.SHOT_HOME });
+    // With the arrows past the top and back, the first heading is in view again.
+    for (let i = 0; i < 14; i++) await page.keyboard.press("ArrowDown");
+    assert.ok((await page.evaluate(() => document.querySelector("#results").scrollTop)) > 0);
+    for (let i = 0; i < 14; i++) await page.keyboard.press("ArrowUp");
+    assert.equal(await page.evaluate(() => document.querySelector("#results").scrollTop), 0);
+    assert.deepEqual(errors, []);
+  });
+});

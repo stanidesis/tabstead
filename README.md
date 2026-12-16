@@ -42,6 +42,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 
 <img src="docs/screenshots/find.png" alt="Results for “acme”: the workspace, its open tabs, saved links, a bookmark, and a recently closed page" width="620" />
 
+- Before you type, it lists your open workspaces, the last 3 you had open, tabs you were on lately (up to 5 open ones and 3 you closed), then commands. The selection starts on the first workspace you aren't already in.
 - An exact name always comes first. Then workspaces, open tabs, closed tabs and saved links, and bookmarks. Each row says what it is.
 - Addresses are searched too, not only titles.
 - **Recently closed** pages come last, dimmed, and only if they aren't open, bookmarked or saved anywhere. They are read from the browser's own history (the last 30 days) when you open Open / Find; TabStead doesn't store or sync them.

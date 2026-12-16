@@ -10,7 +10,7 @@ const STRONG = 95; // a workspace/tab match this good outranks engine suggestion
 
 // input, chip, results, hints: the elements to drive.
 // windowId:   the browser window things open in.
-// listWhenEmpty: show recent workspaces before anything is typed.
+// listWhenEmpty: before anything is typed, show what you most likely want (see home).
 // goTo(url, newWindow): open an address or search (default: a new tab in windowId).
 // done(item): called after something was opened.
 // escapeClears: Escape empties the box first, and only then calls cancel().
@@ -19,7 +19,7 @@ const STRONG = 95; // a workspace/tab match this good outranks engine suggestion
 export function createFinder({ input, chip, results, hints, windowId: targetWindow, listWhenEmpty = true, escapeClears = false, goTo, done = () => {}, cancel = () => {}, changed = () => {} }) {
 let data = null;
 let items = [];
-let selected = 0;
+let selected = null; // index into items; null: wherever the list starts (see firstPick)
 let engine = null; // set while typing a query for one search engine, or for bookmarks only
 let bookmarks = []; // { kind: "bookmark", url, title, subtitle }
 let pages = []; // { kind: "closed", url, title, at }: visited lately, newest first
@@ -61,7 +61,7 @@ function buildIndex() {
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
     for (const [i, t] of w.tabs.entries()) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, running: !!t.running, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
     }
     for (const g of w.links) {
       for (const l of g.items) {
@@ -71,7 +71,7 @@ function buildIndex() {
     }
   }
   for (const t of data.liveTabs) {
-    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", side: t.side, playing: t.playing, boost: 5 });
+    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", side: t.side, playing: t.playing, at: t.at, boost: 5 });
   }
   return index;
 }
@@ -203,6 +203,56 @@ function detail(item) {
   return [item.subtitle, bareUrl(item.url).replace(/\/$/, "")].filter(Boolean).join(" · ");
 }
 
+// The list before anything is typed: open workspaces, the few you had open
+// last, tabs you were on lately, then what else you can do. The other
+// workspaces are a few keystrokes away.
+const HOME = { recent: 3, tabs: 5, closed: 3 };
+function home() {
+  const lastSeen = {}; // workspace → when you last looked at a tab of it
+  for (const t of data.liveTabs) if (t.wsId) lastSeen[t.wsId] = Math.max(lastSeen[t.wsId] || 0, t.at);
+  const when = (w) => Math.max(w.recent, (w.open && lastSeen[w.wsId]) || 0);
+  const workspaces = data.index
+    .filter((i) => i.kind === "workspace" && !i.archived)
+    // The one you are in comes last: you are there already.
+    .sort((a, b) => Number(a.current) - Number(b.current) || when(b) - when(a) || a.title.localeCompare(b.title));
+
+  // Tabs waiting in the parking window are as good as open.
+  const seen = new Set(data.currentTab ? [pageKey(data.currentTab.url)] : []);
+  const once = (i) => !seen.has(pageKey(i.url)) && seen.add(pageKey(i.url));
+  const open = data.index
+    .filter((i) => i.kind === "tab" || (i.kind === "saved" && i.running))
+    .sort((a, b) => b.at - a.at)
+    .filter(once);
+  const elsewhere = new Set(data.index.filter((i) => i.kind === "tab" || i.kind === "saved").map((i) => pageKey(i.url)));
+  const gone = pages.filter((p) => !elsewhere.has(pageKey(p.url))).filter(once);
+
+  const section = (head, list) => list.map((item, i) => (i ? item : { ...item, head }));
+  return [
+    ...section("Open", workspaces.filter((w) => w.open)),
+    ...section("Recent", workspaces.filter((w) => !w.open).slice(0, HOME.recent)),
+    ...section("Tabs", [...open.slice(0, HOME.tabs), ...gone.slice(0, HOME.closed)]),
+    ...section("Commands", [...taskItems(), BOOKMARKS_ITEM, ...COMMANDS]),
+  ];
+}
+
+const atHome = () => !engine && !task && !input.value.trim();
+
+// What ↵ takes to begin with: the first row, but not the workspace you are in.
+function firstPick() {
+  if (!atHome() || !items[0]?.current) return 0;
+  return Math.max(0, items.findIndex((i) => !i.current && ["workspace", "tab", "saved", "closed"].includes(i.kind)));
+}
+
+// More came in, which may push rows down: stay on the one you had reached.
+function refresh() {
+  const on = atHome() ? items[selected] : null;
+  if (on) {
+    const at = compute().findIndex((i) => ["kind", "title", "url", "wsId", "tabId"].every((k) => i[k] === on[k]));
+    if (at >= 0) selected = at;
+  }
+  render();
+}
+
 function compute() {
   const q = input.value;
   const text = q.trim();
@@ -231,10 +281,7 @@ function compute() {
 
   if (!text) {
     if (!listWhenEmpty) return [];
-    const recent = data.index
-      .filter((i) => i.kind === "workspace" && !i.archived)
-      .sort((a, b) => Number(a.current) - Number(b.current) || b.recent - a.recent || a.title.localeCompare(b.title));
-    return [...recent, ...taskItems(), BOOKMARKS_ITEM, ...COMMANDS];
+    return home();
   }
 
   const out = [];
@@ -283,7 +330,7 @@ function glyph(item) {
 function render() {
   if (!data) return; // still loading; what was typed is picked up when it arrives
   items = compute();
-  selected = Math.min(selected, Math.max(0, items.length - 1));
+  selected = selected === null ? firstPick() : Math.min(selected, Math.max(0, items.length - 1));
   chip.hidden = !engine && !task;
   chip.textContent = task ? [task.verb === "icon" && here()?.icon ? "Update icon" : TASKS[task.verb].title, task.verb === "icon" || task.verb === "rename" ? here()?.name : task.ws?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
   input.placeholder = task
@@ -334,7 +381,8 @@ function render() {
           item.hint ? h("span", { class: "hint" }, item.hint) : null
         )
     );
-    results.replaceChildren(...(task?.verb === "icon" ? iconGrid(rows) : rows));
+    const headed = () => rows.flatMap((row, i) => (items[i].head ? [h("div", { class: "group" }, items[i].head), row] : [row]));
+    results.replaceChildren(...(task?.verb === "icon" ? iconGrid(rows) : headed()));
   }
   hints.replaceChildren(
     ...(task
@@ -383,14 +431,15 @@ const choices = () => [...results.querySelectorAll(".item, .cell")];
 function mark(scroll = true) {
   const els = choices();
   els.forEach((el, i) => el.classList.toggle(el.classList.contains("cell") ? "picked" : "selected", i === selected));
-  if (scroll) els[selected]?.scrollIntoView({ block: "nearest" });
+  if (scroll && selected === 0) results.scrollTop = 0; // with the heading above it
+  else if (scroll) els[selected]?.scrollIntoView({ block: "nearest" });
   if (task?.verb === "icon") hints.querySelector(".does").textContent = `↵ ${items[selected]?.title || "choose"}`;
 }
 
 function enterEngine(e) {
   engine = e;
   input.value = "";
-  selected = 0;
+  selected = null;
   results.scrollTop = 0; // a new list starts at its top
   render();
 }
@@ -409,7 +458,7 @@ async function run(item, newWindow = false) {
     input.value = task.verb === "rename" ? here().name : "";
     if (task.verb === "rename") input.select();
     if (task.verb === "icon") loadEmojiNames().then(() => task?.verb === "icon" && render());
-    selected = 0;
+    selected = null;
     results.scrollTop = 0; // a new list starts at its top
     return render();
   }
@@ -417,7 +466,7 @@ async function run(item, newWindow = false) {
     // One more question for a move: stay here, or go where the tab went.
     task = { ...task, where: { group: item.group, groupName: item.groupName, label: item.groupName || (item.group ? item.title : "") } };
     input.value = "";
-    selected = 0;
+    selected = null;
     results.scrollTop = 0; // a new list starts at its top
     return render();
   }
@@ -453,7 +502,7 @@ async function run(item, newWindow = false) {
 
 input.addEventListener("input", () => {
   if (!input.value.trim()) showArchived = false; // a new search starts with them tucked away
-  selected = 0;
+  selected = null;
   results.scrollTop = 0; // a new list starts at its top
   render();
 });
@@ -464,7 +513,7 @@ input.addEventListener("keydown", (e) => {
     engine = null;
     task = null;
     input.value = "";
-    selected = 0;
+    selected = null;
     results.scrollTop = 0; // a new list starts at its top
     return render();
   }
@@ -499,7 +548,7 @@ input.addEventListener("keydown", (e) => {
     if (task?.where) task = { ...task, where: null, ws: task.ws.fresh ? null : task.ws };
     else if (task?.ws) task = { ...task, ws: null };
     else task = engine = null;
-    selected = 0;
+    selected = null;
     results.scrollTop = 0; // a new list starts at its top
     render();
   }
@@ -516,14 +565,14 @@ async function load() {
     .then((list) => {
       bookmarks = list.map((b) => ({ kind: "bookmark", url: b.url, title: b.title, subtitle: b.folder }));
       label();
-      render();
+      refresh();
     })
     .catch(() => {});
   send("recentPages")
     .then((list) => {
       pages = list.map((p) => ({ kind: "closed", url: p.url, title: p.title, at: p.at, tags: ["Recently closed"] }));
       label();
-      render();
+      refresh();
     })
     .catch(() => {});
   return data;

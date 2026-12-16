@@ -314,7 +314,7 @@ const api = {
       // Which half of a split view it is, going by its neighbour in the window.
       const pairs = (other) => inSplit(other) && other.windowId === tab.windowId && other.splitViewId === tab.splitViewId;
       const side = !inSplit(tab) ? "" : pairs(live[at + 1]) ? "left" : pairs(live[at - 1]) ? "right" : "";
-      liveTabs.push({ tabId: tab.id, url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, playing: !!tab.audible });
+      liveTabs.push({ tabId: tab.id, url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, playing: !!tab.audible, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 }); // `at`: last looked at; 0 if not since it was opened
     }
     // Tabs of a closed workspace that are still running say what they show now.
     const parked = await parking.parkedTabs();
@@ -326,7 +326,7 @@ const api = {
         const tab = running.get(ids[i]);
         if (!tab) return t;
         const title = tab.discarded || intended[tab.id] || looksLikeUrl(tab.title) ? t.title : tab.title;
-        return { ...t, title, running: !tab.discarded, playing: !!tab.audible };
+        return { ...t, title, running: !tab.discarded, playing: !!tab.audible, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 };
       });
     };
     const tabsOf = {};
