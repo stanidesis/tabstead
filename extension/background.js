@@ -235,7 +235,12 @@ async function openPalette() {
 }
 
 // The browser refuses positions that are mostly off screen; then it chooses.
-const createWindow = (at) => chrome.windows.create({ focused: true, ...at }).catch(() => chrome.windows.create({ focused: true }));
+// `screen` is the usable part of the screen it was asked for from, `from` the
+// window to put it beside.
+function createWindow(screen, from, options = {}) {
+  const at = placeWindow(screen, from?.state === "normal" ? from : null);
+  return chrome.windows.create({ focused: true, ...options, ...at }).catch(() => chrome.windows.create({ focused: true, ...options }));
+}
 
 async function normalWindow(windowId) {
   if (windowId == null) return null;
@@ -446,9 +451,15 @@ const api = {
   // which may be another screen. Which Space it is on is up to the system:
   // a new window goes to the one you are looking at.
   async newWindow({ windowId, screen }) {
-    const from = await normalWindow(windowId);
-    return (await createWindow(placeWindow(screen, from?.state === "normal" ? from : null))).id;
+    return (await createWindow(screen, await normalWindow(windowId))).id;
   },
+
+  // The tab you are on, popped out into a new window there.
+  moveTabOut: ({ tabId, screen }) =>
+    store.locked(async () => {
+      const from = await normalWindow((await chrome.tabs.get(tabId)).windowId);
+      return ws.moveTabOut(tabId, (options) => createWindow(screen, from, options));
+    }),
 
   // Every bookmark, with the folder it is in.
   async bookmarks() {

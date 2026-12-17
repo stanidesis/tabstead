@@ -981,6 +981,39 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  await t.test("Move tab to a new window: the same tab, out of its workspace", async () => {
+    const url = site.page("pop-out");
+    const tabId = await b.openTab(win.id, url);
+    const wsId = (await b.state()).bindings[win.id];
+    await until(async () => (await ws(wsId)).tabs.some((x) => x.url === url), "the tab to be saved in its workspace");
+    await goTo(url);
+    const before = (await b.windows()).map((w) => w.id);
+    const page = await finder();
+    await choose(page, "move", "Move tab");
+    await page.locator(".item", { hasText: "New window" }).first().waitFor();
+    if (process.env.SHOT_OUT) await page.screenshot({ path: process.env.SHOT_OUT });
+    await choose(page, "new window", "Pop “Page pop-out” out");
+    const out = await until(async () => (await b.evaluate((id) => chrome.tabs.get(id), tabId)).windowId !== win.id && (await b.evaluate((id) => chrome.tabs.get(id), tabId)).windowId, "the very same tab to be in another window");
+    assert.ok(!before.includes(out), "a new window");
+    assert.deepEqual(await b.urls(out), [url], "with nothing else in it");
+    const made = await until(async () => (await b.state()).bindings[out], "the new window to get an unsaved workspace");
+    assert.equal((await ws(made)).unsaved, true);
+    await until(async () => !(await ws(wsId)).tabs.some((x) => x.url === url), "the tab to leave its workspace");
+    assert.equal((await b.state()).bindings[win.id], wsId, "which stays where it was");
+
+    // On its own in an unsaved window there is nothing to pop it out of.
+    await assert.rejects(b.call("moveTabOut", { tabId }), /window of its own/);
+    // The last tab of a saved workspace: its window stays, with an empty tab.
+    await b.call("saveWorkspace", { wsId: made, name: "Popped" });
+    const again = await b.call("moveTabOut", { tabId });
+    assert.notEqual(again, out);
+    assert.deepEqual(await b.urls(again), [url]);
+    assert.equal((await b.state()).bindings[out], made, "the saved workspace keeps its window");
+    for (const id of [again, out]) await b.evaluate((id) => chrome.windows.remove(id), id);
+    await b.call("deleteWorkspace", { wsId: made });
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("what was typed in full goes first, above workspaces", async () => {
     await b.call("createWorkspace", { name: "Save link ideas", open: false });
     await b.call("createWorkspace", { name: "Settings", open: false });

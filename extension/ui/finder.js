@@ -104,7 +104,7 @@ function label() {
 // { verb: "move" | "save", ws, where } while that goes on.
 let task = null;
 const TASKS = {
-  move: { kind: "task", verb: "move", title: "Move tab", also: ["Send tab"], subtitle: "Send the tab you are on to another workspace" },
+  move: { kind: "task", verb: "move", title: "Move tab", also: ["Send tab"], subtitle: "Send the tab you are on to another workspace or a new window" },
   save: { kind: "task", verb: "save", title: "Save tab", also: ["Save link", "Save page"], subtitle: "Keep the tab you are on as a saved link in a workspace" },
   // For a window nobody has saved yet: name its workspace and pick its section.
   // For the workspace you are in.
@@ -123,7 +123,7 @@ const taskItems = () => [
   ...(unsavedHere() ? [{ ...TASKS.keep, subtitle: `“${unsavedHere().name}” isn't saved yet: name it and put it in a section` }] : []),
   ...(data.currentTab
     ? [
-        { ...TASKS.move, subtitle: `Send ${tabName()} to another workspace` },
+        { ...TASKS.move, subtitle: `Send ${tabName()} to another workspace or a new window` },
         { ...TASKS.save, subtitle: `Keep ${tabName()} as a saved link in a workspace` },
       ]
     : []),
@@ -168,6 +168,8 @@ function computeTask(text) {
       // The workspace you are in comes first: that is where a tab is most often kept.
       .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || b.recent - a.recent || a.name.localeCompare(b.name))
       .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, open: w.open, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : ""].filter(Boolean).join(" · ") }));
+    // Or out of here altogether, into a window of its own.
+    if (task.verb === "move") pool.unshift({ kind: "move-out", drawn: "window-icon", title: "New window", also: ["Pop out", "Own window"], subtitle: `Pop ${tabName()} out into a window of its own` });
     if (!text) return pool;
     // A name nobody has yet makes a workspace on the spot (once the rest is chosen).
     const taken = exact(data.workspaces.filter((w) => !w.archived).map((w) => ({ title: w.name })));
@@ -491,6 +493,7 @@ async function run(item, newWindow = false) {
     if (item.kind === "pick-section") {
       await send("saveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, groupName: item.groupName, groupId: item.groupId });
     }
+    if (item.kind === "move-out") await send("moveTabOut", { tabId: data.currentTab.tabId, screen: thisScreen() });
     if (item.kind === "do-rename") await send("renameWorkspace", { wsId: data.currentWorkspace, name: item.name });
     if (item.kind === "do-icon") await send("setWorkspaceIcon", { wsId: data.currentWorkspace, icon: item.icon });
     if (item.kind === "pick-keep") await send("saveWorkspace", { wsId: data.currentWorkspace, name: item.name, sectionId: item.sectionId });

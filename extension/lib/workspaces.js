@@ -1026,6 +1026,23 @@ export async function moveTabTo(tabId, wsId, { newWorkspace, group, groupName } 
   return wsId;
 }
 
+// Move the tab out of its workspace into a window of its own, which then is an
+// unsaved one like any other new window. `create` makes a window from options
+// for chrome.windows.create.
+export async function moveTabOut(tabId, create) {
+  const { tab, from } = await tabToSend(tabId);
+  const siblings = await chrome.tabs.query({ windowId: tab.windowId });
+  if (siblings.length === 1) {
+    if (!from || (await store.getRec(from))?.data?.unsaved) throw new Error("The tab already has a window of its own.");
+    // The window of a saved workspace must not close with its last tab.
+    await chrome.tabs.create({ windowId: tab.windowId, active: false });
+  }
+  const win = await create({ tabId, incognito: tab.incognito });
+  await snapshotWindow(tab.windowId);
+  await trackWindow(win.id);
+  return win.id;
+}
+
 // Open a saved link as a tab in its workspace (going to the tab if the page
 // is already open there).
 export async function openLink(wsId, url, { windowId, newWindow } = {}) {
