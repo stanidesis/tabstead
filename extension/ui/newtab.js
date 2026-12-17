@@ -4,6 +4,7 @@ import { debounce, h, send } from "./dom.js";
 import { createFinder } from "./finder.js";
 import { startAnimals } from "./animals.js";
 import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
+import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
 
@@ -143,34 +144,36 @@ function drawScene() {
     for (let x = 0; x <= w + 16; x += 16) d += ` L${Math.min(x, w + 20)} ${n(fn(Math.min(x, w)) + dy)}`;
     return d;
   };
-  // A hill: filled, inked along its crest, with a lighter stroke just inside it as in the logo.
-  const hill = (fn, fill, light) => `
-    <path d="${top(fn)} L${w + 20} ${vh + 20} L-20 ${vh + 20} Z" fill="${c(snowy(fill, 0.96))}" stroke="${INK}" stroke-width="${n(6 * u)}" stroke-linejoin="round"/>
+  // A hill, with a lighter stroke just inside its crest as in the logo. Under
+  // snow the further ones are bluer, or they would all be one white.
+  const hill = (fn, fill, light, snow) => `
+    <path d="${top(fn)} L${w + 20} ${vh + 20} L-20 ${vh + 20} Z" fill="shade(${c(air?.snowLying ? snow : fill)})"/>
     <path d="${top(fn, 15 * u)}" fill="none" stroke="${c(snowy(light, 0.97))}" stroke-width="${n(6 * u)}" stroke-linecap="round" stroke-dasharray="${n(120 * u)} ${n(46 * u)} ${n(210 * u)} ${n(70 * u)} ${n(60 * u)} ${n(90 * u)}" opacity="0.75"/>`;
   // How much the ground leans at x, in degrees: what stands on it leans the same way.
   const lean = (fn, px) => (Math.atan2(fn(px + 10) - fn(px - 10), 20) * 180) / Math.PI;
   // In a wind the tall grass sways.
   const breeze = Math.min(1, (air?.wind || 0) / 45);
   const sway = breeze > 0.2 ? ` class="sway" style="--bend:${n(3 + breeze * 9)}deg; --beat:${(2.6 - breeze * 1.3).toFixed(2)}s"` : "";
+  // Deeper than the hill it is on, so that it shows.
   const tuft = (x, fn, size, fill) =>
-    `<g transform="translate(${n(x * w)} ${n(fn(x * w) + 3 * u)}) rotate(${n(lean(fn, x * w))}) scale(${n(size * u)}) translate(-1.5 0)"><path d="${TUFT}"${sway} fill="${c(snowy(fill, 0.35))}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`;
+    `<g transform="translate(${n(x * w)} ${n(fn(x * w) + 3 * u)}) rotate(${n(lean(fn, x * w))}) scale(${n(size * u)}) translate(-1.5 0)"><path d="${TUFT}"${sway} fill="${c(snowy(mix(fill, "#2f6b2c", 0.35), 0.35))}"/></g>`;
   const flower = (x, fn, dy, petal) => {
     if (air?.snowLying) return ""; // under the snow
     const px = x * w;
     const py = fn(px) + dy * u;
     const r = 4.6 * u;
     const petals = [0, 72, 144, 216, 288].map((a) => `<circle cx="${n(px + Math.cos((a * Math.PI) / 180) * r)}" cy="${n(py + Math.sin((a * Math.PI) / 180) * r)}" r="${n(r * 0.78)}"/>`).join("");
-    return `<g fill="${c(petal, 0.25)}" stroke="${INK}" stroke-width="${n(1.3 * u)}">${petals}</g><circle cx="${n(px)}" cy="${n(py)}" r="${n(r * 0.7)}" fill="${c("#ffd35a", 0.3)}"/>`;
+    return `<g fill="shade(${c(petal, 0.25)})">${petals}</g><circle cx="${n(px)}" cy="${n(py)}" r="${n(r * 0.7)}" fill="shade(${c("#ffd35a", 0.3)})"/>`;
   };
   const tree = (x, size, apples) => {
     const px = x * w;
     const base = farY(px) + 4 * u;
     const k = size * u;
-    const fruit = apples ? [[20, 2], [52, -14], [66, 18], [34, 26], [6, 22]].map(([ax, ay]) => `<circle cx="${ax}" cy="${ay}" r="5.5" fill="${c("#e2522f", 0.2)}" stroke="${INK}" stroke-width="2"/>`).join("") : "";
+    const fruit = apples ? [[20, 2], [52, -14], [66, 18], [34, 26], [6, 22]].map(([ax, ay]) => `<circle cx="${ax}" cy="${ay}" r="5.5" fill="shade(${c("#e2522f", 0.2)})"/>`).join("") : "";
     return `<g transform="translate(${n(px)} ${n(base)}) scale(${n(k)})">
-        <path d="M-7,0 q3,-22 0,-46 h16 q-3,24 0,46 z" fill="${c("#8a5a3a")}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M-7,0 q3,-22 0,-46 h16 q-3,24 0,46 z" fill="shade(${c("#8a5a3a")})"/>
         <g transform="translate(-41 -96)">
-          <path d="${BLOB}" fill="${c(snowy("#4f9a3d", 0.72))}" stroke="${INK}" stroke-width="5.5" stroke-linejoin="round"/>
+          <path d="${BLOB}" fill="shade(${c(snowy("#4f9a3d", 0.72))})"/>
           <path d="M6,6 q8,-18 26,-12 M44,-14 q14,-8 26,2" fill="none" stroke="${c("#8cc152")}" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
           ${fruit}
         </g>
@@ -186,7 +189,7 @@ function drawScene() {
       ).join("")}</g>`
     : "";
 
-  // The logo's sun: inked rim, warm middle, beams that turn slowly. Big and
+  // The logo's sun: warm middle, beams that turn slowly. Big and
   // low at the horizon, small and bright high up.
   const size = Math.min(w, vh);
   const high = Math.max(0, Math.min(1, (sun.altitude - 1) / 15));
@@ -199,7 +202,6 @@ function drawScene() {
        </defs>
        <g opacity="${seen.toFixed(2)}" transform="translate(${n(sunXY.x)} ${n(sunXY.y)}) scale(${n(sunR / 132)})">
          <g id="sunrays" fill="url(#rayfade)" style="animation-delay:-${(clock % 180).toFixed(1)}s">${[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((a) => `<g transform="rotate(${a})">${RAY}</g>`).join("")}</g>
-         <circle r="140" fill="${INK}"/>
          <circle r="132" fill="url(#sunfill)"/>
        </g>
        <circle id="sun" cx="${n(sunXY.x)}" cy="${n(sunXY.y)}" r="${n(sunR)}" fill="none"/>`
@@ -215,7 +217,7 @@ function drawScene() {
          <defs><radialGradient id="moonglow"><stop offset="0.4" stop-color="#f6efd9" stop-opacity="${lit ? 0.24 : 0}"/><stop offset="1" stop-color="#f6efd9" stop-opacity="0"/></radialGradient></defs>
          <circle r="${n(moonR * 2.8)}" fill="url(#moonglow)"/>
          <circle r="${n(moonR)}" fill="#f6efd9" opacity="0.1"/>
-         ${lit ? `<path d="${shape.d}" fill="#fff6cf" stroke="${INK}" stroke-width="${n(4 * u)}" stroke-linejoin="round"/>` : ""}
+         ${lit ? `<path d="${shape.d}" fill="shade(#fff6cf)"/>` : ""}
        </g>`
     : "";
 
@@ -226,7 +228,7 @@ function drawScene() {
   const clouds = (air ? OVERCAST.slice(0, Math.round(cloud * OVERCAST.length)).map((cl) => ({ ...cl, t: Math.round(cl.t * pace) })) : CLOUDS).map(
     (cl) => `<g class="cloud" style="--x:${n(cl.x * w)}px; animation-duration:${cl.t}s; animation-direction:${across < -0.05 ? "reverse" : "normal"}; animation-delay:-${((cl.x * cl.t + clock) % cl.t).toFixed(1)}s" opacity="${look.stars > 0.6 && !air ? 0.5 : 0.92}">
         <g transform="translate(0 ${n(cl.y * vh)}) scale(${n(cl.s * u * 1.5)} ${n(cl.s * u * 0.8)})">
-          <path d="${BLOB}" fill="${cloudFill}" stroke="${INK}" stroke-width="${n(5 * u)}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+          <path d="${BLOB}" fill="shade(${cloudFill})"/>
           <path d="M4,4 q8,-16 24,-12" fill="none" stroke="#ffffff" stroke-width="${n(4 * u)}" stroke-linecap="round" opacity="${((dark ? 0.25 : 0.8) * (1 - heavy * 0.7)).toFixed(2)}" vector-effect="non-scaling-stroke"/>
         </g>
       </g>`
@@ -241,16 +243,16 @@ function drawScene() {
   globalThis.barnAt = barnAt;
   const windowGlow = dark ? "#ffe08a" : c("#ffe9a6");
   const barn = `<g transform="translate(${n(hx)} ${n(hy)}) scale(${n(kb)})">
-      <g transform="translate(132 0)" stroke="${INK}" stroke-width="7" stroke-linejoin="round">
-        <rect x="0" y="34" width="46" height="114" fill="${c("#f1e7cf")}"/>
-        <path d="M-4,38 q27,-52 54,0 z" fill="${c(snowy("#8a2f55", 0.9))}"/>
+      <g transform="translate(132 0)">
+        <rect x="0" y="34" width="46" height="114" fill="shade(${c("#f1e7cf")})"/>
+        <path d="M-4,38 q27,-52 54,0 z" fill="shade(${c(snowy("#8a2f55", 0.9))})"/>
         <path d="M0,70 h46 M0,104 h46" stroke-width="4" stroke="${c("#c9b890")}"/>
       </g>
-      <g stroke="${INK}" stroke-width="7" stroke-linejoin="round">
-        <rect x="8" y="58" width="104" height="90" fill="${c("#d8432a")}"/>
-        <polygon points="-6,64 20,24 100,24 126,64" fill="${c(snowy("#6b2647", 0.88))}"/>
-        <polygon points="20,24 60,-2 100,24" fill="${c(snowy("#8a2f55", 0.95))}"/>
-        <rect x="44" y="34" width="32" height="22" rx="4" fill="${windowGlow}" stroke-width="5"/>
+      <g>
+        <rect x="8" y="58" width="104" height="90" fill="shade(${c("#d8432a")})"/>
+        <polygon points="-6,64 20,24 100,24 126,64" fill="shade(${c(snowy("#6b2647", 0.88))})"/>
+        <polygon points="20,24 60,-2 100,24" fill="shade(${c(snowy("#8a2f55", 0.95))})"/>
+        <rect x="44" y="34" width="32" height="22" rx="4" fill="${windowGlow}"/>
         <g stroke="${c("#ffe9a6", 0.4)}" stroke-width="5" fill="none"><rect x="38" y="84" width="44" height="64"/><path d="M38,84 L82,148 M82,84 L38,148"/></g>
       </g>
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
@@ -259,80 +261,77 @@ function drawScene() {
   // spiral it was rolled in, and the bands round it.
   const bale = (x, size) => {
     const px = x * w;
-    return `<g transform="translate(${n(px)} ${n(midY(px) + 5 * u)}) rotate(${n(lean(midY, px))}) scale(${n(size * u)})" stroke="${INK}" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M-30,-84 H26 A30,42 0 0 1 26,0 H-30 Z" fill="${c("#eaa932")}" stroke-width="7"/>
+    return `<g transform="translate(${n(px)} ${n(midY(px) + 5 * u)}) rotate(${n(lean(midY, px))}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M-30,-84 H26 A30,42 0 0 1 26,0 H-30 Z" fill="shade(${c("#eaa932")})"/>
         <path d="M-2,-82 A30,42 0 0 1 -2,-2 M14,-82 A30,42 0 0 1 14,-2" fill="none" stroke="${c("#b8741a")}" stroke-width="4"/>
-        <ellipse cx="-30" cy="-42" rx="30" ry="42" fill="${c("#ffd35a")}" stroke-width="7"/>
+        <ellipse cx="-30" cy="-42" rx="30" ry="42" fill="shade(${c("#ffd35a")})"/>
         <path d="M-30,-42 m0,-6 a5,7 0 1 1 -1,13 a11,15 0 1 1 3,-28 a17,24 0 1 1 -6,44 a22,31 0 0 1 -12,-22" fill="none" stroke="${c("#c9861f")}" stroke-width="4"/>
         <path d="M-66,0 l-9,-9 M-58,2 l-5,-13 M52,1 l9,-10 M60,2 l12,-6" fill="none" stroke="${c("#c9861f")}" stroke-width="4"/>
       </g>`;
   };
   const bush = (px, fn, size, berries) => {
-    const fruit = berries ? [[14, 6], [40, -10], [62, 12], [30, 20]].map(([ax, ay]) => `<circle cx="${ax}" cy="${ay}" r="5" fill="${c(berries, 0.2)}" stroke="${INK}" stroke-width="2"/>`).join("") : "";
+    const fruit = berries ? [[14, 6], [40, -10], [62, 12], [30, 20]].map(([ax, ay]) => `<circle cx="${ax}" cy="${ay}" r="5" fill="shade(${c(berries, 0.2)})"/>`).join("") : "";
     return `<g transform="translate(${n(px)} ${n(fn(px) + 5 * u)}) scale(${n(size * u)} ${n(size * u * 0.72)}) translate(-41 -40)">
-        <path d="${BLOB}" fill="${c(snowy("#3f8a35", 0.72))}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>
+        <path d="${BLOB}" fill="shade(${c(snowy("#3f8a35", 0.72))})"/>
         <path d="M6,6 q8,-18 26,-12" fill="none" stroke="${c("#8cc152")}" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
         ${fruit}
       </g>`;
   };
   const rock = (px, fn, size) =>
     `<g transform="translate(${n(px)} ${n(fn(px) + 4 * u)}) rotate(${n(lean(fn, px))}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M-24,0 q-6,-20 12,-25 q20,-8 30,7 q12,8 5,18 z" fill="${c("#b9b2c6")}" stroke="${INK}" stroke-width="5"/>
+        <path d="M-24,0 q-6,-20 12,-25 q20,-8 30,7 q12,8 5,18 z" fill="shade(${c("#b9b2c6")})"/>
         <path d="M-12,-17 q8,-5 16,-3" fill="none" stroke="${c("#e4deee")}" stroke-width="4"/>
       </g>`;
   const scarecrow = (px, fn, size) =>
-    `<g transform="translate(${n(px)} ${n(fn(px) + 4 * u)}) scale(${n(size * u)})" stroke="${INK}" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M0,0 V-78 M-34,-56 H34" fill="none" stroke-width="11"/>
+    `<g transform="translate(${n(px)} ${n(fn(px) + 4 * u)}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
         <path d="M0,0 V-78 M-34,-56 H34" fill="none" stroke="${c("#8a5a3a")}" stroke-width="5.5"/>
-        <path d="M-27,-66 h54 v16 h-13 v30 q-14,7 -28,0 v-30 h-13 z" fill="${c("#d8432a")}" stroke-width="5"/>
+        <path d="M-27,-66 h54 v16 h-13 v30 q-14,7 -28,0 v-30 h-13 z" fill="shade(${c("#d8432a")})"/>
         <path d="M-6,-50 v28 M7,-50 v28" fill="none" stroke="${c("#6b2647")}" stroke-width="3"/>
         <path d="M-40,-52 l-8,-9 M-40,-56 h-11 M-40,-60 l-8,6 M40,-52 l8,-9 M40,-56 h11 M40,-60 l8,6" fill="none" stroke="${c("#c9861f")}" stroke-width="3.5"/>
-        <circle cx="0" cy="-82" r="14" fill="${c("#ffe9a6")}" stroke-width="5"/>
-        <path d="M-5,-84 v-3 M5,-84 v-3 M-5,-77 q5,4 10,0" fill="none" stroke-width="3"/>
-        <path d="M-22,-91 h44 l-8,-4 q-2,-17 -14,-17 q-12,0 -14,17 z" fill="${c("#8a5a3a")}" stroke-width="5"/>
+        <circle cx="0" cy="-82" r="14" fill="shade(${c("#ffe9a6")})"/>
+        <path d="M-5,-84 v-3 M5,-84 v-3 M-5,-77 q5,4 10,0" fill="none" stroke="${LINE}" stroke-width="2.4"/>
+        <path d="M-22,-91 h44 l-8,-4 q-2,-17 -14,-17 q-12,0 -14,17 z" fill="shade(${c("#8a5a3a")})"/>
       </g>`;
   // A pond in the dip of the middle hill, with rushes and a duck on it.
   const pond = (px, size) => {
     const py = midY(px) + Math.max(34 * u, (groundY(px) - midY(px)) * 0.5);
     return `<g transform="translate(${n(px)} ${n(py)}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
-        <ellipse rx="96" ry="19" fill="${c("#6fbfe6")}" stroke="${INK}" stroke-width="5.5"/>
+        <ellipse rx="96" ry="19" fill="shade(${c("#6fbfe6")})"/>
         <path d="M-66,-5 q22,-9 50,-8 M18,9 q24,5 52,-3" fill="none" stroke="${c("#c9ecfb")}" stroke-width="4" opacity="0.9"/>
-        <ellipse cx="44" cy="-3" rx="15" ry="5" fill="${c("#4f9a3d")}" stroke="${INK}" stroke-width="3"/>
-        <g stroke="${INK}">
-          <path d="M-84,4 q-3,-24 2,-44 M-72,8 q2,-22 -2,-36 M-94,2 q-6,-14 -4,-28" fill="none" stroke-width="7"/>
+        <ellipse cx="44" cy="-3" rx="15" ry="5" fill="shade(${c("#4f9a3d")})"/>
+        <g>
           <path d="M-84,4 q-3,-24 2,-44 M-72,8 q2,-22 -2,-36 M-94,2 q-6,-14 -4,-28" fill="none" stroke="${c("#4c8f34")}" stroke-width="3.5"/>
-          <rect x="-86" y="-52" width="9" height="20" rx="4.5" fill="${c("#8a5a3a")}" stroke-width="3"/>
-          <rect x="-79" y="-40" width="8" height="17" rx="4" fill="${c("#8a5a3a")}" stroke-width="3"/>
+          <rect x="-86" y="-52" width="9" height="20" rx="4.5" fill="shade(${c("#8a5a3a")})"/>
+          <rect x="-79" y="-40" width="8" height="17" rx="4" fill="shade(${c("#8a5a3a")})"/>
         </g>
-        <g transform="translate(-12 -4)" stroke="${INK}" stroke-width="3.2">
-          <path d="M-15,0 q-3,-12 9,-11 q5,0 8,-5 q1,-9 9,-9 q8,1 7,9 l7,3 l-8,2 q-1,9 -9,11 q-13,3 -23,0 z" fill="${c("#fffaf0")}"/>
-          <path d="M18,-13 l7,3 l-8,2 z" fill="${c("#ffb23e", 0.3)}"/>
-          <circle cx="12.5" cy="-18" r="1.4" fill="${INK}" stroke="none"/>
+        <g transform="translate(-12 -4)">
+          <path d="M-15,0 q-3,-12 9,-11 q5,0 8,-5 q1,-9 9,-9 q8,1 7,9 l7,3 l-8,2 q-1,9 -9,11 q-13,3 -23,0 z" fill="shade(${c("#fffaf0")})"/>
+          <path d="M18,-13 l7,3 l-8,2 z" fill="shade(${c("#ffb23e", 0.3)})"/>
+          <circle cx="12.5" cy="-18" r="1.4" fill="${INK}"/>
         </g>
       </g>`;
   };
   const mushroom = (px, fn, dy, size) =>
-    air?.snowLying ? "" : `<g transform="translate(${n(px)} ${n(fn(px) + dy * u)}) scale(${n(size * u)})" stroke="${INK}" stroke-width="3" stroke-linejoin="round">
-        <path d="M-4,0 q1,-8 0,-13 h8 q-1,5 0,13 z" fill="${c("#fff6e8")}"/>
-        <path d="M-14,-11 q2,-17 14,-17 q12,0 14,17 z" fill="${c("#e2522f", 0.15)}"/>
-        <circle cx="-5" cy="-18" r="2.2" fill="${c("#fff6e8")}" stroke="none"/><circle cx="5" cy="-21" r="1.8" fill="${c("#fff6e8")}" stroke="none"/><circle cx="7" cy="-14" r="1.6" fill="${c("#fff6e8")}" stroke="none"/>
+    air?.snowLying ? "" : `<g transform="translate(${n(px)} ${n(fn(px) + dy * u)}) scale(${n(size * u)})">
+        <path d="M-4,0 q1,-8 0,-13 h8 q-1,5 0,13 z" fill="shade(${c("#fff6e8")})"/>
+        <path d="M-14,-11 q2,-17 14,-17 q12,0 14,17 z" fill="shade(${c("#e2522f", 0.15)})"/>
+        <circle cx="-5" cy="-18" r="2.2" fill="shade(${c("#fff6e8")})"/><circle cx="5" cy="-21" r="1.8" fill="shade(${c("#fff6e8")})"/><circle cx="7" cy="-14" r="1.6" fill="shade(${c("#fff6e8")})"/>
       </g>`;
   const tulip = (x, fn, dy, petal) => {
     if (air?.snowLying) return "";
     const px = x * w;
-    return `<g transform="translate(${n(px)} ${n(fn(px) + dy * u)}) scale(${n(u)})" stroke="${INK}" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M0,0 V-15 M0,-5 q-7,-1 -9,-9 M0,-3 q7,-1 9,-8" fill="none" stroke-width="5.4"/>
+    return `<g transform="translate(${n(px)} ${n(fn(px) + dy * u)}) scale(${n(u)})" stroke-linejoin="round" stroke-linecap="round">
         <path d="M0,0 V-15 M0,-5 q-7,-1 -9,-9 M0,-3 q7,-1 9,-8" fill="none" stroke="${c("#4c8f34")}" stroke-width="2.6"/>
-        <path d="M-7,-27 l3.5,5 l3.5,-6 l3.5,6 l3.5,-5 q2,14 -7,14 q-9,0 -7,-14 z" fill="${c(petal, 0.25)}" stroke-width="2.2"/>
+        <path d="M-7,-27 l3.5,5 l3.5,-6 l3.5,6 l3.5,-5 q2,14 -7,14 q-9,0 -7,-14 z" fill="shade(${c(petal, 0.25)})"/>
       </g>`;
   };
   // The skyline: hills far enough off to take the sky's colour, with a few firs.
   const haze = (hex, by) => mix(c(hex), look.sky[3], by);
   const fir = (x, size) => {
     const px = x * w;
-    return `<path d="M0,2 v-8 M-9,-6 h18 l-9,-15 z M-7,-17 h14 l-7,-13 z" transform="translate(${n(px)} ${n(backY(px) + 2 * u)}) scale(${n(size * u)})" fill="${haze(snowy("#2f7a4a", 0.35), 0.3)}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+    return `<path d="M-1.5,2 h3 v-9 h-3 z M-9,-6 h18 l-9,-15 z M-7,-17 h14 l-7,-13 z" transform="translate(${n(px)} ${n(backY(px) + 2 * u)}) scale(${n(size * u)})" fill="shade(${haze(snowy("#2f7a4a", 0.35), 0.3)})"/>`;
   };
-  const skyline = `<path d="${top(backY)} L${w + 20} ${vh + 20} L-20 ${vh + 20} Z" fill="${haze(snowy("#7fbf8a", 0.8), 0.42)}" stroke="${INK}" stroke-width="${n(4.5 * u)}" stroke-linejoin="round"/>
+  const skyline = `<path d="${top(backY)} L${w + 20} ${vh + 20} L-20 ${vh + 20} Z" fill="shade(${haze(snowy("#7fbf8a", 0.8), 0.42)})"/>
     <path d="${top(backY, 11 * u)}" fill="none" stroke="${haze(snowy("#b9e3b0", 0.95), 0.42)}" stroke-width="${n(4 * u)}" stroke-linecap="round" stroke-dasharray="${n(90 * u)} ${n(60 * u)} ${n(150 * u)} ${n(80 * u)}" opacity="0.7"/>
     ${[[0.035, 1.1], [0.06, 0.8], [0.215, 0.9], [0.38, 1], [0.405, 0.75], [0.71, 0.9], [0.735, 1.15], [0.76, 0.8], [0.9, 1], [0.975, 0.85]].map(([x, k]) => fir(x, k)).join("")}`;
   // A fence along the middle hill, on the right.
@@ -341,11 +340,11 @@ function drawScene() {
   const rail = (dy) => {
     let d = "";
     for (let x = fenceFrom; x <= fenceTo; x += 12) d += `${d ? " L" : "M"}${n(x)} ${n(midY(x) - dy * u)}`;
-    return `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${n(8 * u)}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${c("#fff6cf")}" stroke-width="${n(4 * u)}" stroke-linecap="round"/>`;
+    return `<path d="${d}" fill="none" stroke="${c("#fff6cf")}" stroke-width="${n(4 * u)}" stroke-linecap="round"/>`;
   };
   let posts = "";
   for (let x = fenceFrom; x <= fenceTo; x += 44 * u) {
-    posts += `<rect x="${n(x - 4.5 * u)}" y="${n(midY(x) - 27 * u)}" width="${n(9 * u)}" height="${n(33 * u)}" rx="${n(3.5 * u)}" fill="${c("#fff6cf")}" stroke="${INK}" stroke-width="${n(2.6 * u)}"/>`;
+    posts += `<rect x="${n(x - 4.5 * u)}" y="${n(midY(x) - 27 * u)}" width="${n(9 * u)}" height="${n(33 * u)}" rx="${n(3.5 * u)}" fill="shade(${c("#fff6cf")})"/>`;
   }
   const fence = rail(10) + rail(20) + posts;
 
@@ -359,7 +358,7 @@ function drawScene() {
   const bar = (x1, x2, dy, tilt) => {
     const cx = ((x1 + x2) / 2) * w;
     const y = groundY(cx) + dy;
-    return `<rect x="${(x1 * w).toFixed(0)}" y="${y.toFixed(0)}" width="${((x2 - x1) * w).toFixed(0)}" height="10" rx="5" fill="${c("#ffb23e", 0.55)}" stroke="${INK}" stroke-width="2.5" transform="rotate(${tilt} ${cx.toFixed(0)} ${y.toFixed(0)})"/>`;
+    return `<rect x="${(x1 * w).toFixed(0)}" y="${y.toFixed(0)}" width="${((x2 - x1) * w).toFixed(0)}" height="10" rx="5" fill="shade(${c("#ffb23e", 0.55)})" transform="rotate(${tilt} ${cx.toFixed(0)} ${y.toFixed(0)})"/>`;
   };
   const fireflies = look.stars > 0.5
     ? `<g id="fireflies">${STARS.slice(0, 10).map((s) => `<circle cx="${n(s.x * w)}" cy="${n(farY(s.x * w) + (0.15 + s.y) * (groundY(s.x * w) - farY(s.x * w)))}" r="${n(2.2 * u)}" fill="#fff3a0" class="firefly" style="animation-delay:-${s.delay.toFixed(1)}s"/>`).join("")}</g>`
@@ -384,28 +383,28 @@ function drawScene() {
   ];
 
   scene.setAttribute("viewBox", `0 0 ${w} ${vh}`);
-  scene.innerHTML = `
+  scene.innerHTML = shaded(`
     ${stars}
     ${moonMark}
     ${sunMark}
     ${clouds}
     ${skyline}
-    ${hill(farY, "#8fcf6a", "#bfe98f")}
+    ${hill(farY, "#8fcf6a", "#bfe98f", "#cbd9ec")}
     ${standing[0]}
-    ${hill(midY, "#6aa83a", "#8cc152")}
+    ${hill(midY, "#6aa83a", "#8cc152", "#dfe9f6")}
     ${standing[1]}
     ${pond(w * 0.77, 0.9)}
     ${flower(0.3, midY, 26, "#ffffff")}${flower(0.36, midY, 44, "#ffb7a8")}${flower(0.44, midY, 22, "#ffffff")}${flower(0.52, midY, 40, "#fff6cf")}${flower(0.08, midY, 36, "#ffb7a8")}${flower(0.57, midY, 20, "#ffb7a8")}
     ${tulip(0.215, midY, 40, "#e2522f")}${tulip(0.232, midY, 48, "#ffd35a")}${tulip(0.925, midY, 44, "#c86bd0")}${tulip(0.94, midY, 36, "#e2522f")}
-    ${hill(groundY, "#4c8f34", "#6aa83a")}
+    ${hill(groundY, "#4c8f34", "#6aa83a", "#f6faff")}
     ${standing[2]}
     ${bar(0.1, 0.42, 30, -1.5)}${bar(0.52, 0.9, 26, 1)}${bar(0.24, 0.76, 54, 0)}
     ${mushroom(w * 0.055, groundY, 24, 1)}${mushroom(w * 0.07, groundY, 30, 0.7)}
     ${tulip(0.46, groundY, 24, "#ffb7a8")}${tulip(0.855, groundY, 26, "#ffd35a")}
-    ${fireflies}`;
+    ${fireflies}`);
   props.forEach((el, i) => {
     el.setAttribute("viewBox", `0 0 ${w} ${vh}`);
-    el.innerHTML = standing[i];
+    el.innerHTML = shaded(standing[i]);
   });
   clipProps();
 }
@@ -485,7 +484,7 @@ function flyBirds({ count = 1 + Math.floor(Math.random() * 5), fromLeft = Math.r
     bird.setAttribute("viewBox", "-16 -12 32 24");
     bird.setAttribute("class", "bird");
     bird.style.cssText = `left:${dx.toFixed(0)}px; top:${dy.toFixed(0)}px; width:${(32 * size).toFixed(1)}px; height:${(24 * size).toFixed(1)}px; --beat:${(0.42 + Math.random() * 0.2).toFixed(2)}s; --late:-${Math.random().toFixed(2)}s`;
-    bird.innerHTML = `<g class="wings"><path d="M-14,0 q7,-9 14,0 q7,-9 14,0" fill="none" stroke="${INK}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    bird.innerHTML = `<g class="wings"><path d="M-14,0 q7,-9 14,0 q7,-9 14,0" fill="none" stroke="${LINE}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
     flock.append(bird);
   }
   birdLayer.append(flock);

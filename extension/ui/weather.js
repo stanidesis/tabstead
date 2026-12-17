@@ -3,31 +3,31 @@
 // themselves are drawn by newtab.js.
 
 import { h } from "./dom.js";
+import { LINE, shaded } from "./shade.js";
 import { conditionsFor, degrees } from "../lib/weather.js";
 
-const INK = "#1c0e24";
 const CLOUD = "M0,40 q-22,-4 -16,-26 q-8,-24 18,-26 q10,-22 34,-10 q22,-14 36,6 q26,0 22,26 q14,22 -12,32 q-40,10 -82,-2 z"; // the same cloud as in the sky
 
 // ---- pictures ------------------------------------------------------------------
 
 const face = (x, y, k = 1) =>
-  `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"><path d="M-8,-3 v1.5 M8,-3 v1.5 M-5,5 q5,5 10,0"/></g>`;
+  `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke="${LINE}" stroke-width="2.6" stroke-linecap="round"><path d="M-8,-3 v1.5 M8,-3 v1.5 M-5,5 q5,5 10,0"/></g>`;
 const sun = (x, y, r) => {
   const rays = [0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M0,${-r - 7} v-8" transform="rotate(${a})"/>`).join("");
-  return `<g transform="translate(${x} ${y})"><g stroke="${INK}" stroke-width="9" stroke-linecap="round">${rays}</g><g stroke="#ffb23e" stroke-width="4.5" stroke-linecap="round">${rays}</g><circle r="${r}" fill="#ffd35a" stroke="${INK}" stroke-width="4"/></g>`;
+  return `<g transform="translate(${x} ${y})"><g stroke="#ffb23e" stroke-width="4.5" stroke-linecap="round">${rays}</g><circle r="${r}" fill="shade(#ffc93f)"/></g>`;
 };
-const moon = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" d="M6,-24 A25,25 0 1 0 24,10 A20,20 0 0 1 6,-24 z" fill="#fff6cf" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`;
-const cloud = (x, y, k, fill) => `<path transform="translate(${x} ${y}) scale(${k})" d="${CLOUD}" fill="${fill}" stroke="${INK}" stroke-width="${4 / k}" stroke-linejoin="round"/>`;
-const drop = (x, y, k = 1) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0,-9 q8,10 0,15 q-8,-5 0,-15 z" fill="#6fbfe6" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+const moon = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" d="M6,-24 A25,25 0 1 0 24,10 A20,20 0 0 1 6,-24 z" fill="shade(#fff6cf)"/>`;
+const cloud = (x, y, k, fill) => `<path transform="translate(${x} ${y}) scale(${k})" d="${CLOUD}" fill="shade(${fill})"/>`;
+const drop = (x, y, k = 1) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0,-9 q8,10 0,15 q-8,-5 0,-15 z" fill="shade(#6fbfe6)"/>`;
 const flake = (x, y) =>
-  ["" + INK + ";6.5", "#ffffff;3"].map((s) => `<path transform="translate(${x} ${y})" d="M0,-7 V7 M-6,-3.5 L6,3.5 M-6,3.5 L6,-3.5" stroke="${s.split(";")[0]}" stroke-width="${s.split(";")[1]}" stroke-linecap="round"/>`).join("");
-const bolt = `<path d="M44,50 l-12,17 h10 l-6,15 l19,-21 h-11 l8,-11 z" fill="#ffd35a" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>`;
+  ["#7fa9d6;5", "#ffffff;2.6"].map((s) => `<path transform="translate(${x} ${y})" d="M0,-7 V7 M-6,-3.5 L6,3.5 M-6,3.5 L6,-3.5" stroke="${s.split(";")[0]}" stroke-width="${s.split(";")[1]}" stroke-linecap="round"/>`).join("");
+const bolt = `<path d="M44,50 l-12,17 h10 l-6,15 l19,-21 h-11 l8,-11 z" fill="shade(#ffc93f)"/>`;
 
 const PICTURES = {
   clear: (night) => (night ? moon(42, 46, 1.15) + face(34, 52, 0.8) : sun(44, 44, 20) + face(44, 44)),
   partly: (night) => (night ? moon(56, 30, 0.75) : sun(56, 31, 15)) + cloud(16, 49, 0.6, "#fffaf0") + face(43, 56, 0.9),
   cloudy: () => cloud(37, 30, 0.45, "#b9b2c6") + cloud(12, 50, 0.68, "#fffaf0") + face(42, 57),
-  fog: () => cloud(16, 36, 0.62, "#e4deee") + face(43, 43, 0.9) + [66, 77].map((y, i) => `<path d="M${16 + i * 8},${y} h50" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M${16 + i * 8},${y} h50" stroke="#e4deee" stroke-width="3.5" stroke-linecap="round"/>`).join(""),
+  fog: () => cloud(16, 36, 0.62, "#e4deee") + face(43, 43, 0.9) + [66, 77].map((y, i) => `<path d="M${16 + i * 8},${y} h50" stroke="#e4deee" stroke-width="3.5" stroke-linecap="round"/>`).join(""),
   drizzle: () => cloud(14, 37, 0.66, "#dcd6e6") + face(43, 44, 0.9) + drop(32, 72, 0.8) + drop(54, 75, 0.8),
   rain: () => cloud(14, 35, 0.66, "#b9b2c6") + face(43, 42, 0.9) + drop(26, 70) + drop(43, 77) + drop(60, 70),
   snow: () => cloud(14, 35, 0.66, "#fffaf0") + face(43, 42, 0.9) + flake(26, 70) + flake(44, 77) + flake(62, 70),
@@ -36,7 +36,7 @@ const PICTURES = {
 
 function picture(kind, night = false) {
   const el = h("span", { class: "picture", dataset: { kind } });
-  el.innerHTML = `<svg viewBox="0 0 88 88" aria-hidden="true">${(PICTURES[kind] || PICTURES.cloudy)(night)}</svg>`;
+  el.innerHTML = `<svg viewBox="0 0 88 88" aria-hidden="true">${shaded((PICTURES[kind] || PICTURES.cloudy)(night))}</svg>`;
   return el;
 }
 
@@ -85,11 +85,11 @@ function sheet(kind, near, count, slant) {
   const size = 260 + near * 90;
   const art =
     kind === "snow"
-      ? scatter(count, 7 + near, (r) => `<circle cx="${(8 + r() * (size - 16)).toFixed(0)}" cy="${(8 + r() * (size - 16)).toFixed(0)}" r="${(1.8 + near * 1.1 + r() * 1.4).toFixed(1)}" fill="#fff" stroke="${INK}" stroke-opacity="0.28" stroke-width="1"/>`)
+      ? scatter(count, 7 + near, (r) => `<circle cx="${(8 + r() * (size - 16)).toFixed(0)}" cy="${(8 + r() * (size - 16)).toFixed(0)}" r="${(1.8 + near * 1.1 + r() * 1.4).toFixed(1)}" fill="#fff" stroke="#4f6596" stroke-opacity="0.35" stroke-width="0.8"/>`)
       : scatter(count, 19 + near, (r) => {
           const len = (kind === "drizzle" ? 7 : 15) + near * 5;
           const [x, y] = [(4 + r() * (size - 8)).toFixed(0), (4 + r() * (size - len - 8)).toFixed(0)];
-          return `<path d="M${x},${y} v${len}" stroke="${INK}" stroke-opacity="0.3" stroke-width="${3.2 + near * 0.8}" stroke-linecap="round"/><path d="M${x},${y} v${len}" stroke="#bfe6fa" stroke-width="${1.5 + near * 0.6}" stroke-linecap="round"/>`;
+          return `<path d="M${x},${y} v${len}" stroke="#34507c" stroke-opacity="0.25" stroke-width="${2.6 + near * 0.8}" stroke-linecap="round"/><path d="M${x},${y} v${len}" stroke="#bfe6fa" stroke-width="${1.5 + near * 0.6}" stroke-linecap="round"/>`;
         });
   const seconds = kind === "snow" ? 9 - near * 2 : (kind === "drizzle" ? 0.95 : 0.6) - near * 0.1;
   const el = h("div", { class: `sheet ${kind}` }, h("div", {}));
@@ -117,7 +117,7 @@ export function drawFall(el, forecast, slide = 0) {
 export function lightning(el) {
   const x = Math.random() < 0.6 ? 4 + Math.random() * 28 : 66 + Math.random() * 12; // clear of the logo and the sign
   const strike = h("div", { class: "strike" });
-  strike.innerHTML = `<svg viewBox="0 0 60 160" style="left:${x.toFixed(1)}%"><path d="M34,2 L10,70 H28 L14,158 L52,58 H33 L46,2 Z" fill="#fff3a0" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></svg>`;
+  strike.innerHTML = `<svg viewBox="0 0 60 160" style="left:${x.toFixed(1)}%"><path d="M34,2 L10,70 H28 L14,158 L52,58 H33 L46,2 Z" fill="#fff3a0" stroke="#ffc93f" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
   el.append(strike);
   setTimeout(() => strike.remove(), 1200);
   return strike;

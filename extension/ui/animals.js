@@ -15,8 +15,15 @@
 // The page marks elements animals may stand on with `data-perch`, and gives
 // the shape of the ground as a function of x.
 
+import { edge, LINE, shaded } from "./shade.js";
+
 const NS = "http://www.w3.org/2000/svg";
 const INK = "#1c0e24";
+
+// How a part is painted: lit, with a faint edge, since a head is often the
+// same colour as the body behind it.
+const part = (colour, width = 0.8) => `fill="shade(${colour})" stroke="${edge(colour)}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"`;
+const line = (width = 1.1) => `fill="none" stroke="${LINE}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"`;
 
 // Every animal is drawn on the same 64×56 frame, facing right, feet on y=54:
 // four legs, a puffy body, and a round head that faces you.
@@ -103,7 +110,7 @@ function light(hex) {
 // A hat and scarf for the cold. Which ones goes by the skin, so an animal has
 // its own and keeps them. [main colour, trim]
 const WOOLS = [["#e2522f", "#fff4e2"], ["#2f7fb8", "#ffd35a"], ["#4f9a3d", "#fff4e2"], ["#8a2f78", "#ffb7d0"], ["#ffb23e", "#8a2f55"], ["#3a9c96", "#fff4e2"]];
-function woollens(kind, skin, hy, o) {
+function woollens(kind, skin, hy) {
   let n = 0;
   for (const ch of kind + skin) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
   n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) >>> 0; // neighbouring skins, different wool
@@ -111,7 +118,7 @@ function woollens(kind, skin, hy, o) {
   const [main, trim] = WOOLS[n % WOOLS.length];
   const style = (n >>> 8) % 3; // striped, plain with a patch, or with ear flaps
   const dome = `M41.6 ${hy - 6.5} q0.4 -12.5 8.4 -12.5 q8 0 8.4 12.5 z`;
-  const flaps = style === 2 ? `<path d="M37.6 ${hy - 7} h4.6 v9.5 q-2.6 3 -4.6 0 z M57.8 ${hy - 7} h4.6 v9.5 q-2 3 -4.6 0 z" fill="${main}" ${o}/>` : "";
+  const flaps = style === 2 ? `<path d="M37.6 ${hy - 7} h4.6 v9.5 q-2.6 3 -4.6 0 z M57.8 ${hy - 7} h4.6 v9.5 q-2 3 -4.6 0 z" ${part(main)}/>` : "";
   const pattern = style === 0
     ? `<path d="M42.8 ${hy - 12.6} q7.2 -2.6 14.4 0" fill="none" stroke="${trim}" stroke-width="2.6"/>`
     : style === 1
@@ -119,9 +126,9 @@ function woollens(kind, skin, hy, o) {
       : "";
   return {
     // Round the neck, with an end hanging down that flies in the wind.
-    scarf: `<g class="winter"><g class="scarf-end"><path d="M42 ${hy + 9} q-4 5 -2.4 13.5 l6 0.6 q-0.6 -7 2 -12 z" fill="${main}" ${o}/><path d="M39.5 ${hy + 18.4} l6 0.7" stroke="${trim}" stroke-width="2"/></g>
-      <path d="M41 ${hy + 7} q9 7 18 0" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M41 ${hy + 7} q9 7 18 0" fill="none" stroke="${main}" stroke-width="5" stroke-linecap="round"/><path d="M44.2 ${hy + 6.8} l-1.4 4.2 M56 ${hy + 6.8} l1.2 4" stroke="${trim}" stroke-width="1.8"/></g>`,
-    hat: `<g class="winter">${flaps}<path d="${dome}" fill="${main}" ${o}/>${pattern}<rect x="40" y="${hy - 9.6}" width="20" height="5" rx="2.5" fill="${trim}" ${o}/><circle cx="50" cy="${hy - 20}" r="3.5" fill="${trim}" ${o}/></g>`,
+    scarf: `<g class="winter"><g class="scarf-end"><path d="M42 ${hy + 9} q-4 5 -2.4 13.5 l6 0.6 q-0.6 -7 2 -12 z" ${part(main)}/><path d="M39.5 ${hy + 18.4} l6 0.7" stroke="${trim}" stroke-width="2"/></g>
+      <path d="M41 ${hy + 7} q9 7 18 0" fill="none" stroke="${main}" stroke-width="5" stroke-linecap="round"/><path d="M44.2 ${hy + 6.8} l-1.4 4.2 M56 ${hy + 6.8} l1.2 4" stroke="${trim}" stroke-width="1.8"/></g>`,
+    hat: `<g class="winter">${flaps}<path d="${dome}" ${part(main)}/>${pattern}<rect x="40" y="${hy - 9.6}" width="20" height="5" rx="2.5" ${part(trim)}/><circle cx="50" cy="${hy - 20}" r="3.5" ${part(trim)}/></g>`,
   };
 }
 
@@ -140,68 +147,67 @@ export function draw(kind, skin = "0-plain-nothing") {
   const mark = light(s.body) ? `color-mix(in srgb, ${s.body} 58%, ${INK})` : `color-mix(in srgb, ${s.body} 45%, #fff4e2)`;
   const legH = s.tall ? 17 : 13;
   const legY = 54 - legH;
-  const o = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
-  const sock = (x) => (marking === "socks" ? `<path d="M${x} 48.5 h6 v2.5 a3 3 0 0 1 -6 0 z" fill="${mark}" ${o}/>` : "");
-  const leg = (x, cls, fill) => `<g class="leg ${cls}"><rect x="${x}" y="${legY}" width="6" height="${legH}" rx="3" fill="${fill}" ${o}/>${sock(x)}</g>`;
+  const sock = (x) => (marking === "socks" ? `<path d="M${x} 48.5 h6 v2.5 a3 3 0 0 1 -6 0 z" ${part(mark)}/>` : "");
+  const leg = (x, cls, fill) => `<g class="leg ${cls}"><rect x="${x}" y="${legY}" width="6" height="${legH}" rx="3" ${part(fill)}/>${sock(x)}</g>`;
   const far = `color-mix(in srgb, ${s.legs} 78%, ${INK})`;
   const by = s.tall ? 27 : 31; // body centre
 
   const tail = {
-    puff: `<circle cx="10" cy="${by - 3}" r="4.5" fill="${s.body}" ${o}/>`,
-    tuft: `<path d="M12 ${by - 4} q-7 4 -5 13" fill="none" ${o}/><circle cx="7" cy="${by + 10}" r="2.6" fill="${s.spots || INK}" ${o}/>`,
-    long: `<path d="M12 ${by - 5} q-10 2 -8 20 q5 -6 9 -12 z" fill="${s.mane}" ${o}/>`,
-    wag: `<path d="M12 ${by - 4} q-7 -5 -5 -13" fill="none" stroke="${s.body}" stroke-width="4.5" stroke-linecap="round"/><path d="M12 ${by - 4} q-7 -5 -5 -13" fill="none" ${o} stroke-width="1.2" opacity="0"/>`,
+    puff: `<circle cx="10" cy="${by - 3}" r="4.5" ${part(s.body)}/>`,
+    tuft: `<path d="M12 ${by - 4} q-7 4 -5 13" ${line()}/><circle cx="7" cy="${by + 10}" r="2.6" ${part(s.spots || INK)}/>`,
+    long: `<path d="M12 ${by - 5} q-10 2 -8 20 q5 -6 9 -12 z" ${part(s.mane)}/>`,
+    wag: `<path d="M12 ${by - 4} q-7 -5 -5 -13" fill="none" stroke="${s.body}" stroke-width="4.5" stroke-linecap="round"/>`,
     curl: `<path d="M12 ${by - 3} c-6 -1 -7 -8 -3 -8 c3 0 2 4 0 4" fill="none" stroke="${s.muzzle}" stroke-width="2.2" stroke-linecap="round"/>`,
   }[s.tail];
 
   const body = s.wool
     ? [[18, by - 5, 8], [27, by - 9, 9], [37, by - 8, 9], [44, by - 2, 8], [40, by + 6, 8], [30, by + 8, 9], [20, by + 5, 8], [14, by + 1, 6.5]]
-        .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${s.body}" ${o}/>`)
-        .join("") + `<ellipse cx="29" cy="${by}" rx="15" ry="10" fill="${s.body}"/>`
-    : `<ellipse cx="30" cy="${by}" rx="19.5" ry="13.5" fill="${s.body}" ${o}/>`;
+        .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" ${part(s.body)}/>`)
+        .join("") + `<ellipse cx="29" cy="${by}" rx="15" ry="10" fill="shade(${s.body})"/>`
+    : `<ellipse cx="30" cy="${by}" rx="19.5" ry="13.5" ${part(s.body)}/>`;
   const spots = s.spots
-    ? `<g clip-path="url(#b-${kind})"><ellipse cx="22" cy="${by - 7}" rx="7" ry="5.5" fill="${s.spots}"/><ellipse cx="36" cy="${by + 6}" rx="8" ry="5" fill="${s.spots}"/><circle cx="14" cy="${by + 6}" r="4" fill="${s.spots}"/></g>`
+    ? `<g clip-path="url(#b-${kind})"><ellipse cx="22" cy="${by - 7}" rx="7" ry="5.5" fill="shade(${s.spots})"/><ellipse cx="36" cy="${by + 6}" rx="8" ry="5" fill="shade(${s.spots})"/><circle cx="14" cy="${by + 6}" r="4" fill="shade(${s.spots})"/></g>`
     : "";
-  const saddle = marking === "saddle" ? `<g clip-path="url(#b-${kind})"><ellipse cx="29" cy="${by - 10}" rx="13" ry="8.5" fill="${mark}"/></g>` : "";
+  const saddle = marking === "saddle" ? `<g clip-path="url(#b-${kind})"><ellipse cx="29" cy="${by - 10}" rx="13" ry="8.5" fill="shade(${mark})"/></g>` : "";
 
   const hy = s.tall ? 15 : 20; // head centre
   const ears = {
-    side: `<ellipse class="ear" cx="39.5" cy="${hy - 3}" rx="5" ry="3" transform="rotate(-25 39.5 ${hy - 3})" fill="${s.earColor || s.head}" ${o}/><ellipse class="ear" cx="60.5" cy="${hy - 3}" rx="5" ry="3" transform="rotate(25 60.5 ${hy - 3})" fill="${s.earColor || s.head}" ${o}/>`,
-    up: `<path class="ear" d="M42 ${hy - 6} l-1 -9 l8 5 z" fill="${s.head}" ${o}/><path class="ear" d="M58 ${hy - 6} l1 -9 l-8 5 z" fill="${s.head}" ${o}/>`,
-    flop: `<path class="ear" d="M41 ${hy - 7} q-8 2 -5 14 q6 -2 8 -9 z" fill="${s.earColor}" ${o}/><path class="ear" d="M59 ${hy - 7} q8 2 5 14 q-6 -2 -8 -9 z" fill="${s.earColor}" ${o}/>`,
+    side: `<ellipse class="ear" cx="39.5" cy="${hy - 3}" rx="5" ry="3" transform="rotate(-25 39.5 ${hy - 3})" ${part(s.earColor || s.head)}/><ellipse class="ear" cx="60.5" cy="${hy - 3}" rx="5" ry="3" transform="rotate(25 60.5 ${hy - 3})" ${part(s.earColor || s.head)}/>`,
+    up: `<path class="ear" d="M42 ${hy - 6} l-1 -9 l8 5 z" ${part(s.head)}/><path class="ear" d="M58 ${hy - 6} l1 -9 l-8 5 z" ${part(s.head)}/>`,
+    flop: `<path class="ear" d="M41 ${hy - 7} q-8 2 -5 14 q6 -2 8 -9 z" ${part(s.earColor)}/><path class="ear" d="M59 ${hy - 7} q8 2 5 14 q-6 -2 -8 -9 z" ${part(s.earColor)}/>`,
   }[s.ears];
   const horns = {
     small: `<path d="M44 ${hy - 9} q-3 -5 0 -7" fill="none" stroke="#f3e3c3" stroke-width="3" stroke-linecap="round"/><path d="M56 ${hy - 9} q3 -5 0 -7" fill="none" stroke="#f3e3c3" stroke-width="3" stroke-linecap="round"/>`,
-    big: `<path d="M43 ${hy - 8} q-9 -3 -7 -12" fill="none" stroke="${INK}" stroke-width="5.6" stroke-linecap="round"/><path d="M57 ${hy - 8} q9 -3 7 -12" fill="none" stroke="${INK}" stroke-width="5.6" stroke-linecap="round"/><path d="M43 ${hy - 8} q-9 -3 -7 -12" fill="none" stroke="#f3e3c3" stroke-width="3.2" stroke-linecap="round"/><path d="M57 ${hy - 8} q9 -3 7 -12" fill="none" stroke="#f3e3c3" stroke-width="3.2" stroke-linecap="round"/>`,
+    big: `<path d="M43 ${hy - 8} q-9 -3 -7 -12" fill="none" stroke="#f3e3c3" stroke-width="3.2" stroke-linecap="round"/><path d="M57 ${hy - 8} q9 -3 7 -12" fill="none" stroke="#f3e3c3" stroke-width="3.2" stroke-linecap="round"/>`,
     back: `<path d="M45 ${hy - 9} q-2 -8 -8 -8" fill="none" stroke="#b9a58c" stroke-width="3" stroke-linecap="round"/><path d="M55 ${hy - 9} q2 -8 8 -8" fill="none" stroke="#b9a58c" stroke-width="3" stroke-linecap="round"/>`,
   }[s.horns] || "";
   // A mane down the back of the neck (behind the head) and a forelock (in front of it).
-  const mane = s.mane ? `<path d="M43 ${hy - 8} q-9 4 -8 17 q7 -3 9 -11 z" fill="${s.mane}" ${o}/>` : "";
-  const forelock = s.mane ? `<path d="M45.5 ${hy - 9.5} q4.5 -4 9 0 q-1 5 -4.5 6.5 q-3.5 -1.5 -4.5 -6.5 z" fill="${s.mane}" ${o}/>` : "";
+  const mane = s.mane ? `<path d="M43 ${hy - 8} q-9 4 -8 17 q7 -3 9 -11 z" ${part(s.mane)}/>` : "";
+  const forelock = s.mane ? `<path d="M45.5 ${hy - 9.5} q4.5 -4 9 0 q-1 5 -4.5 6.5 q-3.5 -1.5 -4.5 -6.5 z" ${part(s.mane)}/>` : "";
   const muzzle = s.snout
-    ? `<ellipse class="muzzle" cx="50" cy="${hy + 4}" rx="5.5" ry="4" fill="${s.muzzle}" ${o}/><circle cx="48" cy="${hy + 4}" r="1" fill="${INK}"/><circle cx="52" cy="${hy + 4}" r="1" fill="${INK}"/>`
-    : `<ellipse class="muzzle" cx="50" cy="${hy + 5}" rx="6.5" ry="4.5" fill="${s.muzzle}" ${o}/><circle cx="47.8" cy="${hy + 4.5}" r="0.9" fill="${INK}"/><circle cx="52.2" cy="${hy + 4.5}" r="0.9" fill="${INK}"/>`;
+    ? `<ellipse class="muzzle" cx="50" cy="${hy + 4}" rx="5.5" ry="4" ${part(s.muzzle)}/><circle cx="48" cy="${hy + 4}" r="1" fill="${INK}"/><circle cx="52" cy="${hy + 4}" r="1" fill="${INK}"/>`
+    : `<ellipse class="muzzle" cx="50" cy="${hy + 5}" rx="6.5" ry="4.5" ${part(s.muzzle)}/><circle cx="47.8" cy="${hy + 4.5}" r="0.9" fill="${INK}"/><circle cx="52.2" cy="${hy + 4.5}" r="0.9" fill="${INK}"/>`;
   const extras =
     (s.ring ? `<path d="M47.5 ${hy + 8} a2.6 2.6 0 0 0 5 0" fill="none" stroke="#ffb23e" stroke-width="1.6" stroke-linecap="round"/>` : "") +
-    (s.beard ? `<path d="M47 ${hy + 9} q3 7 6 0 z" fill="${s.muzzle}" ${o}/>` : "") +
-    (s.tongue ? `<path class="tongue" d="M49 ${hy + 8} q1.5 5 3 0 z" fill="#f47c8e" ${o} stroke-width="1"/>` : "");
-  const patch = marking === "patch" ? `<path d="M59 ${hy - 4} q-4 -8 -10 -6 q1 7 6 8 z" fill="${mark}"/>` : "";
+    (s.beard ? `<path d="M47 ${hy + 9} q3 7 6 0 z" ${part(s.muzzle)}/>` : "") +
+    (s.tongue ? `<path class="tongue" d="M49 ${hy + 8} q1.5 5 3 0 z" ${part("#f47c8e", 0.5)}/>` : "");
+  const patch = marking === "patch" ? `<path d="M59 ${hy - 4} q-4 -8 -10 -6 q1 7 6 8 z" fill="shade(${mark})"/>` : "";
   // Worn round the neck (drawn under the muzzle) or on the head (drawn over it).
   const neck = {
-    bell: `<path d="M42.5 ${hy + 7.5} q7.5 5 15 0" fill="none" stroke="#e2522f" stroke-width="2.4" stroke-linecap="round"/><circle cx="50" cy="${hy + 12.5}" r="2.7" fill="#ffb23e" ${o} stroke-width="1.2"/>`,
-    bandana: `<path d="M42 ${hy + 7} q8 5 16 0 l-8 10 z" fill="#4a2466" ${o}/>`,
+    bell: `<path d="M42.5 ${hy + 7.5} q7.5 5 15 0" fill="none" stroke="#e2522f" stroke-width="2.4" stroke-linecap="round"/><circle cx="50" cy="${hy + 12.5}" r="2.7" ${part("#ffb23e", 0.6)}/>`,
+    bandana: `<path d="M42 ${hy + 7} q8 5 16 0 l-8 10 z" ${part("#4a2466")}/>`,
   }[wear] || "";
-  const petals = [0, 72, 144, 216, 288].map((d) => `<circle cx="${58.5 + 2.7 * Math.cos((d * Math.PI) / 180)}" cy="${hy - 8 + 2.7 * Math.sin((d * Math.PI) / 180)}" r="2" fill="#fff4e2" ${o} stroke-width="0.9"/>`).join("");
+  const petals = [0, 72, 144, 216, 288].map((d) => `<circle cx="${58.5 + 2.7 * Math.cos((d * Math.PI) / 180)}" cy="${hy - 8 + 2.7 * Math.sin((d * Math.PI) / 180)}" r="2" ${part("#fff4e2", 0.45)}/>`).join("");
   const worn = {
-    bow: `<path d="M50 ${hy - 10.5} l-6.5 -4 v8 z M50 ${hy - 10.5} l6.5 -4 v8 z" fill="#e2522f" ${o} stroke-width="1.2"/><circle cx="50" cy="${hy - 10.5}" r="1.9" fill="#ffb23e" ${o} stroke-width="1"/>`,
-    flower: `${petals}<circle cx="58.5" cy="${hy - 8}" r="1.7" fill="#ffb23e" ${o} stroke-width="0.9"/>`,
-    tag: `<rect x="36.2" y="${hy - 2.5}" width="4.4" height="5.6" rx="1.2" fill="#ffb23e" ${o} stroke-width="1.1"/>`,
+    bow: `<path d="M50 ${hy - 10.5} l-6.5 -4 v8 z M50 ${hy - 10.5} l6.5 -4 v8 z" ${part("#e2522f", 0.6)}/><circle cx="50" cy="${hy - 10.5}" r="1.9" ${part("#ffb23e", 0.5)}/>`,
+    flower: `${petals}<circle cx="58.5" cy="${hy - 8}" r="1.7" ${part("#ffb23e", 0.45)}/>`,
+    tag: `<rect x="36.2" y="${hy - 2.5}" width="4.4" height="5.6" rx="1.2" ${part("#ffb23e", 0.55)}/>`,
   }[wear] || "";
-  const wool = woollens(kind, skin, hy, o);
+  const wool = woollens(kind, skin, hy);
   const eye = (x) =>
-    `<g class="eye"><circle cx="${x}" cy="${hy - 1.5}" r="2.6" fill="#fff" ${o} stroke-width="1"/><circle class="pupil" cx="${x}" cy="${hy - 1.5}" r="1.5" fill="${INK}"/></g>`;
+    `<g class="eye"><circle cx="${x}" cy="${hy - 1.5}" r="2.6" ${part("#fff", 0.5)}/><circle class="pupil" cx="${x}" cy="${hy - 1.5}" r="1.5" fill="${INK}"/></g>`;
 
-  return `<svg xmlns="${NS}" viewBox="0 0 64 56" width="64" height="56" aria-hidden="true">
+  return shaded(`<svg xmlns="${NS}" viewBox="0 0 64 56" width="64" height="56" aria-hidden="true">
     <defs><clipPath id="b-${kind}"><ellipse cx="30" cy="${by}" rx="19.5" ry="13.5"/></clipPath></defs>
     <g class="spray">${SPRAY}</g>
     <g class="whole">
@@ -211,8 +217,8 @@ export function draw(kind, skin = "0-plain-nothing") {
       ${leg(21, "l1", s.legs)}${leg(42, "l2", s.legs)}
       <g class="head">
         ${mane}${ears}${horns}
-        <circle cx="50" cy="${hy}" r="10.5" fill="${s.head}" ${o}/>
-        ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="${s.spots}"/>` : ""}
+        <circle cx="50" cy="${hy}" r="10.5" ${part(s.head)}/>
+        ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${eye(46)}${eye(54)}
         <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"}">${worn}</g>${wool.hat}
@@ -220,35 +226,34 @@ export function draw(kind, skin = "0-plain-nothing") {
       </g>
     </g>
 
-  </svg>`;
+  </svg>`);
 }
 
 // The rancher, on a 48×64 frame, facing right, boots on y=62.
 function drawRancher() {
-  const o = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
   const leg = (x, cls, fill) =>
-    `<g class="leg ${cls}"><rect x="${x}" y="43" width="6.5" height="19" rx="3.2" fill="${fill}" ${o}/><path d="M${x} 57.5 h6.5 v1.3 a3.2 3.2 0 0 1 -6.5 0 z" fill="#5b3216" ${o}/></g>`;
-  return `<svg xmlns="${NS}" viewBox="0 0 48 64" width="48" height="64" aria-hidden="true">
+    `<g class="leg ${cls}"><rect x="${x}" y="43" width="6.5" height="19" rx="3.2" ${part(fill)}/><path d="M${x} 57.5 h6.5 v1.3 a3.2 3.2 0 0 1 -6.5 0 z" ${part("#5b3216")}/></g>`;
+  return shaded(`<svg xmlns="${NS}" viewBox="0 0 48 64" width="48" height="64" aria-hidden="true">
     <g class="whole">
       ${leg(15.5, "l2", "#34507c")}${leg(25, "l1", "#3f5c8a")}
-      <g class="arm back"><rect x="11" y="27" width="5.5" height="15" rx="2.7" fill="#b83a24" ${o}/><circle cx="13.7" cy="42" r="2.7" fill="#f2c79b" ${o}/></g>
-      <rect x="13" y="25" width="22" height="23" rx="7.5" fill="#d8432a" ${o}/>
-      <path d="M17.5 31 h13 v17 h-13 z" fill="#3f5c8a" ${o}/><path d="M18.5 31 l-2 -5.5 M29.5 31 l2 -5.5" fill="none" stroke="#3f5c8a" stroke-width="2.6" stroke-linecap="round"/>
+      <g class="arm back"><rect x="11" y="27" width="5.5" height="15" rx="2.7" ${part("#b83a24")}/><circle cx="13.7" cy="42" r="2.7" ${part("#f2c79b")}/></g>
+      <rect x="13" y="25" width="22" height="23" rx="7.5" ${part("#d8432a")}/>
+      <path d="M17.5 31 h13 v17 h-13 z" ${part("#3f5c8a")}/><path d="M18.5 31 l-2 -5.5 M29.5 31 l2 -5.5" fill="none" stroke="#3f5c8a" stroke-width="2.6" stroke-linecap="round"/>
       <circle cx="19.6" cy="33" r="1" fill="#ffb23e"/><circle cx="28.4" cy="33" r="1" fill="#ffb23e"/>
-      <g class="arm front"><rect x="30.5" y="11" width="5.5" height="18" rx="2.7" fill="#d8432a" ${o}/><circle cx="33.2" cy="11" r="3" fill="#f2c79b" ${o}/></g>
+      <g class="arm front"><rect x="30.5" y="11" width="5.5" height="18" rx="2.7" ${part("#d8432a")}/><circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/></g>
       <g class="head">
-        <circle cx="25" cy="17" r="9.5" fill="#f2c79b" ${o}/>
+        <circle cx="25" cy="17" r="9.5" ${part("#f2c79b")}/>
         <circle cx="19.5" cy="20" r="1.9" fill="#ff8fa3" opacity="0.55"/><circle cx="31.5" cy="20" r="1.9" fill="#ff8fa3" opacity="0.55"/>
         <g class="eye"><circle cx="23" cy="16.5" r="1.5" fill="${INK}"/><circle cx="29.5" cy="16.5" r="1.5" fill="${INK}"/></g>
-        <path class="brow" d="M20.5 13.2 l4 1.6 M32 13.2 l-4 1.6" fill="none" ${o} stroke-width="1.4"/>
-        <path d="M20.5 21.5 q3 -2.4 5.7 0 q2.8 -2.4 5.8 0 q-3 3 -5.8 0.6 q-2.7 2.4 -5.7 -0.6 z" fill="#8a5433" ${o} stroke-width="1.1"/>
-        <path class="sweat" d="M37 14 q2.4 3.6 0 5 q-2.4 -1.4 0 -5 z" fill="#9fd8ff" ${o} stroke-width="0.9"/>
-        <ellipse cx="25" cy="10" rx="15.5" ry="3.6" fill="#b97b40" ${o}/>
-        <path d="M16 10 q-0.5 -10.5 9 -10.5 q9.5 0 9 10.5 z" fill="#d19455" ${o}/>
+        <path class="brow" d="M20.5 13.2 l4 1.6 M32 13.2 l-4 1.6" ${line()}/>
+        <path d="M20.5 21.5 q3 -2.4 5.7 0 q2.8 -2.4 5.8 0 q-3 3 -5.8 0.6 q-2.7 2.4 -5.7 -0.6 z" ${part("#8a5433", 0.55)}/>
+        <path class="sweat" d="M37 14 q2.4 3.6 0 5 q-2.4 -1.4 0 -5 z" ${part("#9fd8ff", 0.45)}/>
+        <ellipse cx="25" cy="10" rx="15.5" ry="3.6" ${part("#b97b40")}/>
+        <path d="M16 10 q-0.5 -10.5 9 -10.5 q9.5 0 9 10.5 z" ${part("#d19455")}/>
         <path d="M16.2 7.6 q8.8 2.6 17.6 0" fill="none" stroke="#6b2647" stroke-width="2.2"/>
       </g>
     </g>
-  </svg>`;
+  </svg>`);
 }
 
 const rand = (a, b) => a + Math.random() * (b - a);
