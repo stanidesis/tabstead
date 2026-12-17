@@ -61,7 +61,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 
 ### Search engines
 
-Type the start of an engine's name, press `Tab`, and type your query. Or use its keyword: `eb vintage lamp`. Twelve engines are set up, and you can add your own in Settings.
+Type the start of an engine's name, press `Tab`, and type your query. Or use its keyword: `eb vintage lamp`. Twelve engines are set up. To add another, search for something on the site, copy the address, and paste it into **Add search engine…** in Open / Find. TabStead finds where your search goes in the address and drops the rest, reads the site's name from its page, and suggests a shortcut. You can type another shortcut, or a shortcut and then a name. Settings has the full list to edit.
 
 <img src="docs/screenshots/find-engine.gif" alt="Typing “eba”, pressing Tab, then searching eBay for “vintage lamp”" width="620" />
 

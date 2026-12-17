@@ -491,3 +491,38 @@ test("a new window goes on the screen it was asked for from", () => {
   assert.ok(placeWindow({ left: -1920, top: 0, width: 1920, height: 1080 }).left < 0, "a screen to the left of the main one");
   assert.deepEqual(placeWindow(null), {});
 });
+
+test("a search engine from the address of a search", async () => {
+  const { engineChoices, readPage, readOpenSearch, suggestKeyword } = await import("../extension/lib/engines.js");
+  const first = (u) => engineChoices(u)[0]?.url;
+  assert.equal(first("https://www.ebay.com/sch/i.html?_from=R40&_trksid=p2380057&_nkw=vintage+lamp&_sacat=0"), "https://www.ebay.com/sch/i.html?_nkw=%s");
+  assert.equal(first("https://www.google.com/search?q=rust+traits&oq=rust+traits&sourceid=chrome&ie=UTF-8"), "https://www.google.com/search?q=%s");
+  assert.equal(first("www.amazon.com/s?k=desk+lamp&crid=2X9&ref=nb_sb_noss"), "https://www.amazon.com/s?k=%s");
+  assert.equal(first("https://www.google.com/maps/search/coffee+near+me/@40.7,-74,13z"), "https://www.google.com/maps/search/%s");
+  assert.equal(first("https://unsplash.com/s/photos/mountain-lake"), "https://unsplash.com/s/photos/%s");
+  assert.equal(first("https://example.com/find?term=%s"), "https://example.com/find?term=%s");
+  const ebay = engineChoices("https://www.ebay.com/sch/i.html?_nkw=lamp&_sacat=0");
+  assert.deepEqual(ebay.at(-1), { url: "https://www.ebay.com/sch/i.html?_nkw=%s&_sacat=0", query: "lamp", kept: true, sure: true }, "or with the rest kept");
+  assert.deepEqual(engineChoices("news.ycombinator.com"), []);
+  assert.deepEqual(engineChoices("just some words"), []);
+
+  assert.equal(readPage("<title>vintage lamp | eBay</title>", "https://www.ebay.com/sch").name, "eBay");
+  assert.equal(readPage(`<meta content="Etsy" property="og:site_name"><title>Mugs - Etsy UK</title>`, "https://www.etsy.com/").name, "Etsy");
+  assert.equal(readPage("<title>Results &amp; more | Corner Shop</title>", "http://127.0.0.1:9/find").name, "Corner Shop");
+  assert.equal(readPage("", "https://www.bandcamp.com/search").name, "Bandcamp");
+  assert.equal(readPage(`<link rel="search" type="application/opensearchdescription+xml" href="/osd.xml" title="GitHub">`, "https://github.com/x").openSearch, "https://github.com/osd.xml");
+  assert.deepEqual(readOpenSearch(`<ShortName>GitHub</ShortName><Url type="text/html" template="https://github.com/search?q={searchTerms}&amp;ref=opensearch&amp;l={language?}"/>`), { name: "GitHub", url: "https://github.com/search?q=%s" });
+
+  const taken = ["g", "eb", "yt", "gh"];
+  assert.deepEqual(["Brave Search", "eBay", "YouTube", "Etsy", "DuckDuckGo"].map((n) => suggestKeyword(n, taken)), ["bs", "eba", "yo", "et", "ddg"]);
+});
+
+test("a search engine's name, when the page won't say", async () => {
+  const { readPage } = await import("../extension/lib/engines.js");
+  const name = (title, url) => readPage(`<title>${title}</title>`, url).name;
+  assert.equal(name("lamp at DuckDuckGo", "https://duckduckgo.com/?q=lamp"), "DuckDuckGo");
+  assert.equal(readPage(`<meta name="apple-mobile-web-app-title" content="lamp">`, "https://duckduckgo.com/?q=lamp", "lamp").name, "Duckduckgo", "not the query");
+  assert.equal(name("Just a moment...", "https://www.discogs.com/search/?q=x"), "Discogs");
+  assert.equal(name("etsy.com", "https://www.etsy.com/search?q=x"), "Etsy");
+  assert.equal(name("Internet Archive: Digital Library of Free &amp; Borrowable Texts, Movies, Music &amp; Wayback Machine", "https://archive.org/search?query=x"), "Internet Archive");
+});

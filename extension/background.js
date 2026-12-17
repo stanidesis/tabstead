@@ -14,6 +14,7 @@ import { syncNames } from "./lib/namer.js";
 import { SETTINGS_ID, looksLikeUrl, pageKey, placeWindow, savableUrl } from "./lib/model.js";
 import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
 import { readWorkona } from "./lib/workona.js";
+import { DEFAULT_ENGINES, engineChoices, readOpenSearch, readPage, siteLabel } from "./lib/engines.js";
 
 const RECENT_DAYS = 30; // how far back Open/Find looks for pages you closed
 const PALETTE = { width: 760, height: 560 };
@@ -242,6 +243,18 @@ function createWindow(screen, from, options = {}) {
   return chrome.windows.create({ focused: true, ...options, ...at }).catch(() => chrome.windows.create({ focused: true, ...options }));
 }
 
+// A page's text, or "" if it doesn't come within a few seconds. Without
+// cookies: it is only read for the site's name.
+async function fetchText(url) {
+  try {
+    const res = await fetch(url, { credentials: "omit", redirect: "follow", signal: AbortSignal.timeout(6000) });
+    if (!res.ok || !/html|xml/i.test(res.headers.get("content-type") || "")) return "";
+    return (await res.text()).slice(0, 400_000);
+  } catch {
+    return "";
+  }
+}
+
 async function normalWindow(windowId) {
   if (windowId == null) return null;
   const win = await chrome.windows.get(windowId, { populate: true }).catch(() => null);
@@ -459,6 +472,33 @@ const api = {
     store.locked(async () => {
       const from = await normalWindow((await chrome.tabs.get(tabId)).windowId);
       return ws.moveTabOut(tabId, (options) => createWindow(screen, from, options));
+    }),
+
+  // For a new search engine: the site's name, from the page pasted or else
+  // its home page, and the address its own OpenSearch description gives.
+  async lookupEngine({ url }) {
+    let raw = url.trim().replace(/\{searchTerms\}|%s/g, "search");
+    if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+    const page = new URL(raw);
+    let found = readPage(await fetchText(page.href), page.href, engineChoices(url)[0]?.query);
+    const bare = found.name.toLowerCase() === siteLabel(page.hostname);
+    if (bare && !found.openSearch && page.pathname !== "/") found = readPage(await fetchText(page.origin + "/"), page.origin + "/");
+    const open = found.openSearch ? readOpenSearch(await fetchText(found.openSearch)) : { name: "", url: "" };
+    return { name: open.name || found.name, url: open.url };
+  },
+
+  addEngine: ({ name, keyword, url }) =>
+    store.locked(async () => {
+      const rec = await store.getSettingsRec();
+      const engines = rec.data.engines || DEFAULT_ENGINES;
+      name = (name || "").trim();
+      keyword = (keyword || "").trim();
+      if (!name || !url?.includes("%s")) throw new Error("That engine needs a name and an address with %s in it.");
+      const same = engines.find((e) => e.keyword && e.keyword.toLowerCase() === keyword.toLowerCase());
+      if (keyword && same) throw new Error(`“${keyword}” is already ${same.name}'s shortcut.`);
+      const engine = { id: "e_" + Math.random().toString(36).slice(2, 10), name, keyword, url };
+      await store.saveRec({ ...rec, id: SETTINGS_ID, kind: "settings", deleted: false, data: { ...rec.data, engines: [...engines, engine] } });
+      return engine;
     }),
 
   // Every bookmark, with the folder it is in.

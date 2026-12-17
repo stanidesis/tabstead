@@ -4,6 +4,7 @@
 import { ago, favicon, h, send } from "./dom.js";
 import { asUrl, bareUrl, engineUrl, foundByUrl, isExact, keywordQuery, matchEngines, onlyByAbout, rank, scoreItem, snippet } from "../lib/search.js";
 import { pageKey, splitSide } from "../lib/model.js";
+import { engineChoices, hostName, suggestKeyword } from "../lib/engines.js";
 import { emojiChoices, emojiName, loadEmojiNames, nextCell } from "./emoji.js";
 
 const STRONG = 95; // a workspace/tab match this good outranks engine suggestions
@@ -110,6 +111,8 @@ const TASKS = {
   // For the workspace you are in.
   icon: { kind: "task", verb: "icon", title: "Set icon", also: ["Update icon", "Change icon", "Set emoji", "Workspace icon"] },
   rename: { kind: "task", verb: "rename", title: "Rename workspace", also: ["Change name"] },
+  // Paste the address of a search you did; the rest is worked out (lib/engines.js).
+  engine: { kind: "task", verb: "engine", drawn: "search-icon", title: "Add search engine…", also: ["New search engine", "Search engine", "Add engine"], subtitle: "Paste the address of a search you did, and TabStead works out the rest" },
   keep: { kind: "task", verb: "keep", title: "Save workspace", also: ["Save window", "Keep workspace", "Name workspace"], subtitle: "Name this window's workspace and put it in a section" },
 };
 const here = () => data.workspaces.find((w) => w.id === data.currentWorkspace) || null;
@@ -135,7 +138,59 @@ const taskItems = () => [
         { ...TASKS.rename, subtitle: `Give “${here().name}” another name` },
       ]
     : []),
+  TASKS.engine,
 ];
+
+// What the site says about itself, for each address pasted: { name, url }
+// once it is in. See lookupEngine in background.js.
+const lookups = new Map();
+function lookup(text) {
+  if (!lookups.has(text)) {
+    const entry = { done: null };
+    entry.promise = send("lookupEngine", { url: text }).then(
+      (r) => (entry.done = r),
+      () => (entry.done = { name: "", url: "" })
+    );
+    lookups.set(text, entry);
+  }
+  return lookups.get(text).promise;
+}
+const shownUrl = (url) => url.replace(/^https?:\/\/(www\.)?/i, "");
+const sameEngine = (url) => (data.settings.engines || []).find((e) => e.url === url);
+const keywordOwner = (word) => word && (data.settings.engines || []).find((e) => e.keyword && e.keyword.toLowerCase() === word.toLowerCase());
+
+function engineRows(text) {
+  if (!task.pick) {
+    const site = lookups.get(text)?.done?.url;
+    const choices = engineChoices(text);
+    // The site's own description of its search, when it has one: first if
+    // nothing in the address looks like a query.
+    if (site && !choices.some((c) => c.url === site)) choices[choices.length ? "push" : "unshift"]({ url: site, query: "", site: true });
+    return choices.map((c) => ({
+      kind: "pick-engine",
+      choice: c,
+      url: new URL(c.url).origin + "/",
+      title: shownUrl(c.url),
+      subtitle: [sameEngine(c.url) ? `Already added, as ${sameEngine(c.url).name}` : "", c.site ? "How the site itself says to search it" : c.query ? `“${c.query}” is where your search goes${c.kept ? ", the rest stays" : ""}` : "Your search goes where %s is"].filter(Boolean).join(" · "),
+    }));
+  }
+  const [word = "", ...rest] = text.split(/\s+/);
+  const name = rest.join(" ") || task.pick.name;
+  if (sameEngine(task.pick.url) || keywordOwner(word)) return []; // engineNote says why
+  return [{ kind: "do-engine", name, keyword: word, url: new URL(task.pick.url).origin + "/", engineUrl: task.pick.url, title: `Add ${name}`, subtitle: word ? `Type ${word} and a space, then your search · ${shownUrl(task.pick.url)}` : `No shortcut: type its name and press Tab · ${shownUrl(task.pick.url)}` }];
+}
+
+// Why there is nothing to choose while adding an engine.
+function engineNote(text) {
+  if (!task.pick) {
+    if (lookups.get(text) && !lookups.get(text).done) return "Looking at the site…";
+    return text ? "That isn't the address of a search. Search for something there, then copy the address." : "Paste the address of a search you did on the site";
+  }
+  if (sameEngine(task.pick.url)) return `Already added, as ${sameEngine(task.pick.url).name}`;
+  const word = text.split(/\s+/)[0];
+  return `“${word}” is already ${keywordOwner(word).name}'s shortcut: type another`;
+}
+
 
 // Whatever is archived is kept out of the way: one row at the very end says
 // how many archived results there are, and choosing it lists them below it.
@@ -149,6 +204,7 @@ function tuckArchived(list) {
 
 function computeTask(text) {
   const exact = (list) => list.some((i) => i.title.trim().toLowerCase() === text.toLowerCase());
+  if (task.verb === "engine") return engineRows(text);
   if (task.verb === "keep") {
     // What is typed is the name; the list is where it goes.
     const name = text || unsavedHere()?.name || "";
@@ -350,9 +406,13 @@ function render() {
   items = compute();
   selected = selected === null ? firstPick() : Math.min(selected, Math.max(0, items.length - 1));
   chip.hidden = !engine && !task;
-  chip.textContent = task ? [task.verb === "icon" && here()?.icon ? "Update icon" : TASKS[task.verb].title, task.verb === "icon" || task.verb === "rename" ? here()?.name : task.ws?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
+  chip.textContent = task ? [task.verb === "icon" && here()?.icon ? "Update icon" : TASKS[task.verb].title.replace(/…$/, ""), task.verb === "icon" || task.verb === "rename" ? here()?.name : task.ws?.name || task.pick?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
   input.placeholder = task
-    ? task.verb === "icon"
+    ? task.verb === "engine"
+      ? task.pick
+        ? "Shortcut, then a name if you like"
+        : "Paste the address of a search you did there"
+      : task.verb === "icon"
       ? "Search, or paste an emoji"
       : task.verb === "rename"
       ? "New name"
@@ -373,7 +433,7 @@ function render() {
 
   changed({ active: !!engine || !!task || !!input.value.trim() });
   if (!items.length) {
-    results.replaceChildren(h("div", { class: "none" }, task ? (task.verb === "icon" ? "No icon by that name. You can paste any emoji." : task.verb === "rename" ? "Type the new name. An emoji in front of it becomes the icon." : task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
+    results.replaceChildren(h("div", { class: "none" }, task ? (task.verb === "engine" ? engineNote(input.value.trim()) : task.verb === "icon" ? "No icon by that name. You can paste any emoji." : task.verb === "rename" ? "Type the new name. An emoji in front of it becomes the icon." : task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
   } else {
     const rows = items.map((item, i) =>
         item.kind === "do-icon" && item.icon ? null : h(
@@ -404,7 +464,7 @@ function render() {
   }
   hints.replaceChildren(
     ...(task
-      ? [h("span", { class: "does" }, task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
+      ? [h("span", { class: "does" }, task.verb === "engine" ? (task.pick ? "↵ add it" : "↵ your search goes there") : task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
       ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), engine.local ? h("span", {}, `${MOD}C copy link`) : null, h("span", {}, "⌫ back")].filter(Boolean)
       : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, `${MOD}C copy link`), h("span", {}, "⇥ look inside a workspace, search engine or bookmarks"), h("span", {}, "esc close")])
@@ -475,9 +535,33 @@ async function run(item, newWindow = false) {
     if (fresh) task.where = { label: "" }; // it has no tab groups to choose from
     input.value = task.verb === "rename" ? here().name : "";
     if (task.verb === "rename") input.select();
+    if (task.verb === "engine") {
+      // On a page of results already: that is likely the search to add.
+      const url = data.currentTab?.url || "";
+      if (engineChoices(url).some((c) => c.sure && c.query)) {
+        input.value = url;
+        input.select();
+        lookup(url).then(() => task?.verb === "engine" && !task.pick && render());
+      }
+    }
     if (task.verb === "icon") loadEmojiNames().then(() => task?.verb === "icon" && render());
     selected = null;
     results.scrollTop = 0; // a new list starts at its top
+    return render();
+  }
+  if (item.kind === "pick-engine") {
+    // Then its name and shortcut, which the site's own page suggests.
+    const source = input.value.trim();
+    results.replaceChildren(h("div", { class: "none" }, "Looking up its name…"));
+    const info = await lookup(source);
+    if (task?.verb !== "engine" || task.pick || input.value.trim() !== source) return;
+    const name = info.name || hostName(new URL(item.choice.url).hostname);
+    const keyword = suggestKeyword(name, (data.settings.engines || []).map((e) => e.keyword));
+    task = { ...task, pick: { url: item.choice.url, name, keyword, source } };
+    input.value = keyword;
+    input.select();
+    selected = null;
+    results.scrollTop = 0;
     return render();
   }
   if (item.kind === "pick-section" && task.verb === "move") {
@@ -494,6 +578,13 @@ async function run(item, newWindow = false) {
       await send("saveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, groupName: item.groupName, groupId: item.groupId });
     }
     if (item.kind === "move-out") await send("moveTabOut", { tabId: data.currentTab.tabId, screen: thisScreen() });
+    if (item.kind === "do-engine") {
+      const added = await send("addEngine", { name: item.name, keyword: item.keyword, url: item.engineUrl });
+      data.settings.engines = [...(data.settings.engines || []), added];
+      task = null;
+      toast(`Added ${added.name}`, added.keyword ? `Type ${added.keyword} and a space to search it` : "");
+      return enterEngine(added); // ready for a first search
+    }
     if (item.kind === "do-rename") await send("renameWorkspace", { wsId: data.currentWorkspace, name: item.name });
     if (item.kind === "do-icon") await send("setWorkspaceIcon", { wsId: data.currentWorkspace, icon: item.icon });
     if (item.kind === "pick-keep") await send("saveWorkspace", { wsId: data.currentWorkspace, name: item.name, sectionId: item.sectionId });
@@ -519,7 +610,14 @@ async function run(item, newWindow = false) {
   done(item);
 }
 
+let lookTimer = null;
 input.addEventListener("input", () => {
+  // A pasted address: see what the site says about itself while you choose.
+  if (task?.verb === "engine" && !task.pick) {
+    clearTimeout(lookTimer);
+    const text = input.value.trim();
+    if (engineChoices(text).length || /^\S+\.\S+$/.test(text)) lookTimer = setTimeout(() => lookup(text).then(() => input.value.trim() === text && task?.verb === "engine" && !task.pick && render()), 300);
+  }
   if (!input.value.trim()) showArchived = false; // a new search starts with them tucked away
   selected = null;
   results.scrollTop = 0; // a new list starts at its top
@@ -595,7 +693,10 @@ input.addEventListener("keydown", (e) => {
   } else if (e.key === "Backspace" && (engine || task) && !input.value) {
     e.preventDefault();
     // One step back: from the section to the workspace, then out.
-    if (task?.where) task = { ...task, where: null, ws: task.ws.fresh ? null : task.ws };
+    if (task?.pick) {
+      input.value = task.pick.source; // the address again, to pick another place
+      task = { ...task, pick: null };
+    } else if (task?.where) task = { ...task, where: null, ws: task.ws.fresh ? null : task.ws };
     else if (task?.ws) task = { ...task, ws: null };
     else task = engine = null;
     selected = null;

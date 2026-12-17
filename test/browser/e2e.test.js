@@ -21,6 +21,8 @@ function startSite() {
       hits.push(name);
       res.writeHead(200, { "content-type": "text/html" });
       const html = `<!doctype html><title>Page ${name}</title><h1>${name}</h1>`;
+      // A shop's search results, for adding it as a search engine.
+      if (name === "find") return res.end(`<!doctype html><title>Results &amp; more | Corner Shop</title><h1>found</h1>`);
       // A "hop" page sends the browser on at once, the way sign-in checks do.
       if (name.startsWith("hop")) return res.end(`<!doctype html><title>Hop</title><script>location.replace("/heavy-after-${name}")</script>`);
       // A "stuck" page never finishes arriving.
@@ -1011,6 +1013,53 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.equal((await b.state()).bindings[out], made, "the saved workspace keeps its window");
     for (const id of [again, out]) await b.evaluate((id) => chrome.windows.remove(id), id);
     await b.call("deleteWorkspace", { wsId: made });
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("Add search engine: paste the address of a search, and the rest is worked out", async () => {
+    const engines = async () => (await b.evaluate(() => self.tabstead.store.getSettings())).engines;
+    const pasted = site.page("find") + "?ref=nav&q=table+lamp&page=2&sort=new";
+    const page = await finder();
+    await choose(page, "add search", "Add search engine");
+    await page.locator(".none", { hasText: "Paste the address" }).waitFor();
+    await page.locator("#query").fill(pasted);
+    const top = page.locator(".item.selected");
+    await top.locator(".title", { hasText: "127.0.0.1" }).waitFor();
+    assert.equal(await top.locator(".title").innerText(), site.page("find").replace("http://", "") + "?q=%s", "only the query is kept");
+    assert.match(await top.locator(".subtitle").innerText(), /“table lamp” is where your search goes/);
+    assert.match(await page.locator(".item").last().locator(".subtitle").innerText(), /the rest stays/, "or with the rest of the address");
+    if (process.env.SHOT_ENGINE) await page.screenshot({ path: process.env.SHOT_ENGINE });
+    await page.keyboard.press("Enter");
+    // Its name from the page, and a shortcut nobody uses yet.
+    await page.locator("#chip", { hasText: "Add search engine › Corner Shop" }).waitFor();
+    assert.equal(await page.locator("#query").inputValue(), "cs");
+    // ⌫ on an emptied box goes back to the address.
+    await page.locator("#query").fill("");
+    await page.keyboard.press("Backspace");
+    assert.equal(await page.locator("#query").inputValue(), pasted);
+    await page.keyboard.press("Enter");
+    await page.locator("#chip", { hasText: "Corner Shop" }).waitFor();
+    // A shortcut that is taken can't be had; a name after it renames.
+    await page.locator("#query").fill("g");
+    await page.locator(".none", { hasText: "“g” is already Google's shortcut" }).waitFor();
+    await page.locator("#query").fill("cs Corner Lamps");
+    await page.locator(".item.selected", { hasText: "Add Corner Lamps" }).waitFor();
+    await page.keyboard.press("Enter");
+    // Added, and ready for a first search.
+    await page.locator("#chip", { hasText: "Corner Lamps" }).waitFor();
+    const added = (await engines()).at(-1);
+    assert.deepEqual([added.name, added.keyword, added.url], ["Corner Lamps", "cs", site.page("find") + "?q=%s"]);
+    assert.equal(await page.locator("#query").getAttribute("placeholder").then(() => page.locator(".toast").innerText()), "Added Corner Lamps\nType cs and a space to search it");
+    await page.close();
+
+    // The same search again is already there.
+    const again = await finder();
+    await choose(again, "add search engine", "Add search engine");
+    await again.locator("#query").fill(site.page("find") + "?q=desk");
+    await again.locator(".item.selected .subtitle", { hasText: "Already added, as Corner Lamps" }).waitFor();
+    await again.keyboard.press("Enter");
+    await again.locator(".none", { hasText: "Already added, as Corner Lamps" }).waitFor();
+    await again.close();
     assert.deepEqual(errors, []);
   });
 
