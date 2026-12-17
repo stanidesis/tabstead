@@ -29,7 +29,7 @@ A window holds one workspace, and switching swaps the window's tabs. The side pa
 
 ### Unsaved windows
 
-Any window you just start browsing in is kept too, as an unsaved workspace with a made-up name (its title reads like "🍎 Unsaved · Mossy Orchard" if you use the [window name helper](#install-the-extension)). Quit the browser and it is still there next time. Close its window yourself and it is thrown away. **Save workspace**, here or in Open / Find, gives it a name and a section. Unsaved workspaces stay on this browser and aren't synced.
+Any window you just start browsing in is kept too, as an unsaved workspace with a made-up name (its title reads like "🍎 Unsaved · Mossy Orchard" if you use the [window name helper](#install-the-extension)). Quit the browser and it is still there next time. Close its window yourself and it is thrown away. **Save workspace**, here or in Open / Find, or **Save** on the new tab page, gives it a name and a section. Unsaved workspaces stay on this browser and aren't synced.
 
 <p>
   <img src="docs/screenshots/unsaved.png" alt="The side panel in an unsaved window, offering to save it" width="340" />
@@ -119,6 +119,8 @@ Awake tabs whose page is one of your saved links, in any workspace that isn't ar
 ### New tab page
 
 The finder, your recent workspaces, and a farm under a sky that follows the real one: the sun where it is for you, dusk and dawn, stars, and the moon in its current phase. Your place is guessed from the computer's time zone; nothing is looked up.
+
+`Tab` from the empty search box goes to the workspace cards. An unsaved one has a dashed border and a **Save** button, which asks for a name and a section right there.
 
 The animals walk along the search box and the cards, graze, nap, and look at you. Pick one up and drop it somewhere. Double-click one for a young one of its kind, which grows up. Each wears one of 120 skins. **Hide animals** in the corner sends them away.
 

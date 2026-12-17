@@ -19,6 +19,7 @@ const input = document.getElementById("query");
 const MAX_CARDS = 8;
 
 let windowId = null;
+let reloadFinder = async () => null; // set once the finder is there; returns its data
 let left = false; // this tab is on its way to another page
 
 // ---- the scene ---------------------------------------------------------------
@@ -521,7 +522,16 @@ const stillPage = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+let shown = null; // what the cards were last drawn from
+let saving = null; // the unsaved workspace whose card is a form just now
+
 function drawGrid(data) {
+  shown = data;
+  if (saving && !data.workspaces.some((w) => w.id === saving && w.unsaved)) saving = null;
+  // Not while you are typing a name; the cards catch up when you are done.
+  if (saving && grid.querySelector("form")) return;
+  // The cards are made anew: what had the focus gets it back.
+  const had = document.activeElement?.closest("#grid .cell") && { ws: document.activeElement.closest(".cell").dataset.ws, save: document.activeElement.matches(".save") };
   const list = data.workspaces
     .filter((w) => !w.archived)
     .sort((a, b) => b.recent - a.recent || a.name.localeCompare(b.name))
@@ -534,8 +544,9 @@ function drawGrid(data) {
     ...list.map((w) => {
       const here = w.id === data.currentWorkspace;
       const links = w.links.reduce((n, g) => n + g.items.length, 0);
-      const info = [w.open ? `${plural(w.tabCount, "tab")} open` : plural(w.tabCount, "tab"), links ? plural(links, "saved link") : null].filter(Boolean).join(" · ");
-      return h(
+      if (w.id === saving) return saveForm(w, data.sections);
+      const info = [w.unsaved ? "Not saved" : null, w.open ? `${plural(w.tabCount, "tab")} open` : plural(w.tabCount, "tab"), links ? plural(links, "saved link") : null].filter(Boolean).join(" · ");
+      const card = h(
         "button",
         {
           class: `card${w.open ? " open" : ""}${here ? " here" : ""}`,
@@ -548,9 +559,56 @@ function drawGrid(data) {
         },
         h("span", { class: "name" }, w.icon ? h("span", { class: "icon" }, w.icon) : null, h("span", { class: "ellipsis" }, w.name)),
         h("span", { class: "info ellipsis" }, info),
-        h("span", { class: "where" }, here ? "Open in this window" : w.open ? "Open in another window" : w.section || "Closed")
+        // Shorter on an unsaved one, to leave room for its button.
+        h("span", { class: "where" }, w.unsaved ? (here ? "This window" : w.open ? "Another window" : "Closed") : here ? "Open in this window" : w.open ? "Open in another window" : w.section || "Closed")
+      );
+      return h(
+        "div",
+        { class: `cell${w.unsaved ? " unsaved" : ""}`, dataset: { ws: w.id } },
+        card,
+        w.unsaved ? h("button", { class: "save", title: "Name it and put it in a section", "aria-label": `Save ${w.name}`, onclick: () => editSave(w.id) }, "Save") : null
       );
     })
+  );
+  if (had) {
+    const cell = [...grid.children].find((el) => el.dataset.ws === had.ws);
+    (cell?.querySelector(had.save ? ".save" : ".card") || cell?.querySelector(".card") || input).focus();
+  }
+}
+
+// Turn a card into the form that saves its workspace, or (null) back again.
+function editSave(wsId) {
+  const was = saving;
+  saving = wsId;
+  grid.querySelector("form")?.remove();
+  drawGrid(shown);
+  const form = grid.querySelector("form");
+  if (form) form.elements.name.select();
+  else [...grid.children].find((el) => el.dataset.ws === was)?.querySelector(".card")?.focus();
+}
+
+function saveForm(w, sections) {
+  const name = h("input", { type: "text", name: "name", value: w.name, placeholder: "Workspace name", spellcheck: false, autocomplete: "off", "aria-label": "Workspace name" });
+  const section = h("select", { "aria-label": "Section", title: "Section" }, sections.map((s) => h("option", { value: s.id }, s.name)));
+  return h(
+    "form",
+    {
+      class: "cell card",
+      dataset: { ws: w.id, perch: "" },
+      onsubmit: async (e) => {
+        e.preventDefault();
+        await send("saveWorkspace", { wsId: w.id, name: name.value.trim() || w.name, sectionId: section.value });
+        shown = await reloadFinder();
+        editSave(null);
+      },
+      onkeydown: (e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        editSave(null);
+      },
+    },
+    name,
+    h("div", { class: "row" }, section, h("button", { class: "save", type: "submit" }, "Save"), h("button", { class: "cancel", type: "button", title: "Cancel", "aria-label": "Cancel", onclick: () => editSave(null) }, "✕"))
   );
 }
 
@@ -648,6 +706,7 @@ setAnimals();
     cancel: () => input.blur(),
     changed: ({ active }) => (panel.hidden = !active),
   });
+  reloadFinder = () => finder.load();
   const reload = async () => {
     drawGrid(await finder.load());
     clipFall();
@@ -656,8 +715,11 @@ setAnimals();
   chrome.storage.onChanged.addListener(debounce(reload, 250));
   chrome.tabs.onUpdated.addListener(debounce((_id, info) => info.url && reload(), 400));
   document.addEventListener("keydown", (e) => {
-    // Typing anywhere goes to the search box.
-    if (document.activeElement !== input && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) input.focus();
+    // Typing anywhere goes to the search box, except into another field, and
+    // except for the space that presses a button.
+    const on = document.activeElement;
+    if (on.matches("input, select") || (e.key === " " && on.matches("button, a"))) return;
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) input.focus();
   });
   input.focus();
 })();

@@ -576,6 +576,8 @@ input.addEventListener("keydown", (e) => {
     e.preventDefault();
     run(items[selected], e.shiftKey || e.metaKey || e.ctrlKey);
   } else if (e.key === "Tab") {
+    // With nothing listed there is nothing to take: on to what is next on the page.
+    if (!listWhenEmpty && !engine && !task && !input.value) return;
     e.preventDefault();
     if (engine || task) return;
     // On a workspace, Tab looks inside it: just its tabs and saved links.
