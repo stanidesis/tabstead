@@ -11,7 +11,7 @@ import { aboutTabChanged, knownAbout, readAllAbout } from "./lib/about.js";
 import * as parking from "./lib/parking.js";
 import * as savedmark from "./lib/savedmark.js";
 import { syncNames } from "./lib/namer.js";
-import { SETTINGS_ID, looksLikeUrl, pageKey, savableUrl } from "./lib/model.js";
+import { SETTINGS_ID, looksLikeUrl, pageKey, placeWindow, savableUrl } from "./lib/model.js";
 import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
 import { readWorkona } from "./lib/workona.js";
 
@@ -234,6 +234,9 @@ async function openPalette() {
   await chrome.storage.session.set({ paletteWindow: win.id });
 }
 
+// The browser refuses positions that are mostly off screen; then it chooses.
+const createWindow = (at) => chrome.windows.create({ focused: true, ...at }).catch(() => chrome.windows.create({ focused: true }));
+
 async function normalWindow(windowId) {
   if (windowId == null) return null;
   const win = await chrome.windows.get(windowId, { populate: true }).catch(() => null);
@@ -436,6 +439,15 @@ const api = {
     if (!win) return chrome.windows.create({ url, focused: true });
     await chrome.tabs.create({ windowId: win.id, url, active: true });
     await chrome.windows.update(win.id, { focused: true });
+  },
+
+  // A new window on the screen it was asked for from (`screen`: its usable
+  // part). Left to itself the browser puts it wherever its last window was,
+  // which may be another screen. Which Space it is on is up to the system:
+  // a new window goes to the one you are looking at.
+  async newWindow({ windowId, screen }) {
+    const from = await normalWindow(windowId);
+    return (await createWindow(placeWindow(screen, from?.state === "normal" ? from : null))).id;
   },
 
   // Every bookmark, with the folder it is in.

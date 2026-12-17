@@ -270,3 +270,22 @@ export function unsavedName(taken = [], random = Math.random) {
 export function windowTitle(data) {
   return [data?.icon, data?.unsaved ? "Unsaved ·" : "", data?.name].filter(Boolean).join(" ");
 }
+
+// Where a new window goes on a screen (its usable area): as big as the window
+// it was asked for from. Next to that one, or in the middle if that one is on
+// another screen or there is none.
+export function placeWindow(area, from = null) {
+  if (!area?.width || !area?.height) return {};
+  const width = Math.round(Math.min(area.width, from?.width || Math.max(1000, area.width * 0.75)));
+  const height = Math.round(Math.min(area.height, from?.height || Math.max(700, area.height * 0.85)));
+  const x = from ? from.left + from.width / 2 - area.left : -1;
+  const y = from ? from.top + from.height / 2 - area.top : -1;
+  const beside = x >= 0 && x < area.width && y >= 0 && y < area.height;
+  const fit = (at, size, start, room) => Math.round(Math.max(start, Math.min(at, start + room - size)));
+  return {
+    left: fit(beside ? from.left + 24 : area.left + (area.width - width) / 2, width, area.left, area.width),
+    top: fit(beside ? from.top + 24 : area.top + (area.height - height) / 2, height, area.top, area.height),
+    width,
+    height,
+  };
+}

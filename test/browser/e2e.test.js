@@ -2568,6 +2568,22 @@ test("what Open/Find lists before you type", async (t) => {
     await page.close().catch(() => {});
   });
 
+  await t.test("Open new window: an empty window on the same screen", async () => {
+    const page = await open();
+    const before = (await b.windows()).map((w) => w.id);
+    await page.locator("#query").fill("new window");
+    const row = page.locator(".item.selected", { hasText: "Open new window" });
+    await row.waitFor();
+    if (process.env.SHOT_WINDOW) await page.screenshot({ path: process.env.SHOT_WINDOW });
+    const screen = await page.evaluate(() => ({ left: window.screen.availLeft, top: window.screen.availTop, width: window.screen.availWidth, height: window.screen.availHeight }));
+    await page.keyboard.press("Enter").catch(() => {});
+    const made = await until(async () => (await b.windows()).find((w) => !before.includes(w.id) && w.type === "normal"), "a new window");
+    // The size is left to the unit test: here the browser pretends about both screens and sizes.
+    assert.ok(made.left >= screen.left && made.top >= screen.top && made.left < screen.left + screen.width && made.top < screen.top + screen.height, "on the screen it was asked for from");
+    await b.evaluate((id) => chrome.windows.remove(id), made.id);
+    await page.close().catch(() => {});
+  });
+
   await t.test("several open workspaces, at most 5 open tabs and 3 closed ones", async () => {
     const second = await b.call("open", { wsId: made.Alpha, newWindow: true });
     for (const name of ["t1", "t2", "t3", "t4", "t5", "t6"]) ids[name] = await b.openTab(second, site.page(name));

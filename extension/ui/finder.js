@@ -193,7 +193,10 @@ function computeTask(text) {
   return exact(groups) ? found : [...found, { kind: "pick-section", groupName: text, title: `New tab group “${text}”` }];
 }
 
+// The screen this page is on, without the menu bar and the like.
+const thisScreen = () => ({ left: screen.availLeft || 0, top: screen.availTop || 0, width: screen.availWidth, height: screen.availHeight });
 const COMMANDS = [
+  { kind: "command", drawn: "window-icon", title: "Open new window", also: ["New window", "Create window"], subtitle: "On this screen", run: () => send("newWindow", { windowId: targetWindow, screen: thisScreen() }) },
   { kind: "command", drawn: "moon-icon", title: "Suspend other tabs", subtitle: "Free memory now", run: () => send("suspendOthers") },
   { kind: "command", title: "Settings", subtitle: "Sync, search engines, tab suspension", run: () => chrome.runtime.openOptionsPage() },
 ];

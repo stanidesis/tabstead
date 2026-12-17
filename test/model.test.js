@@ -11,6 +11,7 @@ import {
   normalizeTabs,
   overlap,
   splitIcon,
+  placeWindow,
   placeWorkspace,
   pruneGroups,
   removeFromLayout,
@@ -479,4 +480,14 @@ test("the animals in the title bar keep to their track and don't repeat themselv
   assert.equal(new Set(tracks.flatMap(animals)).size, 20, "everyone gets a turn");
   assert.ok(tracks.filter((x) => animals(x).length).length > 10_000, "seldom empty");
   assert.notDeepEqual(run(300), run(300));
+});
+
+test("a new window goes on the screen it was asked for from", () => {
+  const second = { left: 1440, top: 25, width: 1920, height: 1055 };
+  const on = (w) => w.left >= second.left && w.top >= second.top && w.left + w.width <= second.left + second.width && w.top + w.height <= second.top + second.height;
+  assert.deepEqual(placeWindow(second, { left: 1500, top: 100, width: 1200, height: 800 }), { left: 1524, top: 124, width: 1200, height: 800 }, "beside the window you were in");
+  assert.deepEqual(placeWindow(second, { left: 100, top: 100, width: 1200, height: 800 }), { left: 1800, top: 153, width: 1200, height: 800 }, "in the middle when that one is on another screen");
+  for (const from of [null, { left: 2300, top: 600, width: 1060, height: 480 }, { left: 1440, top: 25, width: 1920, height: 1055 }, { left: -900, top: 0, width: 4000, height: 3000 }]) assert.ok(on(placeWindow(second, from)), "never over the edge");
+  assert.ok(placeWindow({ left: -1920, top: 0, width: 1920, height: 1080 }).left < 0, "a screen to the left of the main one");
+  assert.deepEqual(placeWindow(null), {});
 });
