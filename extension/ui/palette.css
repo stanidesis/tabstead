@@ -237,3 +237,71 @@ body {
 .toast span {
   opacity: 0.75;
 }
+
+/* Moving bars: a tab, or a tab of the workspace, is playing. */
+.item .eq {
+  flex: none;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.item .eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--ember);
+  transform-origin: bottom;
+  animation: eq 0.9s ease-in-out infinite;
+}
+.item .eq i:nth-child(1) {
+  height: 60%;
+  animation-delay: -0.3s;
+}
+.item .eq i:nth-child(2) {
+  animation-delay: -0.6s;
+}
+.item .eq i:nth-child(3) {
+  height: 45%;
+}
+.item .eq b {
+  align-self: center;
+  margin-left: 3px;
+  font-weight: inherit;
+}
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+/* Muted: still, grey, and struck through. */
+.item .eq.muted {
+  position: relative;
+}
+.item .eq.muted i {
+  background: var(--muted);
+  opacity: 0.55;
+  animation: none;
+}
+.item .eq.muted::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 50%;
+  width: 17px;
+  height: 1.5px;
+  background: var(--muted);
+  transform: rotate(-40deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .item .eq i {
+    animation: none;
+  }
+}

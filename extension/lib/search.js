@@ -36,6 +36,8 @@ const fieldsOf = (item) => [
   // name is not asking for the command.
   [item.kind === "task" ? "" : item.subtitle, 0.55],
   [bareUrl(item.url), 0.6],
+  // "playing" finds what makes a sound (a tab, or a workspace one of whose tabs does).
+  [item.playing ? (item.muted ? "playing muted" : "playing") : "", 0.5],
 ];
 
 // Matches on the title, on where the item lives, or on its address. The words

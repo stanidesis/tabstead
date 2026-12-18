@@ -492,6 +492,16 @@ test("a new window goes on the screen it was asked for from", () => {
   assert.deepEqual(placeWindow(null), {});
 });
 
+test("“playing” finds what makes a sound", () => {
+  const items = [
+    { title: "Lo-fi beats", playing: true },
+    { title: "Focus music", playing: 2, muted: true },
+    { title: "Quiet page" },
+  ];
+  assert.deepEqual(rank("playing", items).map((i) => i.title), ["Lo-fi beats", "Focus music"]);
+  assert.deepEqual(rank("muted", items).map((i) => i.title), ["Focus music"]);
+});
+
 test("a search engine from the address of a search", async () => {
   const { engineChoices, readPage, readOpenSearch, suggestKeyword } = await import("../extension/lib/engines.js");
   const first = (u) => engineChoices(u)[0]?.url;

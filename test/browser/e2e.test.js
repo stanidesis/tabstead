@@ -2650,6 +2650,68 @@ test("what Open/Find lists before you type", async (t) => {
     await page.close().catch(() => {});
   });
 
+  await t.test("playing tabs show moving bars, and so do their workspaces, open or closed", async () => {
+    // The workspace in this window, and two that are closed, one with a tab that plays on.
+    const hereId = (await b.state()).bindings[win.id];
+    const here = Object.keys(made).find((n) => made[n] === hereId);
+    const [loud, quiet] = Object.keys(made).reverse().filter((n) => n !== here); // the latest are listed
+    const tunes = [await b.openTab(win.id, site.page("tune")), await b.openTab(win.id, site.page("tune2"))];
+    await look((await b.evaluate((url) => chrome.tabs.query({ url }), site.page(here)))[0].id); // not on one of them
+    await until(async () => (await b.saved(hereId)).includes(site.page("tune2")), "the tabs to be saved");
+    const beta = (await b.evaluate((url) => chrome.tabs.query({ url }), site.page(loud)))[0].id; // running while its workspace is closed
+    // The test browser has no sound, so tabs never play: the extension is
+    // told these do. Muting them is real.
+    await b.evaluate((playing) => {
+      self.realTabs ||= { query: chrome.tabs.query, get: chrome.tabs.get, getAll: chrome.windows.getAll };
+      const plays = (fn) => async (...a) => {
+        const out = await fn.apply(chrome.tabs, a);
+        const fix = (t) => (t && playing.includes(t.id) ? { ...t, audible: true } : t);
+        return Array.isArray(out) ? out.map(fix) : fix(out);
+      };
+      chrome.tabs.query = plays(self.realTabs.query);
+      chrome.tabs.get = plays(self.realTabs.get);
+      chrome.windows.getAll = async (...a) => (await self.realTabs.getAll.apply(chrome.windows, a)).map((w) => ({ ...w, tabs: w.tabs?.map((t) => (playing.includes(t.id) ? { ...t, audible: true } : t)) }));
+    }, [...tunes, beta]);
+    t.after(() => b.evaluate(() => self.realTabs && (Object.assign(chrome.tabs, { query: self.realTabs.query, get: self.realTabs.get }), (chrome.windows.getAll = self.realTabs.getAll))).catch(() => {}));
+
+    const page = await open();
+    const list = await until(async () => {
+      const now = await sections(page);
+      return now.Tabs?.length && now;
+    }, "tabs to be listed");
+    assert.deepEqual(list.Tabs.slice(0, 3).sort(), [`Page ${loud}`, "Page tune", "Page tune2"].sort(), "playing tabs come first");
+    const row = (title) => page.locator(".item", { has: page.locator(".title", { hasText: new RegExp(`^${title}$`) }) }).first();
+    assert.equal(await row(here).locator(".eq").getAttribute("aria-label"), "2 tabs playing");
+    assert.equal(await row(here).locator(".eq b").innerText(), "2");
+    assert.equal(await row(loud).locator(".eq").getAttribute("aria-label"), "Playing", "a closed workspace whose tab plays on");
+    assert.equal(await row(quiet).locator(".eq").count(), 0);
+    assert.equal(await row(`Page ${loud}`).locator(".eq").count(), 1);
+    assert.deepEqual(await row(`Page ${loud}`).locator(".tag").allInnerTexts(), ["Running"], "the bars, not the word");
+    assert.deepEqual(await row("Page tune").locator(".tag").allInnerTexts(), ["Open tab"]);
+    if (process.env.SHOT_PLAYING) await page.screenshot({ path: process.env.SHOT_PLAYING });
+
+    // The word still finds them.
+    await page.locator("#query").fill("playing");
+    await until(async () => (await page.locator(".item .title").allInnerTexts()).filter((x) => [`Page ${loud}`, "Page tune", "Page tune2"].includes(x)).length === 3, "playing tabs to be found");
+    assert.ok((await page.locator(".item .title").allInnerTexts()).includes(here), "and their workspaces");
+
+    // Muted while the list is open: the bars go grey, and still.
+    await page.locator("#query").fill("");
+    await b.evaluate((ids) => Promise.all(ids.map((id) => chrome.tabs.update(id, { muted: true }))), tunes);
+    await row(here).locator(".eq.muted").waitFor();
+    assert.equal(await row(here).locator(".eq").getAttribute("aria-label"), "2 tabs playing, muted");
+    assert.equal(await row("Page tune").locator(".eq.muted").count(), 1);
+    assert.equal(await row("Page tune").locator(".eq i").first().evaluate((el) => getComputedStyle(el).animationName), "none");
+    assert.notEqual(await row(loud).locator(".eq i").first().evaluate((el) => getComputedStyle(el).animationName), "none", "the others move");
+    if (process.env.SHOT_MUTED) await page.screenshot({ path: process.env.SHOT_MUTED });
+
+    await b.evaluate(() => (Object.assign(chrome.tabs, { query: self.realTabs.query, get: self.realTabs.get }), (chrome.windows.getAll = self.realTabs.getAll)));
+    await b.evaluate((ids) => chrome.tabs.remove(ids), tunes);
+    await until(async () => !(await b.saved(hereId)).includes(site.page("tune")), "the tabs to go");
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("Open new window: an empty window on the same screen", async () => {
     const page = await open();
     const before = (await b.windows()).map((w) => w.id);

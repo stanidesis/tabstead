@@ -47,6 +47,11 @@ function buildIndex() {
   const notes = new Map();
   for (const w of data.workspaces) for (const g of w.links) for (const l of g.items) if (l.note && !w.archived) notes.set(pageKey(l.url), l.note);
   const aboutTab = (t) => notes.get(pageKey(t.url)) || t.about || "";
+  // How many tabs of each workspace are playing, open or running while it is closed.
+  const sound = {};
+  const heard = (wsId, t) => t.playing && (sound[wsId] ||= []).push(t);
+  for (const t of data.liveTabs) heard(t.wsId, t);
+  for (const w of data.workspaces) if (!w.archived) for (const t of w.tabs) heard(w.id, t);
   const index = [];
   for (const w of data.workspaces) {
     index.push({
@@ -61,12 +66,14 @@ function buildIndex() {
       recent: w.recent,
       current: w.id === data.currentWorkspace,
       archived: w.archived,
+      playing: sound[w.id]?.length || 0,
+      muted: !!sound[w.id]?.every((t) => t.muted),
       boost: w.archived ? 0 : 15,
     });
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
     for (const [i, t] of w.tabs.entries()) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, about: aboutTab(t), shows: t.shows, running: !!t.running, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, about: aboutTab(t), shows: t.shows, running: !!t.running, playing: !!t.playing, muted: !!t.muted, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
     }
     for (const g of w.links) {
       for (const l of g.items) {
@@ -76,7 +83,7 @@ function buildIndex() {
     }
   }
   for (const t of data.liveTabs) {
-    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", about: aboutTab(t), side: t.side, playing: t.playing, at: t.at, boost: 5 });
+    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", about: aboutTab(t), side: t.side, playing: t.playing, muted: t.muted, at: t.at, boost: 5 });
   }
   return index;
 }
@@ -293,7 +300,8 @@ function home() {
   const once = (i) => !seen.has(pageKey(i.url)) && seen.add(pageKey(i.url));
   const open = data.index
     .filter((i) => i.kind === "tab" || (i.kind === "saved" && i.running))
-    .sort((a, b) => b.at - a.at)
+    // A tab making a sound goes first: it is often the one you are after.
+    .sort((a, b) => Number(!!b.playing) - Number(!!a.playing) || b.at - a.at)
     .filter(once);
   const elsewhere = new Set(data.index.filter((i) => i.kind === "tab" || i.kind === "saved").map((i) => pageKey(i.url)));
   const gone = pages.filter((p) => !elsewhere.has(pageKey(p.url))).filter(once);
@@ -451,7 +459,9 @@ function render() {
           glyph(item),
           h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, detail(item, i)), aboutLine(item, i)),
           item.side ? h("span", { class: `split-mark ${item.side}`, title: SIDES[item.side], role: "img", "aria-label": SIDES[item.side] }) : null,
-          (item.tags || []).map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
+          playingMark(item),
+          // "Playing" is there to be found by; the bars show it.
+          (item.tags || []).filter((tag) => tag !== "Playing").map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
           // The side panel's mark: filled when the workspace is open, hollow when it is not.
           (item.kind === "workspace" && !item.archived) || (item.kind === "pick-ws" && !item.ws.fresh)
             ? h("span", { class: `dot${item.open ? " open" : ""}`, title: item.open ? "Open" : "Closed", role: "img", "aria-label": item.open ? "Open" : "Closed" })
@@ -469,6 +479,15 @@ function render() {
       ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), engine.local ? h("span", {}, `${MOD}C copy link`) : null, h("span", {}, "⌫ back")].filter(Boolean)
       : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, `${MOD}C copy link`), h("span", {}, "⇥ look inside a workspace, search engine or bookmarks"), h("span", {}, "esc close")])
   );
+}
+
+// Three bars that move while a tab plays: grey and struck through when it
+// is muted. A workspace says how many of its tabs play, if more than one.
+function playingMark(item) {
+  if (!item.playing || item.archived) return null;
+  const n = typeof item.playing === "number" ? item.playing : 1;
+  const says = `${n > 1 ? `${n} tabs playing` : "Playing"}${item.muted ? ", muted" : ""}`;
+  return h("span", { class: `eq${item.muted ? " muted" : ""}`, title: says, role: "img", "aria-label": says }, h("i"), h("i"), h("i"), n > 1 ? h("b", {}, String(n)) : null);
 }
 
 // Icons sit side by side under the name of their set; a row that is not an
@@ -703,6 +722,21 @@ input.addEventListener("keydown", (e) => {
     results.scrollTop = 0; // a new list starts at its top
     render();
   }
+});
+
+// A tab starts or stops making a sound (or is muted): the bars follow.
+let soundTimer = null;
+chrome.tabs.onUpdated.addListener((_id, info) => {
+  if (!data || !("audible" in info || "mutedInfo" in info)) return;
+  clearTimeout(soundTimer);
+  soundTimer = setTimeout(async () => {
+    const fresh = await send("paletteData", { windowId: targetWindow }).catch(() => null);
+    if (!fresh) return;
+    data = { ...fresh, index: null };
+    data.index = buildIndex();
+    label();
+    refresh();
+  }, 250);
 });
 
 async function load() {

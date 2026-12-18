@@ -46,6 +46,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 - An exact name always comes first. Then workspaces, open tabs, closed tabs and saved links, and bookmarks. Each row says what it is.
 - Addresses are searched too, not only titles, and so are [descriptions](#descriptions): the first three results show a line of theirs.
 - **Recently closed** pages come last, dimmed, and only if they aren't open, bookmarked or saved anywhere. They are read from the browser's own history (the last 30 days) when you open Open / Find; TabStead doesn't store or sync them.
+- **Playing** tabs show small moving bars, and so does their workspace, with a count if more than one tab plays. This includes a closed workspace whose tab plays on in the background. Muted tabs show the bars grey and struck through. Before you type, playing tabs come first, and typing "playing" finds them.
 - **Archived** results wait behind one row at the end, such as "4 archived results".
 - `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
 - **Open new window** opens an empty one on the screen you are looking at.
