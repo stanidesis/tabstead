@@ -394,9 +394,12 @@ test("unsaved workspaces get a made-up name nobody else has, and say so in the w
     assert.ok(!seen.has(name));
     seen.add(name);
   }
-  assert.equal(windowTitle({ ...first, unsaved: true }), "🌾 Unsaved · Quiet Meadow");
-  assert.equal(windowTitle({ name: "Taxes", icon: "🧾" }), "🧾 Taxes");
-  assert.equal(windowTitle({ name: "Taxes" }), "Taxes");
+  assert.equal(windowTitle({ ...first, unsaved: true }), "🌾 Unsaved » Quiet Meadow");
+  assert.equal(windowTitle({ ...first, unsaved: true }, "Money"), "🌾 Unsaved » Quiet Meadow");
+  assert.equal(windowTitle({ name: "Taxes", icon: "🧾" }, "Money"), "🧾 Money » Taxes");
+  assert.equal(windowTitle({ name: "Taxes" }, "Money"), "Money » Taxes");
+  assert.equal(windowTitle({ name: "Taxes" }), "Ungrouped » Taxes");
+  assert.equal(windowTitle({ name: "Taxes" }, "  "), "Ungrouped » Taxes");
 });
 
 test("pageKey ignores a place in the page, not a route", async () => {

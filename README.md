@@ -29,7 +29,7 @@ A window holds one workspace, and switching swaps the window's tabs. The side pa
 
 ### Unsaved windows
 
-Any window you just start browsing in is kept too, as an unsaved workspace with a made-up name (its title reads like "🍎 Unsaved · Mossy Orchard" if you use the [window name helper](#install-the-extension)). Quit the browser and it is still there next time. Close its window yourself and it is thrown away. **Save workspace**, here or in Open / Find, or **Save** on the new tab page, gives it a name and a section. Unsaved workspaces stay on this browser and aren't synced.
+Any window you just start browsing in is kept too, as an unsaved workspace with a made-up name (its title reads like "🍎 Unsaved » Mossy Orchard" if you use the [window name helper](#install-the-extension)). Quit the browser and it is still there next time. Close its window yourself and it is thrown away. **Save workspace**, here or in Open / Find, or **Save** on the new tab page, gives it a name and a section. Unsaved workspaces stay on this browser and aren't synced.
 
 <p>
   <img src="docs/screenshots/unsaved.png" alt="The side panel in an unsaved window, offering to save it" width="340" />
@@ -146,7 +146,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 | --- | --- |
 | **Sync** | Optional, through [your own server](#run-the-server), with a username and password. Changes made in two browsers are merged. |
 | **Import from Workona** | Takes Workona's JSON export: sections, workspaces, tabs, resources (as saved links) and archived workspaces. Notes and tasks are not brought over. |
-| **Window names** | Names each window after its workspace (macOS, needs a small helper). |
+| **Window names** | Names each window after its section and workspace, like "🧾 Money » Taxes" (macOS, needs a small helper). |
 | **Backup** | Settings → Backup downloads everything as JSON. |
 | **Light and dark** | Follows the system. |
 

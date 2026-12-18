@@ -32,10 +32,12 @@ export async function syncNames({ verify = false, only } = {}) {
   const bindings = await store.sess("bindings");
   const named = await store.sess("named");
   const windows = await chrome.windows.getAll({ windowTypes: ["normal"] });
+  const sectionOf = {};
+  for (const s of (await store.getLayoutRec()).data.sections || []) for (const id of s.workspaces || []) sectionOf[id] = s.name;
   const next = {};
   for (const win of windows) {
     const rec = bindings[win.id] ? await store.getRec(bindings[win.id]) : null;
-    const want = rec && !rec.deleted ? windowTitle(rec.data) : "";
+    const want = rec && !rec.deleted ? windowTitle(rec.data, sectionOf[rec.id]) : "";
     const had = named[win.id];
     if (want === "" && had === undefined) continue; // never touch a window we didn't name
     if (want === had && !(verify && (only === undefined || only === win.id))) {

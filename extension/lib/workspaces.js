@@ -742,6 +742,7 @@ export async function reconcileWindow(windowId, data) {
 async function updateLayout(fn) {
   const rec = await store.getLayoutRec();
   await store.saveRec({ ...rec, id: LAYOUT_ID, kind: "layout", deleted: false, data: fn(rec.data) });
+  hooks.bindingsChanged(); // window titles carry the section name
 }
 
 export async function createWorkspace({ name, sectionId, index, fromWindowId } = {}) {

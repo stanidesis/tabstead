@@ -266,9 +266,12 @@ export function unsavedName(taken = [], random = Math.random) {
   for (let n = 2; ; n++) if (!used.has(`${place} ${n}`)) return { name: `${place} ${n}`, icon };
 }
 
-// What a workspace's window is called.
-export function windowTitle(data) {
-  return [data?.icon, data?.unsaved ? "Unsaved ·" : "", data?.name].filter(Boolean).join(" ");
+// What a workspace's window is called: "🧾 Money » Taxes", with the name of
+// its section ("Unsaved" for an unsaved one, "Ungrouped" if it has none).
+export function windowTitle(data, section = "") {
+  if (!data?.name) return "";
+  const group = data.unsaved ? "Unsaved" : (section || "").trim() || "Ungrouped";
+  return [data.icon, `${group} » ${data.name}`].filter(Boolean).join(" ");
 }
 
 // Where a new window goes on a screen (its usable area): as big as the window
