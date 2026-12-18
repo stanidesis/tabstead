@@ -191,7 +191,36 @@ body {
   color: var(--muted);
   font-size: 12px;
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+/* After ⇧⇥: the row you are on goes on the left of this tab. */
+.item .split-to {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--aubergine);
+  background: var(--amber);
+  border-radius: 999px;
+  padding: 2px 9px 2px 7px;
+}
+
+/* The side panel's half-window mark, its left half filled. */
+.item .split-to i {
+  width: 16px;
+  height: 12px;
+  border: 1.5px solid var(--aubergine);
+  border-radius: 3px;
+  box-sizing: border-box;
+  background: linear-gradient(to right, var(--aubergine) 50%, transparent 50%);
+}
+
+#results.split-left .item.selected.splittable .split-to {
+  display: flex;
 }
 
 .none {

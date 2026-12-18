@@ -17,7 +17,9 @@ const STRONG = 95; // a workspace/tab match this good outranks engine suggestion
 // escapeClears: Escape empties the box first, and only then calls cancel().
 // cancel(): Escape.
 // changed({ active }): called after each render; `active` = there is something to show.
-export function createFinder({ input, chip, results, hints, windowId: targetWindow, listWhenEmpty = true, escapeClears = false, goTo, done = () => {}, cancel = () => {}, changed = () => {} }) {
+// splitFrom(): the id of the tab a split view is made with (default: the
+//   active tab of windowId).
+export function createFinder({ input, chip, results, hints, windowId: targetWindow, listWhenEmpty = true, escapeClears = false, goTo, done = () => {}, cancel = () => {}, changed = () => {}, splitFrom = async () => undefined }) {
 let data = null;
 let items = [];
 let selected = null; // index into items; null: wherever the list starts (see firstPick)
@@ -25,6 +27,7 @@ let engine = null; // set while typing a query for one search engine, or for boo
 let bookmarks = []; // { kind: "bookmark", url, title, subtitle }
 let pages = []; // { kind: "closed", url, title, at }: visited lately, newest first
 let closed = []; // those of them that are nowhere else to be found (see label)
+let toLeft = false; // ⇧⇥: the next ↵ opens the row on the left of this tab, in a split view
 
 // A tab that is half of a split view says which half.
 const SIDES = { left: "Left side of a split view", right: "Right side of a split view" };
@@ -35,8 +38,9 @@ const BOOKMARKS = { id: "bookmarks", name: "Bookmarks", local: true };
 // of) its name and ranked against tabs and the rest. Enter or Tab takes it.
 const BOOKMARKS_ITEM = { kind: "engine", engine: BOOKMARKS, title: "Bookmarks", subtitle: "Search bookmarks and saved links", hint: "Tab" };
 
-// Enter with ⌘ / Ctrl (or Shift) opens in a new window; a workspace that is
-// already open somewhere is switched to as usual.
+// Enter with ⌘ / Ctrl opens in a new window; a workspace that is already
+// open somewhere is switched to as usual. With Shift, a tab or a page opens
+// beside the tab you are on, in a split view (see splitWith).
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
 goTo ||= (url, newWindow) => send("openUrl", { url, windowId: targetWindow, newWindow });
@@ -447,8 +451,8 @@ function render() {
         item.kind === "do-icon" && item.icon ? null : h(
           "div",
           {
-            class: `item${i === selected ? " selected" : ""}${item.kind === "archived" ? " archived-toggle" : ""}${item.kind === "closed" ? " closed" : ""}`,
-            onclick: (e) => run(item, e.shiftKey || e.metaKey || e.ctrlKey),
+            class: `item${i === selected ? " selected" : ""}${item.kind === "archived" ? " archived-toggle" : ""}${item.kind === "closed" ? " closed" : ""}${!task && splitWith(item) ? " splittable" : ""}`,
+            onclick: (e) => choose(item, e),
             onmousemove: () => {
               if (selected !== i) {
                 selected = i;
@@ -466,19 +470,55 @@ function render() {
           (item.kind === "workspace" && !item.archived) || (item.kind === "pick-ws" && !item.ws.fresh)
             ? h("span", { class: `dot${item.open ? " open" : ""}`, title: item.open ? "Open" : "Closed", role: "img", "aria-label": item.open ? "Open" : "Closed" })
             : null,
-          item.hint ? h("span", { class: "hint" }, item.hint) : null
+          item.hint ? h("span", { class: "hint" }, item.hint) : null,
+          // Shown on the selected row after ⇧⇥.
+          !task && splitWith(item) ? h("span", { class: "split-to" }, h("i"), "Left side") : null
         )
     );
     const headed = () => rows.flatMap((row, i) => (items[i].head ? [h("div", { class: "group" }, items[i].head), row] : [row]));
     results.replaceChildren(...(task?.verb === "icon" ? iconGrid(rows) : headed()));
   }
+  showHints();
+}
+
+function showHints() {
+  results.classList.toggle("split-left", toLeft);
+  if (toLeft) return hints.replaceChildren(h("span", { class: "does" }, splitWith(items[selected]) ? "↵ open it on the left, beside this tab" : "Choose a tab or a page to go on the left"), h("span", {}, "⇧⇥ never mind"));
   hints.replaceChildren(
     ...(task
       ? [h("span", { class: "does" }, task.verb === "engine" ? (task.pick ? "↵ add it" : "↵ your search goes there") : task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
-      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ in a new window`), engine.local ? h("span", {}, `${MOD}C copy link`) : null, h("span", {}, "⌫ back")].filter(Boolean)
-      : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ in a new window`), h("span", {}, `${MOD}C copy link`), h("span", {}, "⇥ look inside a workspace, search engine or bookmarks"), h("span", {}, "esc close")])
+      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ new window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), engine.local ? h("span", {}, `${MOD}C copy link`) : null, h("span", {}, "⌫ back")].filter(Boolean)
+      : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ new window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), h("span", {}, `${MOD}C copy link`), h("span", {}, "⇥ look inside"), h("span", {}, "esc close")])
   );
+}
+
+// What a row puts beside the tab you are on: an open tab ({ tabId }) or a
+// page ({ url }). Workspaces, commands and the rest can't go there.
+function splitWith(item) {
+  if (!item) return null;
+  if (item.kind === "tab" || (item.kind === "bookmark" && item.tabId)) return { tabId: item.tabId };
+  if (["saved", "link", "page", "bookmark", "closed", "url"].includes(item.kind)) return { url: item.shows || item.url };
+  if (item.kind === "search") return { url: engineUrl(item.engine, item.query) };
+  return null;
+}
+
+async function split(item, side) {
+  try {
+    await send("splitBeside", { ...splitWith(item), side, windowId: targetWindow, anchorTabId: await splitFrom() });
+  } catch (err) {
+    results.replaceChildren(h("div", { class: "none error" }, err.message));
+    return;
+  }
+  toLeft = false;
+  done(item, { split: side });
+}
+
+// ↵ or a click: ⌘/Ctrl for a new window, Shift (or ⇧⇥ before) for a split view.
+function choose(item, e) {
+  const side = !task && splitWith(item) && !e.metaKey && !e.ctrlKey && (toLeft ? "left" : e.shiftKey ? "right" : "");
+  if (side) return split(item, side);
+  run(item, e.metaKey || e.ctrlKey);
 }
 
 // Three bars that move while a tab plays: grey and struck through when it
@@ -526,6 +566,7 @@ function iconGrid(rows) {
 const choices = () => [...results.querySelectorAll(".item, .cell")];
 
 function mark(scroll = true) {
+  if (toLeft) showHints();
   const els = choices();
   els.forEach((el, i) => el.classList.toggle(el.classList.contains("cell") ? "picked" : "selected", i === selected));
   if (scroll && selected === 0) results.scrollTop = 0; // with the heading above it
@@ -535,6 +576,7 @@ function mark(scroll = true) {
 
 function enterEngine(e) {
   engine = e;
+  toLeft = false;
   input.value = "";
   selected = null;
   results.scrollTop = 0; // a new list starts at its top
@@ -550,6 +592,7 @@ async function run(item, newWindow = false) {
   }
   const fresh = item.kind === "pick-ws" && item.ws.fresh;
   if (item.kind === "task" || (item.kind === "pick-ws" && !(fresh && task.verb === "save"))) {
+    toLeft = false;
     task = item.kind === "task" ? { verb: item.verb, ws: null } : { ...task, ws: item.ws };
     if (fresh) task.where = { label: "" }; // it has no tab groups to choose from
     input.value = task.verb === "rename" ? here().name : "";
@@ -638,6 +681,7 @@ input.addEventListener("input", () => {
     if (engineChoices(text).length || /^\S+\.\S+$/.test(text)) lookTimer = setTimeout(() => lookup(text).then(() => input.value.trim() === text && task?.verb === "engine" && !task.pick && render()), 300);
   }
   if (!input.value.trim()) showArchived = false; // a new search starts with them tucked away
+  if (!input.value.trim()) toLeft = false;
   selected = null;
   results.scrollTop = 0; // a new list starts at its top
   render();
@@ -673,6 +717,10 @@ input.addEventListener("keydown", (e) => {
     e.preventDefault();
     return void copyLink(items[selected]);
   }
+  if (e.key === "Escape" && toLeft) {
+    toLeft = false;
+    return showHints();
+  }
   if (e.key === "Escape") {
     if (!escapeClears || (!engine && !task && !input.value)) return cancel();
     engine = null;
@@ -697,11 +745,17 @@ input.addEventListener("keydown", (e) => {
     mark();
   } else if (e.key === "Enter") {
     e.preventDefault();
-    run(items[selected], e.shiftKey || e.metaKey || e.ctrlKey);
+    choose(items[selected], e);
   } else if (e.key === "Tab") {
     // With nothing listed there is nothing to take: on to what is next on the page.
     if (!listWhenEmpty && !engine && !task && !input.value) return;
     e.preventDefault();
+    // ⇧⇥: the next ↵ opens the row on the left of the tab you are on.
+    if (e.shiftKey) {
+      if (task) return;
+      toLeft = !toLeft;
+      return showHints();
+    }
     if (engine || task) return;
     // On a workspace, Tab looks inside it: just its tabs and saved links.
     const at = items[selected];

@@ -1044,6 +1044,66 @@ export async function moveTabOut(tabId, create) {
   return win.id;
 }
 
+// Show a tab beside the tab `anchorId`, the two in a split view, with it on
+// `side` ("right" or "left"): the tab `tabId`, brought over from wherever it
+// is (out of its workspace, as Move tab does), or a new tab for `url`. If the
+// tab you are on is already split, the new one takes its partner's place.
+// The tab joins the other's tab group, and is pinned if it is, as the
+// browser splits only tabs that agree on those. Returns the tab's id.
+export async function splitBeside(anchorId, { tabId, url, side = "right" } = {}) {
+  if (!chrome.tabs.createSplit) throw new Error("This browser can't show tabs side by side.");
+  if (tabId === anchorId) throw new Error("That is the tab you are on.");
+  const get = (id) => chrome.tabs.get(id);
+  const part = async (tab) => isSplit(tab) && (await chrome.tabs.unsplit(tab.splitViewId).catch(() => {}));
+  let anchor = await get(anchorId);
+  await part(anchor);
+  // Next to the tab you are on, on the side asked for.
+  const place = async (id) => {
+    anchor = await get(anchorId);
+    const tab = await get(id);
+    let index = side === "left" ? anchor.index : anchor.index + 1;
+    if (tab.windowId === anchor.windowId && tab.index < anchor.index) index -= 1;
+    if (tab.windowId !== anchor.windowId || tab.index !== index) await chrome.tabs.move(id, { windowId: anchor.windowId, index });
+  };
+  let id;
+  if (tabId != null) {
+    const tab = await get(tabId);
+    await part(tab);
+    if (tab.windowId !== anchor.windowId) {
+      const from = (await getBindings())[tab.windowId];
+      const alone = (await chrome.tabs.query({ windowId: tab.windowId })).length === 1;
+      // The window of a saved workspace must not close with its last tab.
+      if (alone && from && !(await store.getRec(from))?.data?.unsaved) await chrome.tabs.create({ windowId: tab.windowId, active: false });
+    }
+    if (tab.pinned !== anchor.pinned) await chrome.tabs.update(tabId, { pinned: anchor.pinned });
+    await place(tabId);
+    id = tabId;
+  } else {
+    id = (await chrome.tabs.create({ windowId: anchor.windowId, url, active: false, pinned: anchor.pinned, index: side === "left" ? anchor.index : anchor.index + 1 })).id;
+  }
+  anchor = await get(anchorId);
+  const tab = await get(id);
+  if (chrome.tabGroups && tab.groupId !== anchor.groupId) {
+    if (anchor.groupId !== (chrome.tabGroups.TAB_GROUP_ID_NONE ?? -1)) await chrome.tabs.group({ groupId: anchor.groupId, tabIds: [id] });
+    else await chrome.tabs.ungroup(id);
+    await place(id); // taking it out of a group may have moved it
+  }
+  const pair = side === "left" ? [id, anchorId] : [anchorId, id];
+  // A tab that is just being put to sleep or woken can't be split for a moment.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await chrome.tabs.createSplit(pair);
+      break;
+    } catch (err) {
+      if (attempt >= 4) throw new Error(`Couldn't show them side by side: ${err.message || err}`);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  await chrome.tabs.update(id, { active: true });
+  await chrome.windows.update(anchor.windowId, { focused: true });
+  return id;
+}
+
 // Open a saved link as a tab in its workspace (going to the tab if the page
 // is already open there).
 export async function openLink(wsId, url, { windowId, newWindow } = {}) {

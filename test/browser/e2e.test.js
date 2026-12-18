@@ -2970,3 +2970,104 @@ test("descriptions of pages", async (t) => {
     assert.equal(url("bread") in (await about()), false);
   });
 });
+
+test("split view from Open / Find", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const errors = [];
+  const [win] = await b.windows();
+  const url = site.page;
+  // The window's split views as lists of addresses, left to right.
+  const splits = (windowId) =>
+    b.evaluate(async (id) => {
+      const tabs = (await chrome.tabs.query({ windowId: id })).sort((x, y) => x.index - y.index);
+      const out = new Map();
+      for (const tab of tabs) {
+        if (tab.splitViewId === undefined || tab.splitViewId === chrome.tabs.SPLIT_VIEW_ID_NONE) continue;
+        if (!out.has(tab.splitViewId)) out.set(tab.splitViewId, []);
+        out.get(tab.splitViewId).push(tab.pendingUrl || tab.url);
+      }
+      return [...out.values()];
+    }, windowId);
+  const active = (windowId) => b.evaluate(async (id) => ((await chrome.tabs.query({ windowId: id, active: true }))[0] || {}).url, windowId);
+  const activate = (address) =>
+    b.evaluate(async (u) => {
+      const tab = (await chrome.tabs.query({})).find((x) => (x.pendingUrl || x.url) === u);
+      await chrome.tabs.update(tab.id, { active: true });
+    }, address);
+  // Open / Find for `win`, in a window of its own as it is for real.
+  const finder = async () => {
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    const tabId = await page.evaluate(async () => (await chrome.tabs.getCurrent()).id);
+    await b.evaluate((id) => chrome.windows.create({ tabId: id, type: "popup" }), tabId);
+    await page.waitForSelector(".item");
+    return page;
+  };
+  const pick = async (page, query, title) => {
+    await page.locator("#query").fill(query);
+    await page.locator(".item.selected", { hasText: title }).waitFor();
+  };
+
+  for (const name of ["alpha", "bravo", "charlie"]) await b.openTab(win.id, url(name));
+  await until(async () => (await b.urls(win.id)).includes(url("charlie")), "the tabs to open");
+
+  await t.test("⇧↵ puts an open tab on the right of the tab you are on", async () => {
+    await activate(url("alpha"));
+    const page = await finder();
+    assert.match(await page.locator("#hints").innerText(), /⇧↵ split right/);
+    await pick(page, "charlie", "Page charlie");
+    await page.keyboard.press("Shift+Enter");
+    await until(async () => JSON.stringify(await splits(win.id)) === JSON.stringify([[url("alpha"), url("charlie")]]), "alpha and charlie side by side");
+    assert.equal(await active(win.id), url("charlie"), "it is the one you are on");
+    assert.ok(page.isClosed(), "Open / Find is done");
+  });
+
+  await t.test("⇧⇥ then ↵ puts it on the left, and a split tab trades its partner", async () => {
+    // charlie is the one you are on, split with alpha.
+    const page = await finder();
+    await pick(page, url("delta"), url("delta").replace(/^http:\/\//, ""));
+    assert.equal(await page.locator(".item.selected .split-to").isVisible(), false);
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.locator(".item.selected .split-to").innerText(), "Left side");
+    assert.match(await page.locator("#hints").innerText(), /on the left/);
+    // ⇧⇥ again: never mind.
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.locator(".item.selected .split-to").isVisible(), false);
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await until(async () => JSON.stringify(await splits(win.id)) === JSON.stringify([[url("delta"), url("charlie")]]), "a new tab for delta on the left of charlie");
+    const urls = await b.urls(win.id);
+    assert.equal(urls.indexOf(url("delta")) + 1, urls.indexOf(url("charlie")), urls.join(" "));
+    assert.ok(urls.includes(url("alpha")), "alpha stays, on its own");
+  });
+
+  await t.test("a tab from another window is brought over, and its window stays", async () => {
+    const other = await b.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), [url("xray"), url("yankee")]);
+    await until(async () => (await b.urls(other)).length === 2, "the other window's tabs");
+    await activate(url("bravo"));
+    const page = await finder();
+    await pick(page, "xray", "Page xray");
+    await page.keyboard.press("Shift+Enter");
+    await until(async () => (await splits(win.id)).some((s) => JSON.stringify(s) === JSON.stringify([url("bravo"), url("xray")])), "bravo and xray side by side");
+    assert.deepEqual(await b.urls(other), [url("yankee")]);
+    await b.evaluate((id) => chrome.windows.remove(id), other);
+  });
+
+  await t.test("on the new tab page, the new tab page is the other half", async () => {
+    const [ntp] = await Promise.all([b.context.waitForEvent("page"), b.openTab(win.id, "chrome://newtab")]);
+    ntp.on("pageerror", (e) => errors.push(e.message));
+    await ntp.waitForSelector("#query");
+    await pick(ntp, "alpha", "Page alpha");
+    await ntp.keyboard.press("Shift+Enter");
+    await until(async () => (await splits(win.id)).some((s) => s[1] === url("alpha") && /newtab/.test(s[0])), "the new tab page and alpha side by side");
+    assert.equal(ntp.isClosed(), false, "the new tab page stays");
+    assert.equal(await ntp.locator("#query").inputValue(), "");
+    assert.deepEqual(errors, []);
+  });
+});

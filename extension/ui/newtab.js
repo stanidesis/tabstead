@@ -697,12 +697,15 @@ setAnimals();
       left = true;
       location.assign(url);
     },
-    done: (item) => {
+    done: (item, how = {}) => {
       input.value = "";
       input.dispatchEvent(new Event("input"));
-      // After a command, a new icon or a new name you are still here.
-      if (!["command", "do-icon", "do-rename"].includes(item.kind)) leave();
+      // After a command, a new icon or a new name you are still here, and
+      // after a split view, which this tab is half of.
+      if (!how.split && !["command", "do-icon", "do-rename"].includes(item.kind)) leave();
     },
+    // A split view is made with this tab.
+    splitFrom: async () => (await chrome.tabs.getCurrent().catch(() => null))?.id,
     cancel: () => input.blur(),
     changed: ({ active }) => (panel.hidden = !active),
   });

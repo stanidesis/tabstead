@@ -474,6 +474,19 @@ const api = {
       return ws.moveTabOut(tabId, (options) => createWindow(screen, from, options));
     }),
 
+  // A tab or a page beside the tab you are on (`anchorTabId`, else the active
+  // tab of `windowId`), the two in a split view. See ws.splitBeside.
+  splitBeside: ({ anchorTabId, windowId, tabId, url, side }) =>
+    store.locked(async () => {
+      let anchor = anchorTabId;
+      if (anchor == null) {
+        const win = await normalWindow(windowId);
+        anchor = win?.tabs.find((t) => t.active)?.id;
+      }
+      if (anchor == null) throw new Error("There is no tab here to go beside.");
+      return ws.splitBeside(anchor, { tabId, url, side });
+    }),
+
   // For a new search engine: the site's name, from the page pasted or else
   // its home page, and the address its own OpenSearch description gives.
   async lookupEngine({ url }) {

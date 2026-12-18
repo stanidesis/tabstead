@@ -49,6 +49,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 - **Playing** tabs show small moving bars, and so does their workspace, with a count if more than one tab plays. This includes a closed workspace whose tab plays on in the background. Muted tabs show the bars grey and struck through. Before you type, playing tabs come first, and typing "playing" finds them.
 - **Archived** results wait behind one row at the end, such as "4 archived results".
 - `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
+- **Split view:** `⇧↵` opens a tab, saved link, bookmark, page or search on the right of the tab you are on, the two side by side. `⇧⇥` and then `↵` puts it on the left. An open tab is brought over from wherever it is, out of its workspace; anything else opens as a new tab. If your tab is already split, the new one takes its partner's place. On the new tab page, the new tab page is the other half.
 - **Open new window** opens an empty one on the screen you are looking at.
 - `⌘C` / `Ctrl+C` copies the link of the highlighted row (`⌘L` / `Ctrl+L` too, in the Open / Find window).
 - The shortcut can be changed, and made to work while another app is in front.
