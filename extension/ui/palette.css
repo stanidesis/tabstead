@@ -384,3 +384,10 @@ body {
 .item.selected .play-key {
   display: inline;
 }
+
+/* Open tabs (⌘⇧A): a tab that sleeps is fainter. */
+.item.asleep .glyph,
+.item.asleep img,
+.item.asleep .title {
+  opacity: 0.6;
+}

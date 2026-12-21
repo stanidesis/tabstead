@@ -292,3 +292,18 @@ export function placeWindow(area, from = null) {
     height,
   };
 }
+
+// The open tabs, window by window (⌘⇧A): the window you are in first, then
+// the others, the one you used last first; each window's tabs in their order
+// there. Minimized windows are left out. `order`: window ids, the one used
+// last first, as far as is known; otherwise their tab looked at last decides.
+// → [{ windowId, tabs }]
+export function tabsByWindow(tabs, current, order = []) {
+  const windows = new Map();
+  for (const t of tabs) if (!t.minimized) (windows.get(t.windowId) || windows.set(t.windowId, []).get(t.windowId)).push(t);
+  const rank = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
+  const last = (list) => Math.max(0, ...list.map((t) => t.at || 0));
+  return [...windows]
+    .sort(([a, x], [b, y]) => Number(b === current) - Number(a === current) || rank(a) - rank(b) || last(y) - last(x))
+    .map(([windowId, list]) => ({ windowId, tabs: list.sort((p, q) => p.index - q.index) }));
+}

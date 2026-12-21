@@ -19,6 +19,7 @@ import { DEFAULT_ENGINES, engineChoices, readOpenSearch, readPage, siteLabel } f
 
 const RECENT_DAYS = 30; // how far back Open/Find looks for pages you closed
 const PALETTE = { width: 760, height: 560 };
+const TAB_SWITCHER = { width: 760, height: 820 }; // the open tabs: taller, as there are more of them
 
 // ---- timers ----------------------------------------------------------------
 
@@ -163,8 +164,18 @@ chrome.windows.onCreated.addListener((win) => {
   setTimeout(() => store.locked(() => ws.rebindWindows({ only: win.id, minShared: 2 })).catch(console.error), 2000);
 });
 chrome.windows.onFocusChanged.addListener((windowId) => {
-  if (windowId !== chrome.windows.WINDOW_ID_NONE) namesSoon({ verify: true, only: windowId });
+  if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+  namesSoon({ verify: true, only: windowId });
+  usedWindow(windowId);
 });
+
+// Windows, the one used last first (for the open tabs: see paletteData).
+let windowOrder = null;
+async function usedWindow(windowId) {
+  windowOrder ||= (await chrome.storage.session.get("windowOrder")).windowOrder || [];
+  windowOrder = [windowId, ...windowOrder.filter((id) => id !== windowId)].slice(0, 50);
+  await chrome.storage.session.set({ windowOrder });
+}
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "sync") syncNow();
@@ -185,6 +196,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 
 chrome.commands.onCommand.addListener((command) => {
   if (command === "open-palette") openPalette().catch(console.error);
+  if (command === "open-tabs") openPalette("tabs").catch(console.error);
   if (command === "suspend-others") suspendOthers().catch(console.error);
 });
 
@@ -218,24 +230,29 @@ chrome.runtime.onInstalled.addListener(start);
 
 // ---- Open/Find window ------------------------------------------------------
 
-async function openPalette() {
-  const { paletteWindow } = await chrome.storage.session.get("paletteWindow");
+// mode "tabs": the open tabs only (⌘⇧A). Its shortcut again closes it; the
+// other one swaps it for the other kind.
+async function openPalette(mode = "") {
+  const { paletteWindow, paletteMode = "" } = await chrome.storage.session.get(["paletteWindow", "paletteMode"]);
   if (paletteWindow) {
     const open = await chrome.windows.get(paletteWindow).catch(() => null);
     if (open) {
       await chrome.windows.remove(paletteWindow).catch(() => {});
-      return;
+      if (paletteMode === mode) return;
     }
   }
   let target = await chrome.windows.getLastFocused({ windowTypes: ["normal"], populate: true }).catch(() => null);
   if (target && (await parking.isParking(target))) target = null;
-  const opts = { url: `ui/palette.html?win=${target?.id ?? ""}`, type: "popup", focused: true, ...PALETTE };
-  if (target && target.state !== "minimized" && target.width) {
-    opts.left = Math.round(target.left + (target.width - PALETTE.width) / 2);
-    opts.top = Math.round(target.top + Math.max(60, (target.height - PALETTE.height) / 3));
+  const size = { ...(mode === "tabs" ? TAB_SWITCHER : PALETTE) };
+  const shown = target && target.state !== "minimized" && target.width;
+  if (shown) size.height = Math.min(size.height, Math.max(PALETTE.height, target.height - 80));
+  const opts = { url: `ui/palette.html?win=${target?.id ?? ""}${mode ? `&mode=${mode}` : ""}`, type: "popup", focused: true, ...size };
+  if (shown) {
+    opts.left = Math.round(target.left + (target.width - size.width) / 2);
+    opts.top = Math.round(target.top + Math.max(40, (target.height - size.height) / 3));
   }
   const win = await chrome.windows.create(opts);
-  await chrome.storage.session.set({ paletteWindow: win.id });
+  await chrome.storage.session.set({ paletteWindow: win.id, paletteMode: mode });
 }
 
 // The browser refuses positions that are mostly off screen; then it chooses.
@@ -335,7 +352,9 @@ const api = {
     const savedTitle = {};
     for (const w of Object.values(workspaces)) for (const t of w.tabs) savedTitle[t.url] = t.title;
 
-    const live = (await parking.realWindows()).flatMap((w) => w.tabs).sort((x, y) => x.windowId - y.windowId || x.index - y.index);
+    const windows = await parking.realWindows();
+    const live = windows.flatMap((w) => w.tabs).sort((x, y) => x.windowId - y.windowId || x.index - y.index);
+    const minimized = new Set(windows.filter((w) => w.state === "minimized").map((w) => w.id));
     const liveTabs = [];
     const noSplit = chrome.tabs.SPLIT_VIEW_ID_NONE ?? -1;
     const inSplit = (t) => t && t.splitViewId !== undefined && t.splitViewId !== noSplit;
@@ -346,7 +365,7 @@ const api = {
       // Which half of a split view it is, going by its neighbour in the window.
       const pairs = (other) => inSplit(other) && other.windowId === tab.windowId && other.splitViewId === tab.splitViewId;
       const side = !inSplit(tab) ? "" : pairs(live[at + 1]) ? "left" : pairs(live[at - 1]) ? "right" : "";
-      liveTabs.push({ tabId: tab.id, url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, playing: !!tab.audible, muted: !!tab.mutedInfo?.muted, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 }); // `at`: last looked at; 0 if not since it was opened
+      liveTabs.push({ tabId: tab.id, windowId: tab.windowId, index: tab.index, minimized: minimized.has(tab.windowId), asleep: !!tab.discarded || !!intended[tab.id], url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, playing: !!tab.audible, muted: !!tab.mutedInfo?.muted, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 }); // `at`: last looked at; 0 if not since it was opened
     }
     // Tabs of a closed workspace that are still running say what they show now.
     const parked = await parking.parkedTabs();
@@ -383,6 +402,8 @@ const api = {
       // The tab you were on when you opened this, if it is one that can be kept.
       currentTab: liveTabs.find((t) => live.some((x) => x.id === t.tabId && x.active && x.windowId === windowId)) || null,
       sections: layout.sections.map((s) => ({ id: s.id, name: s.name })),
+      // Windows, the one used last first (as far as is known).
+      windowOrder: (await chrome.storage.session.get("windowOrder")).windowOrder || [],
       settings,
       currentWorkspace: bindings[windowId] || null,
     };
@@ -590,7 +611,8 @@ const api = {
   },
 
   suspendOthers: () => suspendOthers(),
-  openPalette: () => openPalette(),
+  openPalette: ({ mode } = {}) => openPalette(mode),
+  closeTab: ({ tabId }) => chrome.tabs.remove(tabId),
   async checkNamer() {
     await syncNames({ verify: true });
     return (await chrome.storage.session.get("namerError")).namerError || null;

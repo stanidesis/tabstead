@@ -40,6 +40,13 @@
       "description": "Open / find (workspaces, tabs, search engines)",
       "global": true
     },
+    "open-tabs": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+A",
+        "mac": "Command+Shift+A"
+      },
+      "description": "Open tabs: switch to, or close, a tab of an open window"
+    },
     "suspend-others": {
       "description": "Suspend every tab except the ones you are looking at"
     }

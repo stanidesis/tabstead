@@ -8,7 +8,7 @@ Workspaces for Chrome, Brave and other Chromium browsers: a tab manager where ea
 
 TabStead is a personal project, built as a replacement for Workona (it can import a Workona export). It is not in the Chrome Web Store; you [install it from this repository](#install-the-extension), which takes about a minute. Your workspaces stay in your browser unless you set up your own sync server.
 
-**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Icons and names](#icons-and-names) · [Descriptions](#descriptions) · [Side panel by keyboard](#side-panel-by-keyboard) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
+**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Open tabs](#open-tabs) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Icons and names](#icons-and-names) · [Descriptions](#descriptions) · [Side panel by keyboard](#side-panel-by-keyboard) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
 
 ## Features
 
@@ -55,6 +55,12 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 - `⌘C` / `Ctrl+C` copies the link of the highlighted row (`⌘L` / `Ctrl+L` too, in the Open / Find window).
 - The shortcut can be changed, and made to work while another app is in front.
 - Yes, those are animals walking along the title bar. They stay home if your system is set to reduce motion.
+
+### Open tabs
+
+Press `⌘⇧A` (`Ctrl+Shift+A`) for just the tabs that are open in your windows, in a taller Open / Find. The window you are in comes first, its tabs in the order they have there, then your other windows, the one you used last first, each under its workspace's name. Unsaved windows are in it too; minimized ones are not. Type to narrow it down, ↵ to go to a tab, and **⌘⌫** (Ctrl+Backspace), or Delete with nothing typed, to close one: the list stays open on the next tab, so you can close a few in a row. ⌘C, ⌘P, ⇧↵ and ⇧⇥ work as they do in Open / Find. Press the shortcut again to close it.
+
+The browser uses `⌘⇧A` for its own tab search, so it may not hand the key to TabStead. If it doesn't, set it under **Open tabs** at `brave://extensions/shortcuts` (`chrome://extensions/shortcuts` in Chrome). A window on another macOS desktop (Space) still counts as open.
 
 ### Look inside a workspace
 

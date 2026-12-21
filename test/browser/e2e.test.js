@@ -3164,3 +3164,78 @@ test("split view from Open / Find", async (t) => {
     assert.deepEqual(errors, []);
   });
 });
+
+test("Open tabs (⌘⇧A): the tabs of the open windows, to switch to or close", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const errors = [];
+  const [win] = await b.windows();
+  const url = site.page;
+  for (const name of ["a1", "a2", "a3"]) await b.openTab(win.id, url(name));
+  const other = await b.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), [url("c1")]);
+  const used = await b.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), [url("b1"), url("b2")]);
+  const away = await b.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), [url("m1")]);
+  // The test browser doesn't really minimize windows: the extension is told this one is.
+  await b.evaluate((id) => {
+    self.realGetAll ||= chrome.windows.getAll;
+    chrome.windows.getAll = async (...a) => (await self.realGetAll.apply(chrome.windows, a)).map((w) => (w.id === id ? { ...w, state: "minimized" } : w));
+  }, away);
+  t.after(() => b.evaluate(() => self.realGetAll && (chrome.windows.getAll = self.realGetAll)).catch(() => {}));
+  for (const id of [other, used, win.id]) await b.evaluate((id) => chrome.windows.update(id, { focused: true }), id);
+  await until(async () => (await b.urls(win.id)).includes(url("a3")) && (await b.urls(used)).includes(url("b2")), "the tabs to open");
+  // Every window is a workspace, saved or not.
+  await until(async () => Object.keys((await b.state()).bindings).length >= 4, "the windows to be tracked");
+
+  const page = await b.context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&mode=tabs&stay=1`);
+  const tabId = await page.evaluate(async () => (await chrome.tabs.getCurrent()).id);
+  await b.evaluate((id) => chrome.windows.create({ tabId: id, type: "popup" }), tabId);
+  await page.waitForSelector(".item");
+  const mac = await page.evaluate(() => /Mac/.test(navigator.platform));
+  const titles = () => page.locator(".item .title").allInnerTexts();
+
+  await t.test("the window you are in first, in its order; then the one used last", async () => {
+    assert.equal(await page.locator("#query").getAttribute("placeholder"), "Find an open tab");
+    const heads = await page.locator(".group").allInnerTexts();
+    assert.equal(heads.length, 3, "three windows: the minimized one is left out");
+    assert.match(heads[0], /this window/i);
+    if (process.env.SHOT_TABS) await page.setViewportSize({ width: 760, height: 560 }), await page.screenshot({ path: process.env.SHOT_TABS });
+    assert.deepEqual(await titles(), ["Page a1", "Page a2", "Page a3", "Page b1", "Page b2", "Page c1"]);
+    assert.match(await page.locator(".item").first().locator(".subtitle").innerText(), /^127\.0\.0\.1:\d+$/, "the site: the heading says where");
+    assert.match(await page.locator("#hints").innerText(), mac ? /⌘⌫ close tab/ : /Ctrl\+Backspace close tab/);
+  });
+
+  await t.test("typing filters them, and nothing else is listed", async () => {
+    await page.locator("#query").fill("b2");
+    await until(async () => JSON.stringify(await titles()) === JSON.stringify(["Page b2"]), "just b2");
+    await page.locator("#query").fill("");
+    await until(async () => (await titles()).length === 6, "all of them again");
+  });
+
+  await t.test("⌘⌫ closes the tab you are on, and the next one is picked; so does Delete", async () => {
+    await page.keyboard.press("ArrowDown");
+    await page.locator(".item.selected", { hasText: "Page a2" }).waitFor();
+    await page.keyboard.press(mac ? "Meta+Backspace" : "Control+Backspace");
+    await page.locator(".item.selected", { hasText: "Page a3" }).waitFor();
+    await until(async () => !(await b.urls(win.id)).includes(url("a2")), "a2 to be closed");
+    await page.keyboard.press("Delete");
+    await page.locator(".item.selected", { hasText: "Page b1" }).waitFor();
+    await until(async () => !(await b.urls(win.id)).includes(url("a3")), "a3 to be closed");
+    assert.deepEqual(await titles(), ["Page a1", "Page b1", "Page b2", "Page c1"]);
+    assert.equal(page.isClosed(), false, "it stays open for more");
+  });
+
+  await t.test("↵ goes to the tab", async () => {
+    assert.equal((await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: true }), used))[0]?.url, url("b1"));
+    await page.locator("#query").fill("b2");
+    await page.locator(".item.selected", { hasText: "Page b2" }).waitFor();
+    await page.keyboard.press("Enter").catch(() => {});
+    await until(async () => (await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: true }), used))[0]?.url === url("b2"), "b2 to be the tab you are on");
+    assert.deepEqual(errors, []);
+  });
+});

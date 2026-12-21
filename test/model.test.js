@@ -565,3 +565,17 @@ test("a search engine's name, when the page won't say", async () => {
   assert.equal(name("etsy.com", "https://www.etsy.com/search?q=x"), "Etsy");
   assert.equal(name("Internet Archive: Digital Library of Free &amp; Borrowable Texts, Movies, Music &amp; Wayback Machine", "https://archive.org/search?query=x"), "Internet Archive");
 });
+
+test("the open tabs, window by window", async () => {
+  const { tabsByWindow } = await import("../extension/lib/model.js");
+  const tab = (windowId, index, at = 0, more = {}) => ({ windowId, index, at, title: `${windowId}.${index}`, ...more });
+  const tabs = [tab(2, 1, 50), tab(1, 2), tab(3, 0, 900), tab(1, 0), tab(2, 0, 10), tab(1, 1, 5), tab(4, 0, 999, { minimized: true }), tab(3, 1)];
+  const titles = (groups) => groups.map((g) => g.tabs.map((t) => t.title));
+  // The window you are in first, in its own order; then the one used last.
+  assert.deepEqual(titles(tabsByWindow(tabs, 1, [3, 1, 2])), [["1.0", "1.1", "1.2"], ["3.0", "3.1"], ["2.0", "2.1"]]);
+  assert.deepEqual(titles(tabsByWindow(tabs, 1, [2, 1, 3])), [["1.0", "1.1", "1.2"], ["2.0", "2.1"], ["3.0", "3.1"]]);
+  // Not known: the one whose tab was looked at last.
+  assert.deepEqual(tabsByWindow(tabs, 2).map((g) => g.windowId), [2, 3, 1]);
+  // A window that is not on the screen is left out.
+  assert.ok(!tabsByWindow(tabs, 1).some((g) => g.windowId === 4));
+});

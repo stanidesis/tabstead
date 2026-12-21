@@ -3,7 +3,7 @@
 
 import { ago, favicon, h, send } from "./dom.js";
 import { asUrl, bareUrl, engineUrl, foundByUrl, isExact, keywordQuery, matchEngines, onlyByAbout, rank, scoreItem, snippet } from "../lib/search.js";
-import { pageKey, splitSide } from "../lib/model.js";
+import { pageKey, splitSide, tabsByWindow } from "../lib/model.js";
 import { engineChoices, hostName, suggestKeyword } from "../lib/engines.js";
 import { emojiChoices, emojiName, loadEmojiNames, nextCell } from "./emoji.js";
 
@@ -19,7 +19,8 @@ const STRONG = 95; // a workspace/tab match this good outranks engine suggestion
 // changed({ active }): called after each render; `active` = there is something to show.
 // splitFrom(): the id of the tab a split view is made with (default: the
 //   active tab of windowId).
-export function createFinder({ input, chip, results, hints, windowId: targetWindow, listWhenEmpty = true, escapeClears = false, goTo, done = () => {}, cancel = () => {}, changed = () => {}, splitFrom = async () => undefined }) {
+// tabsOnly: the open tabs and nothing else, window by window (⌘⇧A); ⌘⌫ closes one.
+export function createFinder({ input, chip, results, hints, windowId: targetWindow, tabsOnly = false, listWhenEmpty = true, escapeClears = false, goTo, done = () => {}, cancel = () => {}, changed = () => {}, splitFrom = async () => undefined }) {
 let data = null;
 let items = [];
 let selected = null; // index into items; null: wherever the list starts (see firstPick)
@@ -101,7 +102,7 @@ function buildIndex() {
     }
   }
   for (const t of liveTabs) {
-    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", about: aboutTab(t), side: t.side, playing: t.playing, muted: t.muted, paused: t.paused, song: t.song, playTab: t.playTab, at: t.at, boost: 5 });
+    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, windowId: t.windowId, index: t.index, minimized: t.minimized, asleep: t.asleep, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", about: aboutTab(t), side: t.side, playing: t.playing, muted: t.muted, paused: t.paused, song: t.song, playTab: t.playTab, at: t.at, boost: 5 });
   }
   return index;
 }
@@ -115,6 +116,8 @@ function label() {
   for (const item of open.values()) {
     item.tags = [item.playing && "Playing", "Open tab", bookmarked.has(item.url) && "Bookmark", linked.has(item.url) && "Saved link"].filter(Boolean);
   }
+  // Every one of them is an open tab there: what is worth saying is which sleep.
+  if (tabsOnly) for (const item of data.index) if (item.kind === "tab") item.tags = [item.playing && "Playing", item.asleep && "Asleep", bookmarked.has(item.url) && "Bookmark", linked.has(item.url) && "Saved link"].filter(Boolean);
   for (const b of bookmarks) {
     b.tabId = open.get(b.url)?.tabId;
     b.tags = b.tabId ? ["Open tab", "Bookmark"] : ["Bookmark"];
@@ -300,6 +303,37 @@ function detail(item, i) {
   return [item.subtitle, bareUrl(item.url).replace(/\/$/, "")].filter(Boolean).join(" · ");
 }
 
+// The open tabs (⌘⇧A): the window you are in first, then the one you used
+// last, and so on; each under its workspace's name, in its order there.
+// Before you type, a row says its site: the heading says where it is.
+function switcher() {
+  const names = Object.fromEntries(data.workspaces.map((w) => [w.id, [w.icon, w.name].filter(Boolean).join(" ")]));
+  const host = (url) => bareUrl(url).replace(/\/.*$/, "");
+  const tabs = data.index.filter((i) => i.kind === "tab");
+  return tabsByWindow(tabs, targetWindow, data.windowOrder).map(({ windowId, tabs }) => {
+    const list = tabs.map((t) => (input.value.trim() ? t : { ...t, subtitle: host(t.url) }));
+    list.head = [names[tabs[0].wsId] || "Window", windowId === targetWindow ? "this window" : ""].filter(Boolean).join(" · ");
+    return list;
+  });
+}
+
+// ⌘⌫ (Ctrl+Backspace) closes the tab of the row you are on; so does Delete
+// with nothing typed. The list stays, on the row that came next.
+const wantsClose = (e) => tabsOnly && ((e.key === "Backspace" && !e.shiftKey && !e.altKey && (MOD === "⌘" ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) || (e.key === "Delete" && !input.value && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey));
+
+async function closeTab(item) {
+  if (item?.kind !== "tab") return;
+  try {
+    await send("closeTab", { tabId: item.tabId });
+  } catch (err) {
+    return toast("Couldn't close that tab", err.message);
+  }
+  data.liveTabs = data.liveTabs.filter((t) => t.tabId !== item.tabId);
+  data.index = data.index.filter((i) => !(i.kind === "tab" && i.tabId === item.tabId));
+  render(); // `selected` stays where it was: on the row that came next
+
+}
+
 // The list before anything is typed: open workspaces, the few you had open
 // last, tabs you were on lately, then what else you can do. The other
 // workspaces are a few keystrokes away.
@@ -357,6 +391,7 @@ function compute() {
   const engines = data.settings.engines || [];
   const fallback = engines.find((e) => e.id === data.settings.defaultEngine) || engines[0];
 
+  if (tabsOnly) return text ? rank(text, switcher().flat()) : switcher().flatMap((list) => list.map((item, i) => (i ? item : { ...item, head: list.head })));
   if (task) return computeTask(text);
   if (engine === BOOKMARKS) {
     // Everything you have kept: links saved in workspaces, then the browser's bookmarks.
@@ -455,17 +490,19 @@ function render() {
       ? engine.wsId
         ? "Find one of its tabs or saved links"
         : `Search ${engine.local ? engine.name.toLowerCase() : engine.name}…`
+      : tabsOnly
+      ? "Find an open tab"
       : "Find a workspace, tab or saved link, or name a search engine";
 
   changed({ active: !!engine || !!task || !!input.value.trim() });
   if (!items.length) {
-    results.replaceChildren(h("div", { class: "none" }, task ? (task.verb === "engine" ? engineNote(input.value.trim()) : task.verb === "icon" ? "No icon by that name. You can paste any emoji." : task.verb === "rename" ? "Type the new name. An emoji in front of it becomes the icon." : task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : "Nothing found"));
+    results.replaceChildren(h("div", { class: "none" }, task ? (task.verb === "engine" ? engineNote(input.value.trim()) : task.verb === "icon" ? "No icon by that name. You can paste any emoji." : task.verb === "rename" ? "Type the new name. An emoji in front of it becomes the icon." : task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : tabsOnly ? (input.value.trim() ? "No open tab matches" : "No open tabs") : "Nothing found"));
   } else {
     const rows = items.map((item, i) =>
         item.kind === "do-icon" && item.icon ? null : h(
           "div",
           {
-            class: `item${i === selected ? " selected" : ""}${item.kind === "archived" ? " archived-toggle" : ""}${item.kind === "closed" ? " closed" : ""}${!task && splitWith(item) ? " splittable" : ""}`,
+            class: `item${i === selected ? " selected" : ""}${item.kind === "archived" ? " archived-toggle" : ""}${item.kind === "closed" ? " closed" : ""}${tabsOnly && item.asleep ? " asleep" : ""}${!task && splitWith(item) ? " splittable" : ""}`,
             onclick: (e) => choose(item, e),
             onmousemove: () => {
               if (selected !== i) {
@@ -504,6 +541,8 @@ function showHints() {
       ? [h("span", { class: "does" }, task.verb === "engine" ? (task.pick ? "↵ add it" : "↵ your search goes there") : task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
       ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ new window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), engine.local ? h("span", {}, `${MOD}C copy link`) : null, h("span", {}, "⌫ back")].filter(Boolean)
+      : tabsOnly
+      ? [h("span", {}, "↵ switch"), h("span", {}, `${MOD === "⌘" ? "⌘⌫" : "Ctrl+Backspace"} close tab`), h("span", {}, `${MOD}C copy link`), h("span", {}, `${PLAY_KEY} pause`), h("span", {}, "⇧↵ split right"), h("span", {}, "esc close")]
       : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ new window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), h("span", {}, `${MOD}C copy link`), h("span", {}, "⇥ look inside"), h("span", {}, "esc close")])
   );
 }
@@ -780,6 +819,10 @@ function toast(text, more) {
 }
 
 input.addEventListener("keydown", (e) => {
+  if (wantsClose(e)) {
+    e.preventDefault();
+    return void closeTab(items[selected]);
+  }
   if (wantsPlay(e)) {
     e.preventDefault(); // not the print dialog
     if (!task) togglePlay(items[selected]);
@@ -828,7 +871,7 @@ input.addEventListener("keydown", (e) => {
       toLeft = !toLeft;
       return showHints();
     }
-    if (engine || task) return;
+    if (engine || task || tabsOnly) return;
     // On a workspace, Tab looks inside it: just its tabs and saved links.
     const at = items[selected];
     if (at?.kind === "workspace") return enterEngine({ id: "ws:" + at.wsId, wsId: at.wsId, name: at.title, icon: at.icon, local: true });
