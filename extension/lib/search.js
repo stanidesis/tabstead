@@ -37,7 +37,9 @@ const fieldsOf = (item) => [
   [item.kind === "task" ? "" : item.subtitle, 0.55],
   [bareUrl(item.url), 0.6],
   // "playing" finds what makes a sound (a tab, or a workspace one of whose tabs does).
-  [item.playing ? (item.muted ? "playing muted" : "playing") : "", 0.5],
+  [item.playing ? (item.muted ? "playing muted" : "playing") : item.paused ? "paused" : "", 0.5],
+  // The song a tab plays, and who by (its workspace shows it, but the tab is what you're after).
+  [item.song && !item.archived && item.kind !== "workspace" ? [item.song.title, item.song.artist].filter(Boolean).join(" · ") : "", 0.6],
 ];
 
 // Matches on the title, on where the item lives, or on its address. The words

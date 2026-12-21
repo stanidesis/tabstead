@@ -11,6 +11,7 @@ import { aboutTabChanged, knownAbout, readAllAbout } from "./lib/about.js";
 import * as parking from "./lib/parking.js";
 import * as savedmark from "./lib/savedmark.js";
 import { syncNames } from "./lib/namer.js";
+import * as media from "./lib/media.js";
 import { SETTINGS_ID, looksLikeUrl, pageKey, placeWindow, savableUrl } from "./lib/model.js";
 import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
 import { readWorkona } from "./lib/workona.js";
@@ -76,6 +77,7 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   if (info.status === "complete") wokeUp(tab).catch(() => {}).then(() => savedmark.lookSoon(tabId));
   savedmark.tabChanged(tabId, info);
   aboutTabChanged(tabId, info);
+  media.soundChanged(tabId, info);
   if (parking.isParkingPage(info.url)) tidyStrays();
   if (info.url !== undefined || info.pinned !== undefined || info.groupId !== undefined || info.splitViewId !== undefined) snapshotLater(tab.windowId);
   else if (info.title !== undefined) snapshotLater(tab.windowId, 5000);
@@ -84,6 +86,7 @@ chrome.tabs.onRemoved.addListener((tabId, info) => {
   ws.forgetIntended(tabId);
   forgetAsleep(tabId);
   savedmark.tabGone(tabId);
+  media.tabGone(tabId);
   parking.parkedTabGone(tabId).catch(console.error);
   if (!info.isWindowClosing) snapshotLater(info.windowId);
 });
@@ -355,7 +358,7 @@ const api = {
         const tab = running.get(ids[i]);
         if (!tab) return t;
         const title = tab.discarded || intended[tab.id] || looksLikeUrl(tab.title) ? t.title : tab.title;
-        return { ...t, title, shows: intended[tab.id] || tab.url, running: !tab.discarded, playing: !!tab.audible, muted: !!tab.mutedInfo?.muted, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 };
+        return { ...t, title, shows: intended[tab.id] || tab.url, running: !tab.discarded, liveTabId: tab.id, playing: !!tab.audible, muted: !!tab.mutedInfo?.muted, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 };
       });
     };
     const about = await knownAbout();
@@ -384,6 +387,10 @@ const api = {
       currentWorkspace: bindings[windowId] || null,
     };
   },
+
+  // What tabs play, or were paused: { [tabId]: { title, artist, state } }.
+  nowPlaying: () => media.nowPlaying(),
+  setPlaying: ({ tabId, play }) => media.setPlaying(tabId, !!play),
 
   open: ({ wsId, windowId, newWindow, url }) => store.locked(() => ws.openWorkspace(wsId, { windowId, newWindow, url })),
 

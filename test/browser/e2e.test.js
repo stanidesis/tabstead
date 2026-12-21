@@ -13,6 +13,42 @@ const EXTENSION = path.join(ROOT, "extension");
 const EXTENSION_ID = "nnokkfdjmiihpmepiimledkljdhkfagd";
 
 // A tiny website so tests don't touch the internet.
+// A second of silence, as a WAV file.
+const SILENCE = (() => {
+  const rate = 8000;
+  const wav = Buffer.alloc(44 + rate, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + rate, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); // PCM
+  wav.writeUInt16LE(1, 22); // mono
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34); // 8 bits
+  wav.write("data", 36);
+  wav.writeUInt32LE(rate, 40);
+  return "data:audio/wav;base64," + wav.toString("base64");
+})();
+
+// The test browser has no sound, so tabs never play: the extension is told
+// these do (muting them is real). Returns a function that undoes it.
+async function pretendPlaying(b, ids) {
+  await b.evaluate((playing) => {
+    self.realTabs ||= { query: chrome.tabs.query, get: chrome.tabs.get, getAll: chrome.windows.getAll };
+    const fix = (t) => (t && playing.includes(t.id) ? { ...t, audible: true } : t);
+    chrome.tabs.query = async (filter = {}, ...a) => {
+      if (!filter.audible) return (await self.realTabs.query.call(chrome.tabs, filter, ...a)).map(fix);
+      const { audible, ...rest } = filter;
+      return (await self.realTabs.query.call(chrome.tabs, rest, ...a)).filter((t) => playing.includes(t.id) || t.audible).map(fix);
+    };
+    chrome.tabs.get = async (...a) => fix(await self.realTabs.get.apply(chrome.tabs, a));
+    chrome.windows.getAll = async (...a) => (await self.realTabs.getAll.apply(chrome.windows, a)).map((w) => ({ ...w, tabs: w.tabs?.map(fix) }));
+  }, ids);
+  return () => b.evaluate(() => self.realTabs && (Object.assign(chrome.tabs, { query: self.realTabs.query, get: self.realTabs.get }), (chrome.windows.getAll = self.realTabs.getAll))).catch(() => {});
+}
+
 function startSite() {
   return new Promise((resolve) => {
     const hits = [];
@@ -23,6 +59,12 @@ function startSite() {
       const html = `<!doctype html><title>Page ${name}</title><h1>${name}</h1>`;
       // A shop's search results, for adding it as a search engine.
       if (name === "find") return res.end(`<!doctype html><title>Results &amp; more | Corner Shop</title><h1>found</h1>`);
+      // A "song" page plays (a silent loop, muted so it may start by itself)
+      // and tells the browser's media controls what it is; "song-plain" doesn't say.
+      if (name.startsWith("song")) {
+        const named = name === "song" ? `navigator.mediaSession.metadata = new MediaMetadata({ title: "So What", artist: "Miles Davis" });` : "";
+        return res.end(`<!doctype html><title>Page ${name}</title><video muted loop autoplay src="${SILENCE}"></video><script>${named}</script>`);
+      }
       // A "hop" page sends the browser on at once, the way sign-in checks do.
       if (name.startsWith("hop")) return res.end(`<!doctype html><title>Hop</title><script>location.replace("/heavy-after-${name}")</script>`);
       // A "stuck" page never finishes arriving.
@@ -2659,20 +2701,8 @@ test("what Open/Find lists before you type", async (t) => {
     await look((await b.evaluate((url) => chrome.tabs.query({ url }), site.page(here)))[0].id); // not on one of them
     await until(async () => (await b.saved(hereId)).includes(site.page("tune2")), "the tabs to be saved");
     const beta = (await b.evaluate((url) => chrome.tabs.query({ url }), site.page(loud)))[0].id; // running while its workspace is closed
-    // The test browser has no sound, so tabs never play: the extension is
-    // told these do. Muting them is real.
-    await b.evaluate((playing) => {
-      self.realTabs ||= { query: chrome.tabs.query, get: chrome.tabs.get, getAll: chrome.windows.getAll };
-      const plays = (fn) => async (...a) => {
-        const out = await fn.apply(chrome.tabs, a);
-        const fix = (t) => (t && playing.includes(t.id) ? { ...t, audible: true } : t);
-        return Array.isArray(out) ? out.map(fix) : fix(out);
-      };
-      chrome.tabs.query = plays(self.realTabs.query);
-      chrome.tabs.get = plays(self.realTabs.get);
-      chrome.windows.getAll = async (...a) => (await self.realTabs.getAll.apply(chrome.windows, a)).map((w) => ({ ...w, tabs: w.tabs?.map((t) => (playing.includes(t.id) ? { ...t, audible: true } : t)) }));
-    }, [...tunes, beta]);
-    t.after(() => b.evaluate(() => self.realTabs && (Object.assign(chrome.tabs, { query: self.realTabs.query, get: self.realTabs.get }), (chrome.windows.getAll = self.realTabs.getAll))).catch(() => {}));
+    const stopPretending = await pretendPlaying(b, [...tunes, beta]);
+    t.after(stopPretending);
 
     const page = await open();
     const list = await until(async () => {
@@ -2705,10 +2735,73 @@ test("what Open/Find lists before you type", async (t) => {
     assert.notEqual(await row(loud).locator(".eq i").first().evaluate((el) => getComputedStyle(el).animationName), "none", "the others move");
     if (process.env.SHOT_MUTED) await page.screenshot({ path: process.env.SHOT_MUTED });
 
-    await b.evaluate(() => (Object.assign(chrome.tabs, { query: self.realTabs.query, get: self.realTabs.get }), (chrome.windows.getAll = self.realTabs.getAll)));
+    await stopPretending();
     await b.evaluate((ids) => chrome.tabs.remove(ids), tunes);
     await until(async () => !(await b.saved(hereId)).includes(site.page("tune")), "the tabs to go");
     await page.close();
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("what plays: the song under the row, and ⌘P pauses it and plays it again", async () => {
+    const hereId = (await b.state()).bindings[win.id];
+    const here = Object.keys(made).find((n) => made[n] === hereId);
+    const song = await b.openTab(win.id, site.page("song"));
+    const plain = await b.openTab(win.id, site.page("song-plain"));
+    await look((await b.evaluate((url) => chrome.tabs.query({ url }), site.page(here)))[0].id);
+    const audio = (id) => b.evaluate(async (id) => (await chrome.scripting.executeScript({ target: { tabId: id }, func: () => ({ paused: document.querySelector("video").paused, at: document.querySelector("video").currentTime }) }))[0].result, id);
+    await until(async () => (await audio(song)).at > 0 && (await audio(plain)).at > 0, "the pages to play");
+    const stopPretending = await pretendPlaying(b, [song, plain]);
+    t.after(stopPretending);
+
+    const page = await open();
+    const key = (await page.evaluate(() => /Mac/.test(navigator.platform))) ? "Meta+p" : "Control+Shift+P";
+    const row = (title) => page.locator(".item", { has: page.locator(".title", { hasText: new RegExp(`^${title}$`) }) }).first();
+    await row("Page song").locator(".about.song").waitFor();
+    assert.equal(await row("Page song").locator(".about.song").innerText(), "♪ So What · Miles Davis");
+    assert.equal(await row(here).locator(".about.song").innerText(), "♪ So What · Miles Davis", "and its workspace");
+    assert.equal(await row("Page song-plain").locator(".about.song").count(), 0, "a page that doesn't say keeps just the bars");
+    assert.equal(await row("Page song-plain").locator(".eq").count(), 1);
+
+    // Found by who it is by; the row you are on has the pause button.
+    await page.locator("#query").fill("miles davis");
+    const on = page.locator(".item.selected", { hasText: "Page song" });
+    await on.waitFor();
+    assert.ok(await on.locator(".play-pause:not(.play)").isVisible(), "a pause button");
+    assert.ok(await on.locator(".play-key").isVisible());
+    if (process.env.SHOT_SONG) await page.locator("#query").fill(""), await row("Page song").hover(), await page.screenshot({ path: process.env.SHOT_SONG }), await page.locator("#query").fill("miles davis"), await on.waitFor();
+    await page.keyboard.press(key);
+    await until(async () => (await audio(song)).paused, "the song to pause");
+    await on.locator(".about.song", { hasText: "Paused · So What · Miles Davis" }).waitFor();
+    assert.equal(await on.locator(".eq").count(), 0, "no bars");
+    assert.equal(await on.locator(".play-pause.play").count(), 1, "a play button");
+    assert.equal((await audio(plain)).paused, false, "the other plays on");
+    await page.close();
+
+    // Paused, it isn't heard any more, but it stays in the list.
+    await stopPretending();
+    const again = await open();
+    const row2 = (title) => again.locator(".item", { has: again.locator(".title", { hasText: new RegExp(`^${title}$`) }) }).first();
+    await row2("Page song").locator(".about.song", { hasText: "Paused · So What · Miles Davis" }).waitFor();
+    if (process.env.SHOT_PAUSED) await again.screenshot({ path: process.env.SHOT_PAUSED });
+    await row2("Page song").locator(".play-pause.play").click();
+    await until(async () => !(await audio(song)).paused, "the song to play again");
+    await row2("Page song").locator(".about.song", { hasText: "♪ So What · Miles Davis" }).waitFor();
+    assert.equal(await row2("Page song").locator(".eq").count(), 1, "bars again");
+
+    // A page that doesn't say what it plays can still be paused.
+    await pretendPlaying(b, [plain]);
+    await again.close();
+    const third = await open();
+    await third.locator("#query").fill("song-plain");
+    await third.locator(".item.selected", { hasText: "Page song-plain" }).waitFor();
+    await third.keyboard.press(key);
+    await until(async () => (await audio(plain)).paused, "the plain one to pause");
+    await third.locator(".item.selected .about.song", { hasText: /^Paused$/ }).waitFor();
+    await third.close();
+
+    await stopPretending();
+    await b.evaluate((ids) => chrome.tabs.remove(ids), [song, plain]);
+    await until(async () => !(await b.saved(hereId)).includes(site.page("song")), "the tabs to go");
     assert.deepEqual(errors, []);
   });
 

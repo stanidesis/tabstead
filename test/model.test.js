@@ -505,6 +505,32 @@ test("“playing” finds what makes a sound", () => {
   assert.deepEqual(rank("muted", items).map((i) => i.title), ["Focus music"]);
 });
 
+test("the song a tab plays is found by its name and who it is by", () => {
+  const items = [
+    { title: "Kind of Blue – YouTube Music", playing: true, song: { title: "So What", artist: "Miles Davis" } },
+    { title: "Late Night Mix – SoundCloud", paused: true, song: { title: "Teardrop", artist: "Massive Attack" } },
+    { title: "Old mix", archived: true, song: { title: "So What", artist: "Miles Davis" } },
+    { kind: "workspace", title: "Focus", playing: 1, song: { title: "So What", artist: "Miles Davis" } },
+  ];
+  assert.deepEqual(rank("miles", items).map((i) => i.title), ["Kind of Blue – YouTube Music"]);
+  assert.deepEqual(rank("teardrop", items).map((i) => i.title), ["Late Night Mix – SoundCloud"]);
+  assert.deepEqual(rank("paused", items).map((i) => i.title), ["Late Night Mix – SoundCloud"]);
+});
+
+test("what a tab plays, put together from its frames", async () => {
+  const { combine } = await import("../extension/lib/media.js");
+  const frame = (o) => ({ title: "", artist: "", session: "none", playing: false, paused: false, ...o });
+  // The song from the frame that has one; playing if any frame plays.
+  assert.deepEqual(combine([frame({ title: "So What", artist: "Miles Davis", session: "playing" }), frame({ playing: true })]), { title: "So What", artist: "Miles Davis", state: "playing" });
+  assert.deepEqual(combine([frame({ paused: true }), frame({ playing: true })]).state, "playing");
+  assert.deepEqual(combine([frame({ title: "Teardrop", session: "paused" })]), { title: "Teardrop", artist: "", state: "paused" });
+  // No song, but a video waits half way through.
+  assert.deepEqual(combine([frame({ paused: true })]), { title: "", artist: "", state: "paused" });
+  // Nothing plays or waits: nothing to show.
+  assert.equal(combine([frame({ title: "Left over" })]), null);
+  assert.equal(combine([]), null);
+});
+
 test("a search engine from the address of a search", async () => {
   const { engineChoices, readPage, readOpenSearch, suggestKeyword } = await import("../extension/lib/engines.js");
   const first = (u) => engineChoices(u)[0]?.url;

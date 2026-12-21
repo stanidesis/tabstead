@@ -27,6 +27,7 @@ let engine = null; // set while typing a query for one search engine, or for boo
 let bookmarks = []; // { kind: "bookmark", url, title, subtitle }
 let pages = []; // { kind: "closed", url, title, at }: visited lately, newest first
 let closed = []; // those of them that are nowhere else to be found (see label)
+let media = {}; // what tabs play, or were paused: { [tabId]: { title, artist, state } } (see nowPlaying)
 let toLeft = false; // ⇧⇥: the next ↵ opens the row on the left of this tab, in a split view
 
 // A tab that is half of a split view says which half.
@@ -51,11 +52,21 @@ function buildIndex() {
   const notes = new Map();
   for (const w of data.workspaces) for (const g of w.links) for (const l of g.items) if (l.note && !w.archived) notes.set(pageKey(l.url), l.note);
   const aboutTab = (t) => notes.get(pageKey(t.url)) || t.about || "";
+  // What a tab plays. One that was just paused may still count as audible
+  // for a moment: what the page says goes.
+  const tune = (t, tabId) => {
+    const m = tabId != null && media[tabId];
+    const playing = !!t.playing && m?.state !== "paused";
+    const song = m?.title ? { title: m.title, artist: m.artist } : null;
+    return { playTab: playing || m ? tabId : undefined, playing, paused: !playing && m?.state === "paused", song };
+  };
+  const liveTabs = data.liveTabs.map((t) => ({ ...t, ...tune(t, t.tabId) }));
+  const tabsOf = (w) => w.tabs.map((t) => ({ ...t, ...tune(t, t.liveTabId) }));
   // How many tabs of each workspace are playing, open or running while it is closed.
   const sound = {};
   const heard = (wsId, t) => t.playing && (sound[wsId] ||= []).push(t);
-  for (const t of data.liveTabs) heard(t.wsId, t);
-  for (const w of data.workspaces) if (!w.archived) for (const t of w.tabs) heard(w.id, t);
+  for (const t of liveTabs) heard(t.wsId, t);
+  for (const w of data.workspaces) if (!w.archived) for (const t of tabsOf(w)) heard(w.id, t);
   const index = [];
   for (const w of data.workspaces) {
     index.push({
@@ -72,12 +83,15 @@ function buildIndex() {
       archived: w.archived,
       playing: sound[w.id]?.length || 0,
       muted: !!sound[w.id]?.every((t) => t.muted),
+      // Its playing tabs: the first song is shown, and ⌘P pauses them all.
+      song: sound[w.id]?.find((t) => t.song)?.song || null,
+      playTabs: (sound[w.id] || []).map((t) => t.playTab).filter((id) => id != null),
       boost: w.archived ? 0 : 15,
     });
     // Tabs and links of an archived workspace open on their own, without restoring it.
     const where = w.archived ? `${w.name} (archived)` : w.name;
-    for (const [i, t] of w.tabs.entries()) {
-      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, about: aboutTab(t), shows: t.shows, running: !!t.running, playing: !!t.playing, muted: !!t.muted, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
+    for (const [i, t] of tabsOf(w).entries()) {
+      index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, about: aboutTab(t), shows: t.shows, running: !!t.running, playing: t.playing, muted: !!t.muted, paused: t.paused, song: t.song, playTab: t.playTab, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
     }
     for (const g of w.links) {
       for (const l of g.items) {
@@ -86,8 +100,8 @@ function buildIndex() {
       }
     }
   }
-  for (const t of data.liveTabs) {
-    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", about: aboutTab(t), side: t.side, playing: t.playing, muted: t.muted, at: t.at, boost: 5 });
+  for (const t of liveTabs) {
+    index.push({ kind: "tab", tabId: t.tabId, wsId: t.wsId, url: t.url, title: t.title, subtitle: names[t.wsId] || "Other window", about: aboutTab(t), side: t.side, playing: t.playing, muted: t.muted, paused: t.paused, song: t.song, playTab: t.playTab, at: t.at, boost: 5 });
   }
   return index;
 }
@@ -461,9 +475,10 @@ function render() {
             },
           },
           glyph(item),
-          h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, detail(item, i)), aboutLine(item, i)),
+          h("div", { class: "text" }, h("span", { class: "title ellipsis" }, item.title), h("span", { class: "subtitle ellipsis" }, detail(item, i)), songLine(item), aboutLine(item, i)),
           item.side ? h("span", { class: `split-mark ${item.side}`, title: SIDES[item.side], role: "img", "aria-label": SIDES[item.side] }) : null,
           playingMark(item),
+          playButton(item),
           // "Playing" is there to be found by; the bars show it.
           (item.tags || []).filter((tag) => tag !== "Playing").map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
           // The side panel's mark: filled when the workspace is open, hollow when it is not.
@@ -528,6 +543,53 @@ function playingMark(item) {
   const n = typeof item.playing === "number" ? item.playing : 1;
   const says = `${n > 1 ? `${n} tabs playing` : "Playing"}${item.muted ? ", muted" : ""}`;
   return h("span", { class: `eq${item.muted ? " muted" : ""}`, title: says, role: "img", "aria-label": says }, h("i"), h("i"), h("i"), n > 1 ? h("b", {}, String(n)) : null);
+}
+
+// What plays: "♪ So What · Miles Davis" under the row, or "Paused · …".
+function songLine(item) {
+  if (item.archived || !(item.paused || (item.playing && item.song))) return null;
+  const song = item.song ? [h("b", {}, item.song.title), item.song.artist ? ` · ${item.song.artist}` : ""] : [];
+  return h("div", { class: "about song ellipsis" }, item.paused ? ["Paused", ...(song.length ? [" · ", ...song] : [])] : ["♪ ", ...song]);
+}
+
+// What ⌘P pauses or starts again on a row: [tab ids], and which it does.
+function playable(item) {
+  if (!item || item.archived) return null;
+  if (item.kind === "workspace") return item.playTabs?.length ? { tabs: item.playTabs, play: false } : null;
+  if (item.playTab == null || !(item.playing || item.paused)) return null;
+  return { tabs: [item.playTab], play: !!item.paused };
+}
+
+// A round button: pause on the row you are on while it plays, ▶ on a paused one.
+function playButton(item) {
+  const can = playable(item);
+  if (!can) return null;
+  const says = can.play ? "Play" : "Pause";
+  return [
+    h("span", { class: "hint play-key" }, PLAY_KEY),
+    h("button", { class: `play-pause${can.play ? " play" : ""}`, title: `${says} (${PLAY_KEY})`, "aria-label": says, tabIndex: -1, onclick: (e) => (e.stopPropagation(), togglePlay(item)) }),
+  ];
+}
+
+async function togglePlay(item) {
+  const can = playable(item);
+  if (!can) return toast("Nothing playing here", "Go to a tab that plays to pause it");
+  const outcomes = await Promise.allSettled(can.tabs.map((tabId) => send("setPlaying", { tabId, play: can.play })));
+  for (const [i, tabId] of can.tabs.entries()) {
+    if (outcomes[i].status !== "fulfilled") continue;
+    media[tabId] = { title: "", artist: "", ...media[tabId], state: can.play ? "playing" : "paused" };
+    // Started again: it plays now, before the browser has heard it.
+    if (can.play) for (const t of [...data.liveTabs, ...data.workspaces.flatMap((w) => w.tabs)]) if ((t.tabId ?? t.liveTabId) === tabId) t.playing = true;
+  }
+  const failed = outcomes.find((r) => r.status === "rejected");
+  if (failed) toast(failed.reason?.message || "Couldn't do that");
+  reindex();
+}
+
+function reindex() {
+  data.index = buildIndex();
+  label();
+  refresh();
 }
 
 // Icons sit side by side under the name of their set; a row that is not an
@@ -687,6 +749,11 @@ input.addEventListener("input", () => {
   render();
 });
 
+// ⌘P pauses or plays the row you are on. On Windows and Linux, Ctrl+P
+// already goes up the list, so it is Ctrl+Shift+P there.
+const PLAY_KEY = MOD === "⌘" ? "⌘P" : "Ctrl+Shift+P";
+const wantsPlay = (e) => e.key.toLowerCase() === "p" && !e.altKey && (MOD === "⌘" ? e.metaKey && !e.ctrlKey && !e.shiftKey : e.ctrlKey && e.shiftKey && !e.metaKey);
+
 // ⌘C / Ctrl+C copies the address of the row you are on (unless you selected
 // text to copy), and so does ⌘L / Ctrl+L in the Open/Find window. On the new
 // tab page that goes to the address bar, as everywhere.
@@ -713,6 +780,11 @@ function toast(text, more) {
 }
 
 input.addEventListener("keydown", (e) => {
+  if (wantsPlay(e)) {
+    e.preventDefault(); // not the print dialog
+    if (!task) togglePlay(items[selected]);
+    return;
+  }
   if (wantsLink(e)) {
     e.preventDefault();
     return void copyLink(items[selected]);
@@ -786,10 +858,9 @@ chrome.tabs.onUpdated.addListener((_id, info) => {
   soundTimer = setTimeout(async () => {
     const fresh = await send("paletteData", { windowId: targetWindow }).catch(() => null);
     if (!fresh) return;
+    media = await send("nowPlaying").catch(() => media);
     data = { ...fresh, index: null };
-    data.index = buildIndex();
-    label();
-    refresh();
+    reindex();
   }, 250);
 });
 
@@ -800,6 +871,13 @@ async function load() {
   data.index = buildIndex();
   label();
   render();
+  // What plays is asked of the pages themselves, so it comes a moment later.
+  send("nowPlaying")
+    .then((found) => {
+      media = found || {};
+      reindex();
+    })
+    .catch(() => {});
   send("bookmarks")
     .then((list) => {
       bookmarks = list.map((b) => ({ kind: "bookmark", url: b.url, title: b.title, subtitle: b.folder }));

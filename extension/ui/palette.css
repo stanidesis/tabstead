@@ -334,3 +334,53 @@ body {
     animation: none;
   }
 }
+
+/* What plays: the song under the row, and a round pause / play button. */
+.item .about.song b {
+  color: var(--text);
+  font-weight: 600;
+}
+.item .play-pause {
+  flex: none;
+  display: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.item.selected .play-pause,
+.item .play-pause.play {
+  display: grid;
+}
+.item.selected .play-pause {
+  border-color: var(--ember);
+}
+/* Pause: two bars. Play: a triangle. */
+.item .play-pause::before {
+  content: "";
+  width: 8px;
+  height: 9px;
+  border-left: 3px solid currentColor;
+  border-right: 3px solid currentColor;
+  box-sizing: border-box;
+}
+.item .play-pause.play::before {
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border-left: 8px solid currentColor;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-right: 0;
+}
+.item .play-key {
+  display: none;
+}
+.item.selected .play-key {
+  display: inline;
+}
