@@ -537,6 +537,50 @@ test("sync between two browsers", async (t) => {
   });
 });
 
+test("right-clicking a link: Open in… a workspace", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const [win] = await b.windows();
+  await b.openTab(win.id, site.page("a"));
+  const home = await b.call("adoptWindow", { windowId: win.id, name: "Home" });
+  const shelf = await b.call("createWorkspace", { name: "Shelf", open: false });
+  await b.call("setWorkspaceIcon", { wsId: shelf, icon: "📚" });
+  await b.call("archiveWorkspace", { wsId: await b.call("createWorkspace", { name: "Put away", open: false }) });
+  const menu = () => b.evaluate(() => self.tabstead.linkMenuNow());
+  const click = (wsId, linkUrl) => b.evaluate(([id, linkUrl, windowId]) => self.tabstead.menuClicked({ menuItemId: "open-in:" + id, linkUrl }, { windowId, incognito: false }), [wsId, linkUrl, win.id]);
+
+  await t.test("the open workspaces, a line, then the rest; nothing archived", async () => {
+    assert.deepEqual(await menu(), [{ id: home, title: "Home" }, null, { id: shelf, title: "📚 Shelf" }]);
+    // The browser has them too.
+    for (const id of ["open-in", "open-in:" + home, "open-in:" + shelf]) await b.evaluate((id) => chrome.contextMenus.update(id, {}), id);
+  });
+
+  await t.test("a closed workspace opens where you are, with the link", async () => {
+    await click(shelf, site.page("x"));
+    await until(async () => (await b.state()).bindings[win.id] === shelf, "the window to show the workspace");
+    await until(async () => (await b.urls(win.id)).includes(site.page("x")), "the link to open in it");
+    await until(async () => JSON.stringify(await menu()) === JSON.stringify([{ id: shelf, title: "📚 Shelf" }, null, { id: home, title: "Home" }]), "the menu to follow");
+  });
+
+  await t.test("an open one gets a new tab, or goes to the page if it is there already", async () => {
+    await click(shelf, site.page("y"));
+    await until(async () => (await b.urls(win.id)).includes(site.page("y")), "a new tab for the link");
+    const count = (await b.urls(win.id)).length;
+    await click(shelf, site.page("x"));
+    await until(async () => (await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: true }), win.id))[0]?.url === site.page("x"), "the page that was there to come forward");
+    assert.equal((await b.urls(win.id)).length, count, "no new tab");
+  });
+
+  await t.test("a workspace made or renamed shows up", async () => {
+    const made = await b.call("createWorkspace", { name: "Fresh", open: false });
+    await until(async () => (await menu()).some((x) => x?.id === made && x.title === "Fresh"), "the new one");
+  });
+});
+
 test("tab groups", async (t) => {
   const site = await startSite();
   const server = await startServer();
@@ -1055,6 +1099,44 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     assert.equal((await b.state()).bindings[out], made, "the saved workspace keeps its window");
     for (const id of [again, out]) await b.evaluate((id) => chrome.windows.remove(id), id);
     await b.call("deleteWorkspace", { wsId: made });
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("Move tab to a new private window: the page opens there, and the tab goes", async () => {
+    // TabStead can't see into private windows, so the test notes what it asks for.
+    await b.evaluate(() => {
+      self.privateAsked = [];
+      self.realCreate ||= chrome.windows.create;
+      chrome.windows.create = (options) => (options?.incognito && self.privateAsked.push(options), self.realCreate.call(chrome.windows, options));
+    });
+    try {
+      const url = site.page("private");
+      const tabId = await b.openTab(win.id, url);
+      const wsId = (await b.state()).bindings[win.id];
+      await until(async () => (await ws(wsId)).tabs.some((x) => x.url === url), "the tab to be saved in its workspace");
+      await goTo(url);
+      const page = await finder();
+      await choose(page, "move", "Move tab");
+      await page.locator(".item", { hasText: "New private window" }).waitFor();
+      await choose(page, "private", "Open “Page private” in a private window");
+      await until(async () => !(await b.evaluate((id) => chrome.tabs.get(id).then(() => true, () => false), tabId)), "the tab to close");
+      const asked = await b.evaluate(() => self.privateAsked);
+      assert.equal(asked.length, 1);
+      assert.equal(asked[0].url, url);
+      assert.equal(asked[0].tabId, undefined, "a new tab: a tab can't cross into a private window");
+      await until(async () => !(await ws(wsId)).tabs.some((x) => x.url === url), "the tab to leave its workspace");
+      assert.equal((await b.state()).bindings[win.id], wsId, "which stays where it was");
+
+      // Open new private window, from the commands.
+      const again = await finder();
+      await again.locator("#query").fill("private window");
+      await again.locator(".item.selected", { hasText: "Open new private window" }).waitFor();
+      await again.keyboard.press("Enter").catch(() => {});
+      await until(async () => (await b.evaluate(() => self.privateAsked)).length === 2, "a private window to be asked for");
+      assert.equal((await b.evaluate(() => self.privateAsked))[1].url, undefined, "an empty one");
+    } finally {
+      await b.evaluate(() => (chrome.windows.create = self.realCreate));
+    }
     assert.deepEqual(errors, []);
   });
 

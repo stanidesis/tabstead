@@ -1029,14 +1029,24 @@ export async function moveTabTo(tabId, wsId, { newWorkspace, group, groupName } 
 
 // Move the tab out of its workspace into a window of its own, which then is an
 // unsaved one like any other new window. `create` makes a window from options
-// for chrome.windows.create.
-export async function moveTabOut(tabId, create) {
-  const { tab, from } = await tabToSend(tabId);
+// for chrome.windows.create. With `incognito` the window is a private one: a
+// tab can't cross over into one, so the page opens there anew and the tab here
+// closes. TabStead keeps nothing of a private window; it returns null then.
+export async function moveTabOut(tabId, create, { incognito = false } = {}) {
+  const { tab, url, from } = await tabToSend(tabId);
+  const crossing = incognito && !tab.incognito;
   const siblings = await chrome.tabs.query({ windowId: tab.windowId });
-  if (siblings.length === 1) {
-    if (!from || (await store.getRec(from))?.data?.unsaved) throw new Error("The tab already has a window of its own.");
+  const unsaved = !from || (await store.getRec(from))?.data?.unsaved;
+  if (siblings.length === 1 && !(crossing && unsaved)) {
+    if (unsaved) throw new Error("The tab already has a window of its own.");
     // The window of a saved workspace must not close with its last tab.
     await chrome.tabs.create({ windowId: tab.windowId, active: false });
+  }
+  if (crossing) {
+    await create({ url, incognito: true }); // first, so that nothing is lost if it can't be done
+    await chrome.tabs.remove(tab.id);
+    await snapshotWindow(tab.windowId).catch(() => {}); // gone, if that was its last tab
+    return null;
   }
   const win = await create({ tabId, incognito: tab.incognito });
   await snapshotWindow(tab.windowId);

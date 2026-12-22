@@ -307,3 +307,16 @@ export function tabsByWindow(tabs, current, order = []) {
     .sort(([a, x], [b, y]) => Number(b === current) - Number(a === current) || rank(a) - rank(b) || last(y) - last(x))
     .map(([windowId, list]) => ({ windowId, tabs: list.sort((p, q) => p.index - q.index) }));
 }
+
+// What right-clicking a link offers under "Open in…": every workspace that
+// isn't archived, the open ones first, and each lot in the side panel's order.
+// An unsaved workspace is there only while its window is. `null` is the line
+// between the open ones and the rest.
+export function linkMenu(workspaces, layout, openIds) {
+  const order = [...(layout?.sections || []).flatMap((s) => s.workspaces), ...Object.keys(workspaces)];
+  const list = [...new Set(order)].map((id) => workspaces[id]).filter((w) => w && !w.archived && (!w.unsaved || openIds.has(w.id)));
+  const item = (w) => ({ id: w.id, title: [w.icon, w.name].filter(Boolean).join(" ") });
+  const open = list.filter((w) => openIds.has(w.id)).map(item);
+  const rest = list.filter((w) => !openIds.has(w.id)).map(item);
+  return [...open, ...(open.length && rest.length ? [null] : []), ...rest];
+}

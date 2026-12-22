@@ -253,7 +253,12 @@ function computeTask(text) {
       .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || b.recent - a.recent || a.name.localeCompare(b.name))
       .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, open: w.open, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : ""].filter(Boolean).join(" · ") }));
     // Or out of here altogether, into a window of its own.
-    if (task.verb === "move") pool.unshift({ kind: "move-out", drawn: "window-icon", title: "New window", also: ["Pop out", "Own window"], subtitle: `Pop ${tabName()} out into a window of its own` });
+    if (task.verb === "move") {
+      pool.unshift(
+        { kind: "move-out", drawn: "window-icon", title: "New window", also: ["Pop out", "Own window"], subtitle: `Pop ${tabName()} out into a window of its own` },
+        { kind: "move-out", incognito: true, drawn: "private-icon", title: "New private window", also: ["Private", "Incognito"], subtitle: `Open ${tabName()} in a private window, and close it here` },
+      );
+    }
     if (!text) return pool;
     // A name nobody has yet makes a workspace on the spot (once the rest is chosen).
     const taken = exact(data.workspaces.filter((w) => !w.archived).map((w) => ({ title: w.name })));
@@ -283,6 +288,7 @@ function computeTask(text) {
 const thisScreen = () => ({ left: screen.availLeft || 0, top: screen.availTop || 0, width: screen.availWidth, height: screen.availHeight });
 const COMMANDS = [
   { kind: "command", drawn: "window-icon", title: "Open new window", also: ["New window", "Create window"], subtitle: "On this screen", run: () => send("newWindow", { windowId: targetWindow, screen: thisScreen() }) },
+  { kind: "command", drawn: "private-icon", title: "Open new private window", also: ["New private window", "Private window", "Incognito"], subtitle: "On this screen; TabStead keeps nothing of it", run: () => send("newWindow", { windowId: targetWindow, screen: thisScreen(), incognito: true }) },
   { kind: "command", drawn: "moon-icon", title: "Suspend other tabs", subtitle: "Free memory now", run: () => send("suspendOthers") },
   { kind: "command", title: "Settings", subtitle: "Sync, search engines, tab suspension", run: () => chrome.runtime.openOptionsPage() },
 ];
@@ -740,7 +746,7 @@ async function run(item, newWindow = false) {
     if (item.kind === "pick-section") {
       await send("saveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, groupName: item.groupName, groupId: item.groupId });
     }
-    if (item.kind === "move-out") await send("moveTabOut", { tabId: data.currentTab.tabId, screen: thisScreen() });
+    if (item.kind === "move-out") await send("moveTabOut", { tabId: data.currentTab.tabId, screen: thisScreen(), incognito: !!item.incognito });
     if (item.kind === "do-engine") {
       const added = await send("addEngine", { name: item.name, keyword: item.keyword, url: item.engineUrl });
       data.settings.engines = [...(data.settings.engines || []), added];

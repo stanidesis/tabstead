@@ -18,6 +18,7 @@ import {
   sameGroups,
   sameStructure,
   savableUrl,
+  linkMenu,
 } from "../extension/lib/model.js";
 import { asUrl, engineUrl, foundByUrl, inAbout, keywordQuery, matchEngines, isExact, onlyByAbout, rank, score, scoreItem, snippet } from "../extension/lib/search.js";
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
@@ -578,4 +579,29 @@ test("the open tabs, window by window", async () => {
   assert.deepEqual(tabsByWindow(tabs, 2).map((g) => g.windowId), [2, 3, 1]);
   // A window that is not on the screen is left out.
   assert.ok(!tabsByWindow(tabs, 1).some((g) => g.windowId === 4));
+});
+
+test("right-clicking a link: Open in… every workspace, the open ones first", () => {
+  const w = (id, name, more = {}) => ({ id, name, icon: "", ...more });
+  const workspaces = {
+    a: w("a", "Taxes", { icon: "🧾" }),
+    b: w("b", "Garden"),
+    c: w("c", "Old", { archived: true }),
+    d: w("d", "Reading"),
+    u: w("u", "Mossy Orchard", { unsaved: true }),
+    v: w("v", "Gone Pond", { unsaved: true }),
+    z: w("z", "Not in the layout"),
+  };
+  const layout = { sections: [{ id: "s1", workspaces: ["b", "a"] }, { id: "s2", workspaces: ["d", "c"] }] };
+  assert.deepEqual(linkMenu(workspaces, layout, new Set(["a", "u"])), [
+    { id: "a", title: "🧾 Taxes" },
+    { id: "u", title: "Mossy Orchard" },
+    null,
+    { id: "b", title: "Garden" },
+    { id: "d", title: "Reading" },
+    { id: "z", title: "Not in the layout" },
+  ]);
+  // No line when there is only one lot.
+  assert.equal(linkMenu(workspaces, layout, new Set()).includes(null), false);
+  assert.deepEqual(linkMenu({}, layout, new Set()), []);
 });

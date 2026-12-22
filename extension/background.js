@@ -12,7 +12,7 @@ import * as parking from "./lib/parking.js";
 import * as savedmark from "./lib/savedmark.js";
 import { syncNames } from "./lib/namer.js";
 import * as media from "./lib/media.js";
-import { SETTINGS_ID, looksLikeUrl, pageKey, placeWindow, savableUrl } from "./lib/model.js";
+import { SETTINGS_ID, linkMenu, looksLikeUrl, pageKey, placeWindow, savableUrl } from "./lib/model.js";
 import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
 import { readWorkona } from "./lib/workona.js";
 import { DEFAULT_ENGINES, engineChoices, readOpenSearch, readPage, siteLabel } from "./lib/engines.js";
@@ -68,7 +68,10 @@ function namesSoon(options = {}) {
 }
 
 ws.hooks.snapshotLater = (windowId) => snapshotLater(windowId, 1500);
-ws.hooks.bindingsChanged = () => namesSoon();
+ws.hooks.bindingsChanged = () => {
+  namesSoon();
+  menuSoon();
+};
 store.onDirty(() => syncSoon());
 
 // ---- browser events --------------------------------------------------------
@@ -223,10 +226,61 @@ async function start() {
   savedmark.lookAll().catch(() => {});
   readAllAbout().catch(() => {});
   syncSoon(3000);
+  menuSoon(0, true);
 }
 
 chrome.runtime.onStartup.addListener(start);
 chrome.runtime.onInstalled.addListener(start);
+
+// ---- right-clicking a link -------------------------------------------------
+
+// "Open in…" a workspace, the open ones first (see linkMenu). It opens the way
+// a saved link does in Open / Find: in the workspace's window if it is open,
+// else the workspace opens where you are, as it would if you went to it.
+const OPEN_IN = "open-in";
+let menuTimer;
+let menuShown = null; // what the menu holds now, so that it is only made again when that changes
+let menuWork = Promise.resolve();
+
+function menuSoon(delay = 1000, again = false) {
+  if (again) menuShown = null;
+  clearTimeout(menuTimer);
+  menuTimer = setTimeout(() => (menuWork = menuWork.then(buildMenu).catch(console.error)), delay);
+}
+
+async function buildMenu() {
+  const { workspaces, layout, bindings } = await describe();
+  const items = linkMenu(workspaces, layout, new Set(Object.values(bindings)));
+  const shown = JSON.stringify(items);
+  if (shown === menuShown) return;
+  menuShown = shown;
+  await chrome.contextMenus.removeAll();
+  if (!items.length) return;
+  const make = (props) =>
+    new Promise((resolve) =>
+      chrome.contextMenus.create({ contexts: ["link"], targetUrlPatterns: ["http://*/*", "https://*/*"], ...props }, () => resolve(void chrome.runtime.lastError)),
+    );
+  await make({ id: OPEN_IN, title: "Open in…" });
+  let lines = 0;
+  for (const item of items) {
+    await make(item ? { id: `${OPEN_IN}:${item.id}`, parentId: OPEN_IN, title: item.title } : { id: `${OPEN_IN}-line${lines++}`, parentId: OPEN_IN, type: "separator" });
+  }
+}
+
+function menuClicked(info, tab) {
+  const id = String(info.menuItemId);
+  if (!id.startsWith(OPEN_IN + ":") || !info.linkUrl) return;
+  const windowId = tab && !tab.incognito && tab.windowId >= 0 ? tab.windowId : undefined;
+  return store.locked(() => ws.openLink(id.slice(OPEN_IN.length + 1), info.linkUrl, { windowId })).catch(console.error);
+}
+chrome.contextMenus.onClicked.addListener(menuClicked);
+// For the tests: the menu as it is now, and a click on it.
+const linkMenuNow = async () => (await buildMenu(), JSON.parse(menuShown));
+
+// Workspaces made, renamed, archived or moved, here or by sync.
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (Object.keys(changes).some((k) => k.startsWith("rec:"))) menuSoon();
+});
 
 // ---- Open/Find window ------------------------------------------------------
 
@@ -491,15 +545,19 @@ const api = {
   // part). Left to itself the browser puts it wherever its last window was,
   // which may be another screen. Which Space it is on is up to the system:
   // a new window goes to the one you are looking at.
-  async newWindow({ windowId, screen }) {
-    return (await createWindow(screen, await normalWindow(windowId))).id;
+  // `incognito` makes it a private one. TabStead doesn't see into those (unless
+  // allowed to at brave://extensions), so then the browser tells it nothing back.
+  async newWindow({ windowId, screen, incognito = false }) {
+    const win = await createWindow(screen, await normalWindow(windowId), incognito ? { incognito: true } : {});
+    return win?.id ?? null;
   },
 
-  // The tab you are on, popped out into a new window there.
-  moveTabOut: ({ tabId, screen }) =>
+  // The tab you are on, popped out into a new window there; with `incognito`,
+  // a private one.
+  moveTabOut: ({ tabId, screen, incognito = false }) =>
     store.locked(async () => {
       const from = await normalWindow((await chrome.tabs.get(tabId)).windowId);
-      return ws.moveTabOut(tabId, (options) => createWindow(screen, from, options));
+      return ws.moveTabOut(tabId, (options) => createWindow(screen, from, options), { incognito });
     }),
 
   // A tab or a page beside the tab you are on (`anchorTabId`, else the active
@@ -642,4 +700,4 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 // For automated tests and for poking around in the service worker console.
-globalThis.tabstead = { dispatch, syncNow, store, ws, parking };
+globalThis.tabstead = { dispatch, syncNow, store, ws, parking, linkMenuNow, menuClicked };

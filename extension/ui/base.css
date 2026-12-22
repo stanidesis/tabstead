@@ -189,6 +189,7 @@ a {
 /* A magnifying glass, drawn so it is the same size wherever it is used. */
 .search-icon,
 .window-icon,
+.private-icon,
 .moon-icon {
   display: inline-block;
   flex: none;
@@ -204,6 +205,12 @@ a {
 .window-icon {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.6' width='12.8' height='10.8' rx='2'/%3E%3Cpath d='M1.6 5.6h12.8M8 7.4v4M6 9.4h4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.6' width='12.8' height='10.8' rx='2'/%3E%3Cpath d='M1.6 5.6h12.8M8 7.4v4M6 9.4h4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* A window with glasses in it, for a private one. */
+.private-icon {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.6' width='12.8' height='10.8' rx='2'/%3E%3Cpath d='M1.6 5.6h12.8'/%3E%3Ccircle cx='5.5' cy='9.5' r='1.6'/%3E%3Ccircle cx='10.5' cy='9.5' r='1.6'/%3E%3Cpath d='M7.1 9.3q.9-.6 1.8 0'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.6' width='12.8' height='10.8' rx='2'/%3E%3Cpath d='M1.6 5.6h12.8'/%3E%3Ccircle cx='5.5' cy='9.5' r='1.6'/%3E%3Ccircle cx='10.5' cy='9.5' r='1.6'/%3E%3Cpath d='M7.1 9.3q.9-.6 1.8 0'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* A crescent moon, for putting tabs to sleep. */

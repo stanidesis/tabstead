@@ -24,6 +24,7 @@ A window holds one workspace, and switching swaps the window's tabs. The side pa
 - **Tab groups and split views** are saved with the workspace and come back with it: a group's name, colour and collapsed state, and which two tabs were side by side. (A split's divider comes back in the middle; the browser doesn't tell extensions where it was.)
 - **Archive** puts a workspace away with its tabs and links, until you restore it.
 - **The dot** is filled when a workspace is open somewhere, hollow when it is closed.
+- **Open in…**: right-click a link to open it in any workspace. The open ones come first, then a line, then the rest in the side panel's order. An open workspace gets the link as a new tab in its window. A closed one opens where you are, as if you had gone to it, with the link in front.
 
 <br clear="right" />
 
@@ -51,7 +52,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 - **Archived** results wait behind one row at the end, such as "4 archived results".
 - `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
 - **Split view:** `⇧↵` opens a tab, saved link, bookmark, page or search on the right of the tab you are on, the two side by side. `⇧⇥` and then `↵` puts it on the left. An open tab is brought over from wherever it is, out of its workspace; anything else opens as a new tab. If your tab is already split, the new one takes its partner's place. On the new tab page, the new tab page is the other half.
-- **Open new window** opens an empty one on the screen you are looking at.
+- **Open new window** opens an empty one on the screen you are looking at. **Open new private window** does the same with a private one. TabStead keeps nothing of private windows: they aren't workspaces, and aren't saved or synced.
 - `⌘C` / `Ctrl+C` copies the link of the highlighted row (`⌘L` / `Ctrl+L` too, in the Open / Find window).
 - The shortcut can be changed, and made to work while another app is in front.
 - Yes, those are animals walking along the title bar. They stay home if your system is set to reduce motion.
@@ -76,7 +77,7 @@ Type the start of an engine's name, press `Tab`, and type your query. Or use its
 
 ### Move and save tabs
 
-**Move tab** sends the tab you are on to another workspace, into a tab group if you like, and asks whether to go along. Choose **New window** instead to pop it out into a window of its own. **Save tab** keeps it as a saved link, with the workspace you are in listed first. Type a name that doesn't exist yet to make a new workspace or group on the spot. `⌫` goes back a step.
+**Move tab** sends the tab you are on to another workspace, into a tab group if you like, and asks whether to go along. Choose **New window** instead to pop it out into a window of its own, or **New private window** to open it in a private one. A tab can't cross into a private window, so the page opens there anew (without what you typed into it or how far you scrolled) and the tab here closes. **Save tab** keeps it as a saved link, with the workspace you are in listed first. Type a name that doesn't exist yet to make a new workspace or group on the spot. `⌫` goes back a step.
 
 <img src="docs/screenshots/find-move.gif" alt="Moving a tab to another workspace without touching the mouse" width="620" />
 
@@ -177,6 +178,7 @@ To update, `git pull` (or download again) and press the reload button on the ext
 | Access to all sites | Giving a tab a sleeping icon and its saved title just before unloading it |
 | Bookmarks, history, recently closed tabs | Finding them in Open / Find. Read when you open it, never stored or synced |
 | Tabs, tab groups | Workspaces |
+| Context menus | **Open in…** when you right-click a link |
 | Native messaging | The optional macOS window name helper |
 
 It sends nothing anywhere except to the sync server you configure, if you configure one, and to Open-Meteo if you turn on the weather. Web searches go to the engine you pick, like any other.
