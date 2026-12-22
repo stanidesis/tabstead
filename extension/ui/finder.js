@@ -490,27 +490,29 @@ async function reload() {
 const ABOUT_ROWS = 3;
 const aboutLine = (item, i) => (i < ABOUT_ROWS && item.about && !task && input.value.trim() ? h("div", { class: "about ellipsis" }, snippet(input.value, item.about)) : null);
 
-// What a row says after its title. An item found by its address shows the
-// address, since the title alone wouldn't explain why it is listed.
+// What a row says after its title. A page starts with its site, as in the
+// open tabs; one found by its address shows the address instead, since the
+// title alone wouldn't explain why it is listed.
+const PAGES = ["tab", "saved", "link", "page", "bookmark"];
+const siteOf = (url) => bareUrl(url).replace(/\/.*$/, "");
 function detail(item, i) {
   if (item.kind === "closed") return `${bareUrl(item.url).replace(/\/$/, "")} · ${ago(item.at)}`;
+  if (!PAGES.includes(item.kind)) return item.subtitle || "";
   const text = input.value.trim();
-  if (!text || !["tab", "saved", "link", "page", "bookmark"].includes(item.kind)) return item.subtitle || "";
   // Found by its description, which the first few rows show below (see aboutLine).
-  if (onlyByAbout(text, item)) return [item.subtitle, i < ABOUT_ROWS ? "" : snippet(text, item.about)].filter(Boolean).join(" · ");
-  if (!foundByUrl(text, item)) return item.subtitle || "";
-  return [item.subtitle, bareUrl(item.url).replace(/\/$/, "")].filter(Boolean).join(" · ");
+  const about = text && onlyByAbout(text, item);
+  const where = text && !about && foundByUrl(text, item) ? bareUrl(item.url).replace(/\/$/, "") : siteOf(item.url);
+  return [where, item.subtitle, about && i >= ABOUT_ROWS ? snippet(text, item.about) : ""].filter(Boolean).join(" · ");
 }
 
 // The open tabs (⌘⇧A): the window you are in first, then the one you used
 // last, and so on; each under its workspace's name, in its order there.
-// Before you type, a row says its site: the heading says where it is.
+// Before you type, a row says only its site: the heading says where it is.
 function switcher() {
   const names = Object.fromEntries(data.workspaces.map((w) => [w.id, [w.icon, w.name].filter(Boolean).join(" ")]));
-  const host = (url) => bareUrl(url).replace(/\/.*$/, "");
   const tabs = data.index.filter((i) => i.kind === "tab");
   return tabsByWindow(tabs, targetWindow, data.windowOrder).map(({ windowId, tabs }) => {
-    const list = tabs.map((t) => (input.value.trim() ? t : { ...t, subtitle: host(t.url) }));
+    const list = tabs.map((t) => (input.value.trim() ? t : { ...t, subtitle: "" }));
     list.head = [names[tabs[0].wsId] || "Window", windowId === targetWindow ? "this window" : ""].filter(Boolean).join(" · ");
     return list;
   });

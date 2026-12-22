@@ -2157,7 +2157,9 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     assert.equal(await page.locator(".item").first().locator(".glyph").innerText(), "📚");
     assert.ok(titles.indexOf("Docs style guide") > titles.indexOf("Page Docs-index"), "bookmarks come after tabs");
     const bookmark = page.locator(".item", { hasText: "Docs style guide" });
-    assert.match(await bookmark.locator(".subtitle").innerText(), /Reference/);
+    assert.match(await bookmark.locator(".subtitle").innerText(), /^127\.0\.0\.1:\d+ · .*Reference/, "its site, then where it is");
+    assert.match(await page.locator(".item", { hasText: "Page Docs-index" }).locator(".subtitle").innerText(), /^127\.0\.0\.1:\d+ · \S/, "a tab too");
+    if (process.env.SHOT_SITES) await page.screenshot({ path: process.env.SHOT_SITES });
     assert.deepEqual(await bookmark.locator(".tag").allInnerTexts(), ["Bookmark"]);
     assert.deepEqual(await page.locator(".item", { hasText: "Page Docs-index" }).locator(".tag").allInnerTexts(), ["Open tab"]);
   });
