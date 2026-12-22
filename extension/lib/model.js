@@ -308,17 +308,18 @@ export function tabsByWindow(tabs, current, order = []) {
     .map(([windowId, list]) => ({ windowId, tabs: list.sort((p, q) => p.index - q.index) }));
 }
 
-// What right-clicking a link offers under "Open in…": every workspace that
-// isn't archived, the open ones first, and each lot in the side panel's order.
-// An unsaved workspace is there only while its window is. `null` is the line
-// between the open ones and the rest.
+// What right-clicking a link offers under "Open in…" and "Save to…": every
+// workspace that isn't archived, named as its window is ("🧾 Money » Taxes"),
+// in alphabetical order (the icon aside). An unsaved workspace is there only
+// while its window is.
 export function linkMenu(workspaces, layout, openIds) {
-  const order = [...(layout?.sections || []).flatMap((s) => s.workspaces), ...Object.keys(workspaces)];
-  const list = [...new Set(order)].map((id) => workspaces[id]).filter((w) => w && !w.archived && (!w.unsaved || openIds.has(w.id)));
-  const item = (w) => ({ id: w.id, title: [w.icon, w.name].filter(Boolean).join(" ") });
-  const open = list.filter((w) => openIds.has(w.id)).map(item);
-  const rest = list.filter((w) => !openIds.has(w.id)).map(item);
-  return [...open, ...(open.length && rest.length ? [null] : []), ...rest];
+  const sectionOf = {};
+  for (const s of layout?.sections || []) for (const id of s.workspaces) sectionOf[id] = s.name;
+  return Object.values(workspaces)
+    .filter((w) => !w.archived && (!w.unsaved || openIds.has(w.id)))
+    .map((w) => ({ id: w.id, title: windowTitle(w, sectionOf[w.id]), key: windowTitle({ ...w, icon: "" }, sectionOf[w.id]) }))
+    .sort((a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: "base", numeric: true }))
+    .map(({ id, title }) => ({ id, title }));
 }
 
 // Close other tabs: every tab of the window but the one you are on, the other

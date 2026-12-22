@@ -537,7 +537,7 @@ test("sync between two browsers", async (t) => {
   });
 });
 
-test("right-clicking a link: Open in… a workspace", async (t) => {
+test("right-clicking a link: Open in… or Save to… a workspace", async (t) => {
   const site = await startSite();
   const b = await launch();
   t.after(async () => {
@@ -552,18 +552,22 @@ test("right-clicking a link: Open in… a workspace", async (t) => {
   await b.call("archiveWorkspace", { wsId: await b.call("createWorkspace", { name: "Put away", open: false }) });
   const menu = () => b.evaluate(() => self.tabstead.linkMenuNow());
   const click = (wsId, linkUrl) => b.evaluate(([id, linkUrl, windowId]) => self.tabstead.menuClicked({ menuItemId: "open-in:" + id, linkUrl }, { windowId, incognito: false }), [wsId, linkUrl, win.id]);
+  const listed = [
+    { id: home, title: "Workspaces » Home" },
+    { id: shelf, title: "📚 Workspaces » Shelf" },
+  ];
 
-  await t.test("the open workspaces, a line, then the rest; nothing archived", async () => {
-    assert.deepEqual(await menu(), [{ id: home, title: "Home" }, null, { id: shelf, title: "📚 Shelf" }]);
+  await t.test("every workspace as “Section » Name”, in alphabetical order; nothing archived", async () => {
+    assert.deepEqual(await menu(), listed);
     // The browser has them too.
-    for (const id of ["open-in", "open-in:" + home, "open-in:" + shelf]) await b.evaluate((id) => chrome.contextMenus.update(id, {}), id);
+    for (const id of ["open-in", "save-to", "open-in:" + home, "save-to:" + shelf]) await b.evaluate((id) => chrome.contextMenus.update(id, {}), id);
   });
 
   await t.test("a closed workspace opens where you are, with the link", async () => {
     await click(shelf, site.page("x"));
     await until(async () => (await b.state()).bindings[win.id] === shelf, "the window to show the workspace");
     await until(async () => (await b.urls(win.id)).includes(site.page("x")), "the link to open in it");
-    await until(async () => JSON.stringify(await menu()) === JSON.stringify([{ id: shelf, title: "📚 Shelf" }, null, { id: home, title: "Home" }]), "the menu to follow");
+    assert.deepEqual(await menu(), listed, "the same order, open or not");
   });
 
   await t.test("an open one gets a new tab, or goes to the page if it is there already", async () => {
@@ -577,7 +581,23 @@ test("right-clicking a link: Open in… a workspace", async (t) => {
 
   await t.test("a workspace made or renamed shows up", async () => {
     const made = await b.call("createWorkspace", { name: "Fresh", open: false });
-    await until(async () => (await menu()).some((x) => x?.id === made && x.title === "Fresh"), "the new one");
+    await until(async () => (await menu()).some((x) => x?.id === made && x.title === "Workspaces » Fresh"), "the new one");
+  });
+
+  await t.test("Save to… keeps the link in a workspace, named after its text on the page", async () => {
+    const tabId = await b.openTab(win.id, site.page("with-link"));
+    await until(async () => (await b.evaluate((id) => chrome.tabs.get(id), tabId)).status === "complete", "the page to load");
+    const href = site.page("report");
+    await b.evaluate(([id, href]) => chrome.scripting.executeScript({ target: { tabId: id }, func: (href) => document.body.insertAdjacentHTML("beforeend", `<a href="${href}">  Quarterly\n report </a>`), args: [href] }), [tabId, href]);
+    await b.evaluate(([id, linkUrl, tabId, windowId]) => self.tabstead.menuClicked({ menuItemId: "save-to:" + id, linkUrl, frameId: 0 }, { id: tabId, windowId, incognito: false }), [home, href, tabId, win.id]);
+    const links = async () => (await b.state()).workspaces[home].links.flatMap((g) => g.items);
+    await until(async () => (await links()).some((l) => l.url === href), "the link to be saved");
+    assert.equal((await links()).find((l) => l.url === href).title, "Quarterly report");
+    assert.equal(await b.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId), "✓", "a ✓ on the toolbar button");
+    assert.deepEqual(await b.urls(win.id).then((u) => u.includes(href)), false, "nothing opened");
+    // A link that is saved there already isn't saved twice.
+    await b.evaluate(([id, linkUrl, tabId, windowId]) => self.tabstead.menuClicked({ menuItemId: "save-to:" + id, linkUrl, frameId: 0 }, { id: tabId, windowId, incognito: false }), [home, href, tabId, win.id]);
+    assert.equal((await links()).filter((l) => l.url === href).length, 1);
   });
 });
 

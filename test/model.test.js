@@ -583,7 +583,7 @@ test("the open tabs, window by window", async () => {
   assert.ok(!tabsByWindow(tabs, 1).some((g) => g.windowId === 4));
 });
 
-test("right-clicking a link: Open in… every workspace, the open ones first", () => {
+test("right-clicking a link: every workspace, as “Section » Name”, in alphabetical order", () => {
   const w = (id, name, more = {}) => ({ id, name, icon: "", ...more });
   const workspaces = {
     a: w("a", "Taxes", { icon: "🧾" }),
@@ -594,17 +594,14 @@ test("right-clicking a link: Open in… every workspace, the open ones first", (
     v: w("v", "Gone Pond", { unsaved: true }),
     z: w("z", "Not in the layout"),
   };
-  const layout = { sections: [{ id: "s1", workspaces: ["b", "a"] }, { id: "s2", workspaces: ["d", "c"] }] };
+  const layout = { sections: [{ id: "s1", name: "Money", workspaces: ["b", "a"] }, { id: "s2", name: "Home", workspaces: ["d", "c"] }] };
   assert.deepEqual(linkMenu(workspaces, layout, new Set(["a", "u"])), [
-    { id: "a", title: "🧾 Taxes" },
-    { id: "u", title: "Mossy Orchard" },
-    null,
-    { id: "b", title: "Garden" },
-    { id: "d", title: "Reading" },
-    { id: "z", title: "Not in the layout" },
+    { id: "d", title: "Home » Reading" },
+    { id: "b", title: "Money » Garden" },
+    { id: "a", title: "🧾 Money » Taxes" }, // the icon doesn't count for the order
+    { id: "z", title: "Ungrouped » Not in the layout" },
+    { id: "u", title: "Unsaved » Mossy Orchard" },
   ]);
-  // No line when there is only one lot.
-  assert.equal(linkMenu(workspaces, layout, new Set()).includes(null), false);
   assert.deepEqual(linkMenu({}, layout, new Set()), []);
 });
 

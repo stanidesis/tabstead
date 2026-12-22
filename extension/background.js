@@ -235,10 +235,13 @@ chrome.runtime.onInstalled.addListener(start);
 
 // ---- right-clicking a link -------------------------------------------------
 
-// "Open in…" a workspace, the open ones first (see linkMenu). It opens the way
-// a saved link does in Open / Find: in the workspace's window if it is open,
-// else the workspace opens where you are, as it would if you went to it.
+// "Open in…" or "Save to…" a workspace (see linkMenu). Open in opens it the
+// way a saved link opens in Open / Find: in the workspace's window if it is
+// open, else the workspace opens where you are, as if you went to it. Save to
+// keeps it as a saved link there (in its first section), named after the
+// link's text on the page; the toolbar button shows a ✓ for a moment.
 const OPEN_IN = "open-in";
+const SAVE_TO = "save-to";
 let menuTimer;
 let menuShown = null; // what the menu holds now, so that it is only made again when that changes
 let menuWork = Promise.resolve();
@@ -261,18 +264,51 @@ async function buildMenu() {
     new Promise((resolve) =>
       chrome.contextMenus.create({ contexts: ["link"], targetUrlPatterns: ["http://*/*", "https://*/*"], ...props }, () => resolve(void chrome.runtime.lastError)),
     );
-  await make({ id: OPEN_IN, title: "Open in…" });
-  let lines = 0;
-  for (const item of items) {
-    await make(item ? { id: `${OPEN_IN}:${item.id}`, parentId: OPEN_IN, title: item.title } : { id: `${OPEN_IN}-line${lines++}`, parentId: OPEN_IN, type: "separator" });
+  for (const [parent, title] of [
+    [OPEN_IN, "Open in…"],
+    [SAVE_TO, "Save to…"],
+  ]) {
+    await make({ id: parent, title });
+    for (const item of items) await make({ id: `${parent}:${item.id}`, parentId: parent, title: item.title });
   }
 }
 
 function menuClicked(info, tab) {
-  const id = String(info.menuItemId);
-  if (!id.startsWith(OPEN_IN + ":") || !info.linkUrl) return;
+  const [parent, wsId] = String(info.menuItemId).split(/:(.*)/);
+  if (!wsId || !info.linkUrl) return;
+  if (parent === SAVE_TO) return saveLinkTo(wsId, info, tab).catch(console.error);
+  if (parent !== OPEN_IN) return;
   const windowId = tab && !tab.incognito && tab.windowId >= 0 ? tab.windowId : undefined;
-  return store.locked(() => ws.openLink(id.slice(OPEN_IN.length + 1), info.linkUrl, { windowId })).catch(console.error);
+  return store.locked(() => ws.openLink(wsId, info.linkUrl, { windowId })).catch(console.error);
+}
+
+async function saveLinkTo(wsId, info, tab) {
+  const onPage = tab?.id >= 0;
+  const title = onPage ? await linkText(tab.id, info.frameId, info.linkUrl) : "";
+  await store.locked(() => ws.addLink(wsId, { url: info.linkUrl, title }));
+  if (!onPage) return;
+  await chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: "#2e7d32" }).catch(() => {});
+  await chrome.action.setBadgeText({ tabId: tab.id, text: "✓" }).catch(() => {});
+  setTimeout(() => chrome.action.setBadgeText({ tabId: tab.id, text: "" }).catch(() => {}), 2500);
+}
+
+// What the link says on the page: a better name for it than its address. The
+// page itself isn't fetched: following a link can do things (sign you in once,
+// unsubscribe you).
+async function linkText(tabId, frameId, href) {
+  try {
+    const [found] = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [frameId ?? 0] },
+      func: (href) => {
+        const a = [...document.querySelectorAll("a[href]")].find((x) => x.href === href);
+        return (a?.innerText || a?.title || a?.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 200);
+      },
+      args: [href],
+    });
+    return found?.result || "";
+  } catch {
+    return "";
+  }
 }
 chrome.contextMenus.onClicked.addListener(menuClicked);
 // For the tests: the menu as it is now, and a click on it.

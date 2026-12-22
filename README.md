@@ -24,7 +24,7 @@ A window holds one workspace, and switching swaps the window's tabs. The side pa
 - **Tab groups and split views** are saved with the workspace and come back with it: a group's name, colour and collapsed state, and which two tabs were side by side. (A split's divider comes back in the middle; the browser doesn't tell extensions where it was.)
 - **Archive** puts a workspace away with its tabs and links, until you restore it.
 - **The dot** is filled when a workspace is open somewhere, hollow when it is closed.
-- **Open in…**: right-click a link to open it in any workspace. The open ones come first, then a line, then the rest in the side panel's order. An open workspace gets the link as a new tab in its window. A closed one opens where you are, as if you had gone to it, with the link in front.
+- **Open in… and Save to…**: right-click a link to open it in any workspace, or keep it as a saved link there. Workspaces are listed as their windows are named, like "🧾 Money » Taxes" or "Unsaved » Mossy Orchard", in alphabetical order. Open in: an open workspace gets the link as a new tab in its window; a closed one opens where you are, as if you had gone to it, with the link in front. Save to: the link goes into the workspace's first section of saved links, named after its text on the page, and the toolbar button shows a ✓ for a moment. (The browser puts both under a TabStead item, as an extension with two menu items gets one.)
 
 <br clear="right" />
 
@@ -202,7 +202,7 @@ To update, `git pull` (or download again) and press the reload button on the ext
 | Access to all sites | Giving a tab a sleeping icon and its saved title just before unloading it |
 | Bookmarks, history, recently closed tabs | Finding them in Open / Find. Read when you open it, never stored or synced |
 | Tabs, tab groups | Workspaces |
-| Context menus | **Open in…** when you right-click a link |
+| Context menus | **Open in…** and **Save to…** when you right-click a link |
 | Native messaging | The optional macOS window name helper |
 
 It sends nothing anywhere except to the sync server you configure, if you configure one, and to Open-Meteo if you turn on the weather. Web searches go to the engine you pick, like any other.
