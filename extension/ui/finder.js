@@ -19,7 +19,9 @@ const STRONG = 95; // a workspace/tab match this good outranks engine suggestion
 // changed({ active }): called after each render; `active` = there is something to show.
 // splitFrom(): the id of the tab a split view is made with (default: the
 //   active tab of windowId).
-// tabsOnly: the open tabs and nothing else, window by window (⌘⇧A); ⌘⌫ closes one.
+// tabsOnly: the open tabs and nothing else, window by window (⌘⇧A).
+// ⌘⌫ closes the tab or workspace of the row you are on (see closeRow); ⌘Z
+// brings back what was closed last.
 export function createFinder({ input, chip, results, hints, windowId: targetWindow, tabsOnly = false, listWhenEmpty = true, escapeClears = false, goTo, done = () => {}, cancel = () => {}, changed = () => {}, splitFrom = async () => undefined }) {
 let data = null;
 let items = [];
@@ -30,6 +32,8 @@ let pages = []; // { kind: "closed", url, title, at }: visited lately, newest fi
 let closed = []; // those of them that are nowhere else to be found (see label)
 let media = {}; // what tabs play, or were paused: { [tabId]: { title, artist, state } } (see nowPlaying)
 let toLeft = false; // ⇧⇥: the next ↵ opens the row on the left of this tab, in a split view
+let undos = []; // what ⌘Z brings back, the last last: { what, run }
+let confirming = null; // the unsaved window ⌘⌫ was pressed on once: { wsId }
 
 // A tab that is half of a split view says which half.
 const SIDES = { left: "Left side of a split view", right: "Right side of a split view" };
@@ -79,6 +83,8 @@ function buildIndex() {
         ? "Archived · opening restores it"
         : [w.unsaved ? "Not saved yet" : w.section, `${w.tabCount} tab${w.tabCount === 1 ? "" : "s"}`, w.id === data.currentWorkspace ? "here" : ""].filter(Boolean).join(" · "),
       open: !w.archived && w.open,
+      unsaved: !!w.unsaved,
+      tabCount: w.tabCount,
       recent: w.recent,
       current: w.id === data.currentWorkspace,
       archived: w.archived,
@@ -95,9 +101,9 @@ function buildIndex() {
       index.push({ kind: w.archived ? "page" : "saved", wsId: w.id, url: t.url, title: t.title || t.url, subtitle: where, about: aboutTab(t), shows: t.shows, running: !!t.running, playing: t.playing, muted: !!t.muted, paused: t.paused, song: t.song, playTab: t.playTab, at: t.at || 0, tags: [t.playing && "Playing", t.running ? "Running" : "Closed tab"].filter(Boolean), side: splitSide(w.tabs, i), archived: w.archived });
     }
     for (const g of w.links) {
-      for (const l of g.items) {
+      for (const [at, l] of g.items.entries()) {
         const subtitle = [where, g.name].filter(Boolean).join(" · ");
-        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, url: l.url, title: l.title || l.url, subtitle, within: g.name, about: l.note || l.about || "", tags: ["Saved link"], archived: w.archived });
+        index.push({ kind: w.archived ? "page" : "link", wsId: w.id, linkId: l.id, groupId: g.id, linkIndex: at, note: l.note || "", url: l.url, title: l.title || l.url, subtitle, within: g.name, about: l.note || l.about || "", tags: ["Saved link"], archived: w.archived });
       }
     }
   }
@@ -142,6 +148,10 @@ const TASKS = {
   // Paste the address of a search you did; the rest is worked out (lib/engines.js).
   engine: { kind: "task", verb: "engine", drawn: "search-icon", title: "Add search engine…", also: ["New search engine", "Search engine", "Add engine"], subtitle: "Paste the address of a search you did, and TabStead works out the rest" },
   keep: { kind: "task", verb: "keep", title: "Save workspace", also: ["Save window", "Keep workspace", "Name workspace"], subtitle: "Name this window's workspace and put it in a section" },
+  site: { kind: "task", verb: "site", drawn: "close-icon", title: "Close tabs from a site…", also: ["Close site", "Close tabs from"], subtitle: "Pick a site, or type “close github.com” anywhere" },
+  archive: { kind: "task", verb: "archive", drawn: "archive-icon", title: "Archive workspace…", also: ["Put away"], subtitle: "Put a workspace away with its tabs and links, until you restore it" },
+  // Close other workspaces, when some of the others aren't saved: those too?
+  others: { kind: "task", verb: "others", title: "Close other workspaces" },
 };
 const here = () => data.workspaces.find((w) => w.id === data.currentWorkspace) || null;
 const unsavedHere = () => data.workspaces.find((w) => w.id === data.currentWorkspace && w.unsaved) || null;
@@ -233,6 +243,15 @@ function tuckArchived(list) {
 function computeTask(text) {
   const exact = (list) => list.some((i) => i.title.trim().toLowerCase() === text.toLowerCase());
   if (task.verb === "engine") return engineRows(text);
+  if (task.verb === "site") return text ? rank(text, sites()) : sites();
+  if (task.verb === "others") return text ? rank(text, othersChoice()) : othersChoice();
+  if (task.verb === "archive") {
+    const list = data.workspaces
+      .filter((w) => !w.archived && !w.unsaved)
+      .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || b.recent - a.recent || a.name.localeCompare(b.name))
+      .map((w) => ({ kind: "do-archive", wsId: w.id, title: w.name, icon: w.icon, open: w.open, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : "", w.open ? "its window closes" : ""].filter(Boolean).join(" · ") }));
+    return text ? rank(text, list, 60) : list;
+  }
   if (task.verb === "keep") {
     // What is typed is the name; the list is where it goes.
     const name = text || unsavedHere()?.name || "";
@@ -293,6 +312,180 @@ const COMMANDS = [
   { kind: "command", title: "Settings", subtitle: "Sync, search engines, tab suspension", run: () => chrome.runtime.openOptionsPage() },
 ];
 
+// ---- closing ---------------------------------------------------------------
+
+const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const quoted = (text) => `“${text.length > 42 ? text.slice(0, 40).trimEnd() + "…" : text}”`;
+const CLOSE_KEY = MOD === "⌘" ? "⌘⌫" : "Ctrl+Backspace";
+const UNDO_KEY = MOD === "⌘" ? "⌘Z" : "Ctrl+Z";
+
+// Commands that close things. They leave Open / Find open, so that ⌘Z can
+// bring back what they closed.
+function closeCommands() {
+  const c = data.counts || {};
+  return [
+    { kind: "command", drawn: "close-icon", stays: true, title: "Close other tabs", also: ["Close others"], subtitle: c.otherTabs ? `${count(c.otherTabs, "tab")} in this window; pinned ones stay` : "This window has no other tabs", run: () => closeMany("closeOtherTabs", { windowId: targetWindow }, "No other tabs to close") },
+    { kind: "command", drawn: "close-icon", stays: true, title: "Close duplicate tabs", also: ["Duplicates", "Close duplicates"], subtitle: c.duplicatesHere ? `${count(c.duplicatesHere, "tab")} in this window, one of each page stays` : "None in this window", run: () => closeMany("closeDuplicates", { windowId: targetWindow }, "No duplicate tabs in this window") },
+    { kind: "command", drawn: "close-icon", stays: true, title: "Close duplicate tabs in every window", also: ["Duplicates everywhere"], subtitle: c.duplicatesEverywhere ? `${count(c.duplicatesEverywhere, "tab")}, one of each page stays` : "None in any window", run: () => closeMany("closeDuplicates", { windowId: targetWindow, everywhere: true }, "No duplicate tabs anywhere") },
+    TASKS.site,
+    { kind: "command", drawn: "close-icon", stays: true, title: "Close other workspaces", also: ["Close other windows"], subtitle: closeOthersSays(), run: () => closeOthers() },
+    TASKS.archive,
+  ];
+}
+const commands = () => [...COMMANDS.slice(0, -1), ...closeCommands(), COMMANDS.at(-1)];
+
+// What ⌘⌫ does on a row, if anything.
+function closable(item) {
+  if (!item || task) return "";
+  if (item.kind === "tab") return "close tab";
+  if (item.kind === "workspace" && item.open && !item.archived) return item.unsaved ? "close window" : "close workspace";
+  if (item.kind === "link" && !item.archived) return "remove link";
+  return "";
+}
+
+// Remember how to bring back what was just closed, and say so.
+function undoable(what, run) {
+  undos.push({ what, run });
+  toast(what, `${UNDO_KEY} undo`, 5000);
+}
+
+async function undo() {
+  const last = undos.pop();
+  if (!last) return;
+  try {
+    await last.run();
+    toast("Brought back", last.what.replace(/^(Closed|Removed|Archived) /, ""));
+  } catch (err) {
+    toast("Couldn't bring it back", err.message);
+  }
+  await reload();
+}
+
+// ⌘⌫ on a row. An unsaved window takes a second press: its tabs aren't kept.
+async function closeRow(item) {
+  try {
+    if (item.kind === "tab") {
+      const closed = await send("closeTabs", { tabIds: [item.tabId] });
+      undoable(`Closed ${quoted(item.title)}`, () => send("reopenTabs", { tabs: closed }));
+    } else if (item.kind === "workspace") {
+      if (item.unsaved && confirming?.wsId !== item.wsId) {
+        confirming = { wsId: item.wsId };
+        showHints();
+        return toast(`Its ${count(item.tabCount, "tab")} ${item.tabCount === 1 ? "isn't" : "aren't"} saved`, `${CLOSE_KEY} again to close it`, 5000);
+      }
+      confirming = null;
+      await closeWorkspaces([item.wsId]);
+    } else if (item.kind === "link") {
+      await send("removeLink", { wsId: item.wsId, linkId: item.linkId });
+      undoable(`Removed ${quoted(item.title)}`, () => send("addLink", { wsId: item.wsId, url: item.url, title: item.title, note: item.note, groupId: item.groupId, index: item.linkIndex }));
+    }
+  } catch (err) {
+    return toast("Couldn't close that", err.message);
+  }
+  await reload(); // `selected` stays where it was: on the row that came next
+}
+
+async function closeWorkspaces(wsIds) {
+  const closed = await send("closeWorkspaces", { wsIds });
+  if (!closed.length) return toast("Nothing to close");
+  undoable(closed.length === 1 ? `Closed ${quoted(closed[0].name)}` : `Closed ${count(closed.length, "workspace")}`, () => send("reopenWorkspaces", { closed }));
+}
+
+// Back to the start, after a command that closed things.
+async function backHome() {
+  task = null;
+  input.value = "";
+  selected = null;
+  results.scrollTop = 0;
+  await reload();
+}
+
+// Close other tabs, Close duplicate tabs, a site's tabs: tabs, by the request `type`.
+async function closeMany(type, args, none) {
+  const closed = await send(type, args);
+  if (!closed.length) return toast(none);
+  undoable(`Closed ${count(closed.length, "tab")}`, () => send("reopenTabs", { tabs: closed }));
+  await backHome();
+}
+
+const otherOpen = () => data.workspaces.filter((w) => w.open && !w.archived && w.id !== data.currentWorkspace);
+function closeOthersSays() {
+  const others = otherOpen();
+  const unsaved = others.filter((w) => w.unsaved).length;
+  if (!others.length) return "No other workspace is open";
+  return [count(others.length, "window"), unsaved ? `${unsaved} of them not saved: you'll be asked` : "each saved first"].join(" · ");
+}
+
+async function closeOthers() {
+  const others = otherOpen();
+  if (!others.length) return toast("No other workspace is open");
+  // Unsaved windows lose their tabs: ask first.
+  if (others.some((w) => w.unsaved)) {
+    task = { verb: "others" };
+    input.value = "";
+    selected = null;
+    results.scrollTop = 0;
+    return render();
+  }
+  await closeWorkspaces(others.map((w) => w.id));
+  await backHome();
+}
+
+function othersChoice() {
+  const others = otherOpen();
+  const saved = others.filter((w) => !w.unsaved);
+  const unsaved = others.filter((w) => w.unsaved);
+  const names = (list) => list.map((w) => w.name).join(", ");
+  const tabs = unsaved.reduce((n, w) => n + w.tabCount, 0);
+  return [
+    { kind: "pick-others", wsIds: saved.map((w) => w.id), title: "Keep unsaved windows open", subtitle: saved.length ? `Close ${count(saved.length, "workspace")}: ${names(saved)}` : "Nothing else is open: this closes nothing" },
+    { kind: "pick-others", wsIds: others.map((w) => w.id), title: "Close unsaved windows too", subtitle: `Their ${count(tabs, "tab")} ${tabs === 1 ? "isn't" : "aren't"} saved: ${names(unsaved)}` },
+  ];
+}
+
+// The sites of the open tabs, the one with the most tabs first. Pinned tabs stay.
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+function sites(only = null) {
+  const found = new Map();
+  for (const t of data.liveTabs) {
+    const host = hostOf(t.url);
+    if (!host || t.pinned || (only && !only(host))) continue;
+    if (!found.has(host)) found.set(host, []);
+    found.get(host).push(t);
+  }
+  return [...found]
+    .map(([host, tabs]) => {
+      const windows = new Set(tabs.map((t) => t.windowId)).size;
+      return { kind: "do-site", host, favUrl: tabs[0].url, tabIds: tabs.map((t) => t.tabId), title: host, subtitle: [count(tabs.length, "tab"), windows > 1 ? `in ${windows} windows` : ""].filter(Boolean).join(" ") };
+    })
+    .sort((a, b) => b.tabIds.length - a.tabIds.length || a.title.localeCompare(b.title));
+}
+
+// "close github.com" (or "close github"): one row that closes that site's tabs.
+function closeSiteRow(text) {
+  const m = /^close\s+(\S+)$/i.exec(text);
+  if (!m) return null;
+  const site = m[1].toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").replace(/[/:].*$/, "");
+  if (!site) return null;
+  const match = (host) => (site.includes(".") ? host === site || host.endsWith("." + site) : host.split(".").includes(site));
+  const tabs = sites(match).flatMap((s) => s.tabIds);
+  if (!tabs.length) return null;
+  return { kind: "do-site", host: site, drawn: "close-icon", tabIds: tabs, title: `Close ${count(tabs.length, "tab")} from ${site}`, subtitle: "Pinned tabs stay" };
+}
+
+async function reload() {
+  const fresh = await send("paletteData", { windowId: targetWindow }).catch(() => null);
+  if (!fresh) return render();
+  data = { ...fresh, index: null };
+  reindex();
+}
+
 // The first few results say in a second line what the page is about.
 const ABOUT_ROWS = 3;
 const aboutLine = (item, i) => (i < ABOUT_ROWS && item.about && !task && input.value.trim() ? h("div", { class: "about ellipsis" }, snippet(input.value, item.about)) : null);
@@ -323,22 +516,12 @@ function switcher() {
   });
 }
 
-// ⌘⌫ (Ctrl+Backspace) closes the tab of the row you are on; so does Delete
-// with nothing typed. The list stays, on the row that came next.
-const wantsClose = (e) => tabsOnly && ((e.key === "Backspace" && !e.shiftKey && !e.altKey && (MOD === "⌘" ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey)) || (e.key === "Delete" && !input.value && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey));
-
-async function closeTab(item) {
-  if (item?.kind !== "tab") return;
-  try {
-    await send("closeTab", { tabId: item.tabId });
-  } catch (err) {
-    return toast("Couldn't close that tab", err.message);
-  }
-  data.liveTabs = data.liveTabs.filter((t) => t.tabId !== item.tabId);
-  data.index = data.index.filter((i) => !(i.kind === "tab" && i.tabId === item.tabId));
-  render(); // `selected` stays where it was: on the row that came next
-
-}
+// ⌘⌫ (Ctrl+Backspace) closes the tab or workspace of the row you are on
+// (see closeRow); so does Delete with nothing typed. The list stays, on the
+// row that came next. On any other row, ⌘⌫ is left to the box.
+const withMod = (e) => (MOD === "⌘" ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey);
+const wantsClose = (e) => (e.key === "Backspace" && !e.shiftKey && !e.altKey && withMod(e)) || (e.key === "Delete" && !input.value && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey);
+const wantsUndo = (e) => e.key.toLowerCase() === "z" && !e.shiftKey && !e.altKey && withMod(e);
 
 // The list before anything is typed: open workspaces, the few you had open
 // last, tabs you were on lately, then what else you can do. The other
@@ -369,7 +552,7 @@ function home() {
     ...section("Open", workspaces.filter((w) => w.open)),
     ...section("Recent", workspaces.filter((w) => !w.open).slice(0, HOME.recent)),
     ...section("Tabs", [...open.slice(0, HOME.tabs), ...gone.slice(0, HOME.closed)]),
-    ...section("Commands", [...taskItems(), BOOKMARKS_ITEM, ...COMMANDS]),
+    ...section("Commands", [...taskItems(), BOOKMARKS_ITEM, ...commands()]),
   ];
 }
 
@@ -430,7 +613,10 @@ function compute() {
   const keyword = keywordQuery(q.trimStart(), engines);
   if (keyword) out.push({ kind: "search", ...keyword, title: `Search ${keyword.engine.name} for “${keyword.query}”` });
 
-  const found = rank(text, [...data.index, ...taskItems(), BOOKMARKS_ITEM, ...COMMANDS]);
+  const site = closeSiteRow(text);
+  if (site) out.push(site);
+
+  const found = rank(text, [...data.index, ...taskItems(), BOOKMARKS_ITEM, ...commands()]);
   // Something named exactly what was typed is what was meant: it goes above
   // everything, whatever kind of thing it is.
   const exact = found.filter((i) => isExact(text, i));
@@ -461,10 +647,11 @@ function compute() {
 
 function glyph(item) {
   if (item.url && item.kind !== "url") return favicon(item.url);
+  if (item.favUrl) return favicon(item.favUrl);
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
   const drawn = item.drawn || (item.kind === "engine" || item.kind === "search" ? "search-icon" : "");
   if (drawn) return h("span", { class: "glyph" }, h("span", { class: drawn }));
-  const symbol = { workspace: "▦", "pick-ws": item.ws?.fresh ? "+" : "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", "pick-keep": "▤", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : item.verb === "keep" ? "▦" : item.verb === "icon" ? "☺" : item.verb === "rename" ? "✎" : "★", "do-rename": "✎", "do-icon": "×", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
+  const symbol = { workspace: "▦", "pick-ws": item.ws?.fresh ? "+" : "▦", "pick-section": item.groupName ? "+" : "▤", "pick-how": item.follow ? "↗" : "→", "pick-keep": "▤", archived: item.open ? "⌄" : "›", task: item.verb === "move" ? "→" : item.verb === "keep" ? "▦" : item.verb === "icon" ? "☺" : item.verb === "rename" ? "✎" : "★", "do-rename": "✎", "do-icon": "×", "do-archive": "▦", "pick-others": item.wsIds?.length === otherOpen().length ? "×" : "▦", url: "↗", command: "›", "new-workspace": "+" }[item.kind] || "·";
   return h("span", { class: "glyph" }, symbol);
 }
 
@@ -485,6 +672,12 @@ function render() {
       ? "New name"
       : task.verb === "keep"
       ? `Name it, or keep “${unsavedHere()?.name || ""}”`
+      : task.verb === "site"
+      ? "Which site? Its tabs close"
+      : task.verb === "archive"
+      ? "Which workspace?"
+      : task.verb === "others"
+      ? "Close the unsaved windows too?"
       : !task.ws
       ? "Which workspace? Type a name for a new one"
       : task.where
@@ -502,7 +695,7 @@ function render() {
 
   changed({ active: !!engine || !!task || !!input.value.trim() });
   if (!items.length) {
-    results.replaceChildren(h("div", { class: "none" }, task ? (task.verb === "engine" ? engineNote(input.value.trim()) : task.verb === "icon" ? "No icon by that name. You can paste any emoji." : task.verb === "rename" ? "Type the new name. An emoji in front of it becomes the icon." : task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : tabsOnly ? (input.value.trim() ? "No open tab matches" : "No open tabs") : "Nothing found"));
+    results.replaceChildren(h("div", { class: "none" }, task ? (task.verb === "engine" ? engineNote(input.value.trim()) : task.verb === "icon" ? "No icon by that name. You can paste any emoji." : task.verb === "rename" ? "Type the new name. An emoji in front of it becomes the icon." : task.verb === "site" ? "No open tab is from a site like that" : task.verb === "archive" ? "No workspace by that name" : task.verb === "others" ? "Keep them, or close them too" : task.where ? "Move only, or Move and switch" : "No workspace matches") : engine === BOOKMARKS ? (input.value.trim() ? "No bookmark or saved link matches" : "No bookmarks or saved links") : engine?.wsId ? (input.value.trim() ? "No tab or saved link of this workspace matches" : "This workspace has no tabs or saved links") : engine ? "Type your search, then press Enter" : tabsOnly ? (input.value.trim() ? "No open tab matches" : "No open tabs") : "Nothing found"));
   } else {
     const rows = items.map((item, i) =>
         item.kind === "do-icon" && item.icon ? null : h(
@@ -525,7 +718,7 @@ function render() {
           // "Playing" is there to be found by; the bars show it.
           (item.tags || []).filter((tag) => tag !== "Playing").map((tag) => h("span", { class: tag === "Open tab" ? "tag open" : "tag" }, tag)),
           // The side panel's mark: filled when the workspace is open, hollow when it is not.
-          (item.kind === "workspace" && !item.archived) || (item.kind === "pick-ws" && !item.ws.fresh)
+          (item.kind === "workspace" && !item.archived) || item.kind === "do-archive" || (item.kind === "pick-ws" && !item.ws.fresh)
             ? h("span", { class: `dot${item.open ? " open" : ""}`, title: item.open ? "Open" : "Closed", role: "img", "aria-label": item.open ? "Open" : "Closed" })
             : null,
           item.hint ? h("span", { class: "hint" }, item.hint) : null,
@@ -544,13 +737,40 @@ function showHints() {
   if (toLeft) return hints.replaceChildren(h("span", { class: "does" }, splitWith(items[selected]) ? "↵ open it on the left, beside this tab" : "Choose a tab or a page to go on the left"), h("span", {}, "⇧⇥ never mind"));
   hints.replaceChildren(
     ...(task
-      ? [h("span", { class: "does" }, task.verb === "engine" ? (task.pick ? "↵ add it" : "↵ your search goes there") : task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
+      ? [h("span", { class: "does" }, task.verb === "engine" ? (task.pick ? "↵ add it" : "↵ your search goes there") : task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.verb === "site" ? "↵ close its tabs" : task.verb === "archive" ? "↵ archive it" : task.verb === "others" ? "↵ close" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
-      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ new window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), engine.local ? h("span", {}, `${MOD}C copy link`) : null, h("span", {}, "⌫ back")].filter(Boolean)
+      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, `${MOD}↵ new window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), engine.local ? h("span", {}, `${MOD}C copy link`) : null, ...closeHints(), h("span", {}, "⌫ back")].filter(Boolean)
       : tabsOnly
-      ? [h("span", {}, "↵ switch"), h("span", {}, `${MOD === "⌘" ? "⌘⌫" : "Ctrl+Backspace"} close tab`), h("span", {}, `${MOD}C copy link`), h("span", {}, `${PLAY_KEY} pause`), h("span", {}, "⇧↵ split right"), h("span", {}, "esc close")]
-      : [h("span", {}, "↵ open"), h("span", {}, `${MOD}↵ new window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), h("span", {}, `${MOD}C copy link`), h("span", {}, "⇥ look inside"), h("span", {}, "esc close")])
+      ? [h("span", {}, "↵ switch"), ...closeHints(), h("span", {}, `${MOD}C copy link`), h("span", {}, `${PLAY_KEY} pause`), h("span", {}, "⇧↵ split right"), h("span", {}, "esc close")]
+      : mainHints())
   );
+}
+
+// Only what works on the row you are on, so that it all fits on one line.
+function mainHints() {
+  const at = items[selected];
+  const opens = ["workspace", "saved", "link", "page", "closed", "url", "search"].includes(at?.kind) || (at?.kind === "bookmark" && !at.tabId);
+  return [
+    h("span", {}, "↵ open"),
+    !at || opens ? h("span", {}, `${MOD}↵ new window`) : null,
+    !at || splitWith(at) ? [h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left")] : null,
+    !at || at.shows || at.url ? h("span", {}, `${MOD}C copy link`) : null,
+    at?.kind === "workspace" ? h("span", {}, "⇥ look inside") : null,
+    ...closeHints(),
+    h("span", {}, "esc close"),
+  ]
+    .flat()
+    .filter(Boolean);
+}
+
+// What ⌘⌫ does on the row you are on, and that ⌘Z can bring something back.
+function closeHints() {
+  const at = items[selected];
+  const does = closable(at);
+  return [
+    does ? h("span", { class: "close-key" }, `${CLOSE_KEY} ${confirming && confirming.wsId === at.wsId ? "again to close" : does}`) : null,
+    undos.length ? h("span", {}, `${UNDO_KEY} undo`) : null,
+  ].filter(Boolean);
 }
 
 // What a row puts beside the tab you are on: an open tab ({ tabId }) or a
@@ -673,7 +893,8 @@ function iconGrid(rows) {
 const choices = () => [...results.querySelectorAll(".item, .cell")];
 
 function mark(scroll = true) {
-  if (toLeft) showHints();
+  if (confirming && items[selected]?.wsId !== confirming.wsId) confirming = null;
+  if (task?.verb !== "icon") showHints();
   const els = choices();
   els.forEach((el, i) => el.classList.toggle(el.classList.contains("cell") ? "picked" : "selected", i === selected));
   if (scroll && selected === 0) results.scrollTop = 0; // with the heading above it
@@ -742,6 +963,19 @@ async function run(item, newWindow = false) {
     return render();
   }
   try {
+    if (item.kind === "do-site") return void (await closeMany("closeTabs", { tabIds: item.tabIds }, "Those tabs are closed already"));
+    if (item.kind === "pick-others") {
+      if (item.wsIds.length) await closeWorkspaces(item.wsIds);
+      return void (await backHome());
+    }
+    if (item.kind === "do-archive") {
+      await send("archiveWorkspace", { wsId: item.wsId });
+      undoable(`Archived ${quoted(item.title)}`, async () => {
+        await send("restoreWorkspace", { wsId: item.wsId });
+        if (item.open) await send("open", { wsId: item.wsId, newWindow: true });
+      });
+      return void (await backHome());
+    }
     if (fresh) await send("saveTabTo", { tabId: data.currentTab.tabId, newWorkspace: item.ws.name }); // nor any sections
     if (item.kind === "pick-section") {
       await send("saveTabTo", { tabId: data.currentTab.tabId, wsId: task.ws.id, groupName: item.groupName, groupId: item.groupId });
@@ -770,7 +1004,10 @@ async function run(item, newWindow = false) {
     else if (item.kind === "url") await goTo(item.url, newWindow);
     else if (item.kind === "search") await goTo(engineUrl(item.engine, item.query), newWindow);
     else if (item.kind === "new-workspace") await send("createWorkspace", { name: item.name, windowId: targetWindow });
-    else if (item.kind === "command") await item.run();
+    else if (item.kind === "command") {
+      await item.run();
+      if (item.stays) return;
+    }
   } catch (err) {
     results.replaceChildren(h("div", { class: "none error" }, err.message));
     return;
@@ -789,6 +1026,7 @@ input.addEventListener("input", () => {
   }
   if (!input.value.trim()) showArchived = false; // a new search starts with them tucked away
   if (!input.value.trim()) toLeft = false;
+  confirming = null;
   selected = null;
   results.scrollTop = 0; // a new list starts at its top
   render();
@@ -816,18 +1054,22 @@ async function copyLink(item) {
 }
 
 let toastTimer;
-function toast(text, more) {
+function toast(text, more, ms = 2500) {
   document.querySelector(".toast")?.remove();
   const el = h("div", { class: "toast", role: "status" }, h("b", {}, text), more ? h("span", { class: "ellipsis" }, more) : null);
   document.body.append(el);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.remove(), 2500);
+  toastTimer = setTimeout(() => el.remove(), ms);
 }
 
 input.addEventListener("keydown", (e) => {
-  if (wantsClose(e)) {
+  if (wantsClose(e) && closable(items[selected])) {
     e.preventDefault();
-    return void closeTab(items[selected]);
+    return void closeRow(items[selected]);
+  }
+  if (wantsUndo(e) && undos.length && !task) {
+    e.preventDefault();
+    return void undo();
   }
   if (wantsPlay(e)) {
     e.preventDefault(); // not the print dialog

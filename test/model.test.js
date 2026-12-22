@@ -19,6 +19,8 @@ import {
   sameStructure,
   savableUrl,
   linkMenu,
+  otherTabs,
+  duplicateTabs,
 } from "../extension/lib/model.js";
 import { asUrl, engineUrl, foundByUrl, inAbout, keywordQuery, matchEngines, isExact, onlyByAbout, rank, score, scoreItem, snippet } from "../extension/lib/search.js";
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
@@ -604,4 +606,32 @@ test("right-clicking a link: Open in… every workspace, the open ones first", (
   // No line when there is only one lot.
   assert.equal(linkMenu(workspaces, layout, new Set()).includes(null), false);
   assert.deepEqual(linkMenu({}, layout, new Set()), []);
+});
+
+test("Close other tabs: all but the tab you are on, its split partner and pinned tabs", () => {
+  const t = (id, more = {}) => ({ id, splitViewId: -1, ...more });
+  const tabs = [t(1, { pinned: true }), t(2, { active: true, splitViewId: 7 }), t(3, { splitViewId: 7 }), t(4), t(5, { splitViewId: 9 })];
+  assert.deepEqual(otherTabs(tabs).map((x) => x.id), [4, 5]);
+  assert.deepEqual(otherTabs([t(1, { active: true }), t(2)]).map((x) => x.id), [2]);
+});
+
+test("Close duplicate tabs: one of each page stays, the one you are on if it is one", () => {
+  const t = (id, url, windowId, index, more = {}) => ({ id, url, windowId, index, ...more });
+  const tabs = [
+    t(1, "https://a.com/", 1, 0),
+    t(2, "https://a.com/#top", 1, 1, { active: true }), // the tab you are on
+    t(3, "https://a.com/", 2, 0),
+    t(4, "https://b.com/", 2, 1),
+    t(5, "https://b.com/", 3, 0), // the window used last
+    t(6, "https://c.com/", 1, 2, { pinned: true }),
+    t(7, "https://c.com/", 1, 3),
+    t(8, "https://d.com/", 2, 2, { pinned: true }),
+    t(9, "https://d.com/", 2, 3, { pinned: true }), // pinned: never closed
+    t(10, "https://e.com/", 2, 4),
+  ];
+  const ids = (list) => list.map((x) => x.id).sort((a, b) => a - b);
+  assert.deepEqual(ids(duplicateTabs(tabs, 1, [3, 2, 1])), [1, 3, 4, 7]);
+  // From another window: a tab you can see still stays; otherwise the one in your window.
+  assert.deepEqual(ids(duplicateTabs(tabs, 2, [2])), [1, 3, 5, 7]);
+  assert.deepEqual(duplicateTabs([t(1, "https://x.com/", 1, 0)], 1), []);
 });

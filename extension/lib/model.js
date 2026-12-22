@@ -320,3 +320,36 @@ export function linkMenu(workspaces, layout, openIds) {
   const rest = list.filter((w) => !openIds.has(w.id)).map(item);
   return [...open, ...(open.length && rest.length ? [null] : []), ...rest];
 }
+
+// Close other tabs: every tab of the window but the one you are on, the other
+// half of its split view, and pinned tabs. `tabs` are the window's tabs.
+export function otherTabs(tabs, noSplit = -1) {
+  const active = tabs.find((t) => t.active);
+  const split = active && active.splitViewId !== undefined && active.splitViewId !== noSplit ? active.splitViewId : null;
+  return tabs.filter((t) => !t.active && !t.pinned && (split === null || t.splitViewId !== split));
+}
+
+// Tabs that show the same page as another (what comes after # aside): the
+// ones to close. Of each page one stays: the tab you are on, else one you can
+// see in another window, else a pinned one, else one in the window `current`,
+// then in the window used last (`order`), then the first. Pinned tabs never
+// close. `tabs`: { id, url, windowId, index, active, pinned }.
+export function duplicateTabs(tabs, current, order = []) {
+  const at = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
+  const rank = (t) => [t.active && t.windowId === current ? 0 : 1, t.active ? 0 : 1, t.pinned ? 0 : 1, t.windowId === current ? 0 : 1, at(t.windowId), t.windowId, t.index];
+  const before = (a, b) => {
+    const [x, y] = [rank(a), rank(b)];
+    const i = x.findIndex((v, i) => v !== y[i]);
+    return i < 0 ? 0 : x[i] - y[i];
+  };
+  const pages = new Map();
+  for (const t of tabs) {
+    const key = (t.url || "").replace(/#.*$/, "");
+    if (!key) continue;
+    if (!pages.has(key)) pages.set(key, []);
+    pages.get(key).push(t);
+  }
+  const out = [];
+  for (const list of pages.values()) if (list.length > 1) out.push(...[...list].sort(before).slice(1).filter((t) => !t.pinned));
+  return out;
+}

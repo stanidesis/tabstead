@@ -54,12 +54,36 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 - **Split view:** `⇧↵` opens a tab, saved link, bookmark, page or search on the right of the tab you are on, the two side by side. `⇧⇥` and then `↵` puts it on the left. An open tab is brought over from wherever it is, out of its workspace; anything else opens as a new tab. If your tab is already split, the new one takes its partner's place. On the new tab page, the new tab page is the other half.
 - **Open new window** opens an empty one on the screen you are looking at. **Open new private window** does the same with a private one. TabStead keeps nothing of private windows: they aren't workspaces, and aren't saved or synced.
 - `⌘C` / `Ctrl+C` copies the link of the highlighted row (`⌘L` / `Ctrl+L` too, in the Open / Find window).
+- The bar at the bottom says which keys work on the highlighted row.
 - The shortcut can be changed, and made to work while another app is in front.
 - Yes, those are animals walking along the title bar. They stay home if your system is set to reduce motion.
 
+### Closing things
+
+In Open / Find, **⌘⌫** (Ctrl+Backspace), or Delete with nothing typed, closes what the highlighted row is, and the list stays open on the next row:
+
+- **An open tab** closes.
+- **An open workspace** is saved and its window closes. It stays in the list, closed.
+- **An unsaved window** takes a second press, since its tabs aren't kept anywhere.
+- **A saved link** is removed from its workspace, wherever it is listed, such as when you [look inside](#look-inside-a-workspace) a workspace.
+
+On other rows ⌘⌫ just edits what you typed. **⌘Z** (Ctrl+Z) brings back what was closed last, and again for the one before: a tab in its place (with its history, if it was one tab), a workspace in a window of its own, an unsaved window from the browser's recently closed, a saved link in its place in its section.
+
+These commands close several things at once. Open / Find stays open after them, so ⌘Z can undo them too:
+
+| Command | What closes |
+| --- | --- |
+| **Close other tabs** | Every tab in this window except the one you are on, the other half of its split view, and pinned tabs. |
+| **Close duplicate tabs** | Tabs showing the same page as another in this window. The one you are on stays, else a pinned one, else the first. **Close duplicate tabs in every window** does it across windows, keeping the copy in the window you are in. |
+| **Close tabs from a site…** | Lists the sites of your open tabs, the one with the most tabs first. Pick one to close its tabs, in every window. Or just type `close github.com` (or `close github`) anywhere in Open / Find. Pinned tabs stay. |
+| **Close other workspaces** | The windows of your other workspaces, saved first. If some of them are unsaved windows, it asks whether to close those too. |
+| **Archive workspace…** | Pick a workspace to archive. An open one's window closes. |
+
+Each says how many tabs or windows it would close before you press ↵. TabStead won't close the last window, as that would quit the browser.
+
 ### Open tabs
 
-Press `⌘⇧A` (`Ctrl+Shift+A`) for just the tabs that are open in your windows, in a taller Open / Find. The window you are in comes first, its tabs in the order they have there, then your other windows, the one you used last first, each under its workspace's name. Unsaved windows are in it too; minimized ones are not. Type to narrow it down, ↵ to go to a tab, and **⌘⌫** (Ctrl+Backspace), or Delete with nothing typed, to close one: the list stays open on the next tab, so you can close a few in a row. ⌘C, ⌘P, ⇧↵ and ⇧⇥ work as they do in Open / Find. Press the shortcut again to close it.
+Press `⌘⇧A` (`Ctrl+Shift+A`) for just the tabs that are open in your windows, in a taller Open / Find. The window you are in comes first, its tabs in the order they have there, then your other windows, the one you used last first, each under its workspace's name. Unsaved windows are in it too; minimized ones are not. Type to narrow it down, ↵ to go to a tab, and **⌘⌫** (Ctrl+Backspace), or Delete with nothing typed, to close one: the list stays open on the next tab, so you can close a few in a row, and ⌘Z brings them back. ⌘C, ⌘P, ⇧↵ and ⇧⇥ work as they do in Open / Find. Press the shortcut again to close it.
 
 The browser uses `⌘⇧A` for its own tab search, so it may not hand the key to TabStead. If it doesn't, set it under **Open tabs** at `brave://extensions/shortcuts` (`chrome://extensions/shortcuts` in Chrome). A window on another macOS desktop (Space) still counts as open.
 

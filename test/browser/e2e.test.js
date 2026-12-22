@@ -3321,3 +3321,216 @@ test("Open tabs (⌘⇧A): the tabs of the open windows, to switch to or close",
     assert.deepEqual(errors, []);
   });
 });
+
+test("closing tabs and workspaces from Open / Find, and ⌘Z", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const errors = [];
+  const [win] = await b.windows();
+  const url = site.page;
+  for (const name of ["h1", "h2", "h3"]) await b.openTab(win.id, url(name));
+  await until(async () => (await b.urls(win.id)).length === 3, "the tabs to open");
+  const home = await b.call("adoptWindow", { windowId: win.id, name: "Home" });
+  const tabIdOf = async (windowId, u) => (await b.evaluate((id) => chrome.tabs.query({ windowId: id }), windowId)).find((x) => (x.pendingUrl || x.url) === u)?.id;
+  const activate = async (windowId, u) => b.evaluate((id) => chrome.tabs.update(id, { active: true }), await tabIdOf(windowId, u));
+  const windowOf = async (wsId) => Number(Object.entries((await b.state()).bindings).find(([, id]) => id === wsId)?.[0]) || null;
+
+  // Open / Find in a window of its own, beside this one, as it really is.
+  const page = await b.context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+  const tabId = await page.evaluate(async () => (await chrome.tabs.getCurrent()).id);
+  await b.evaluate((id) => chrome.windows.create({ tabId: id, type: "popup" }), tabId);
+  await page.waitForSelector(".item");
+  const mac = await page.evaluate(() => /Mac/.test(navigator.platform));
+  const CLOSE = mac ? "Meta+Backspace" : "Control+Backspace";
+  const UNDO = mac ? "Meta+z" : "Control+z";
+  const hints = () => page.locator("#hints").innerText();
+  const toast = (text) => page.locator(".toast", { hasText: text }).waitFor();
+  const pick = async (typed, expected) => {
+    await page.locator("#query").fill(typed);
+    await page.locator(".item.selected", { hasText: expected }).first().waitFor();
+  };
+  const fresh = async () => {
+    // What the window was opened with is old news after a change from outside.
+    await page.reload();
+    await page.waitForSelector(".item");
+  };
+
+  await t.test("⌘⌫ on an open tab closes it, and ⌘Z brings it back where it was", async () => {
+    await pick("Page h2", "Page h2");
+    assert.match(await hints(), mac ? /⌘⌫ close tab/ : /Ctrl\+Backspace close tab/);
+    await page.keyboard.press(CLOSE);
+    await until(async () => !(await b.urls(win.id)).includes(url("h2")), "h2 to close");
+    await toast("Closed “Page h2”");
+    assert.equal(await page.locator("#query").inputValue(), "Page h2", "what was typed stays");
+    assert.match(await hints(), mac ? /⌘Z undo/ : /Ctrl\+Z undo/);
+    await page.keyboard.press(UNDO);
+    await until(async () => (await b.urls(win.id)).join() === [url("h1"), url("h2"), url("h3")].join(), "h2 back in its place");
+    await toast("Brought back");
+    assert.equal(await page.locator("#query").inputValue(), "Page h2", "⌘Z undid the closing, not the typing");
+  });
+
+  let other;
+  await t.test("⌘⌫ on an open workspace closes its window, saved; ⌘Z opens it again", async () => {
+    const otherWin = await b.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), [url("o1")]);
+    await until(async () => (await b.urls(otherWin)).length === 1, "its tab");
+    other = await b.call("adoptWindow", { windowId: otherWin, name: "Other" });
+    await fresh();
+    await pick("Other", "Other");
+    assert.match(await hints(), /close workspace/);
+    await page.keyboard.press(CLOSE);
+    await until(async () => !(await b.windows()).some((w) => w.id === otherWin), "its window to close");
+    await toast("Closed “Other”");
+    assert.deepEqual(await b.saved(other), [url("o1")], "kept, with its tab");
+    await page.locator(".item", { hasText: "Other" }).locator(".dot:not(.open)").first().waitFor();
+    await page.keyboard.press(UNDO);
+    const back = await until(() => windowOf(other), "it to open again");
+    await until(async () => (await b.urls(back)).join() === url("o1"), "with its tab");
+  });
+
+  await t.test("an unsaved window takes a second ⌘⌫: its tabs aren't kept", async () => {
+    const loose = await b.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), [url("u1"), url("u2")]);
+    const wsId = await until(async () => (await b.state()).bindings[loose], "it to get an unsaved workspace");
+    const name = (await b.state()).workspaces[wsId].name;
+    await fresh();
+    await pick(name, name);
+    assert.match(await hints(), /close window/);
+    await page.keyboard.press(CLOSE);
+    await toast("aren't saved");
+    assert.match(await hints(), /again to close/);
+    if (process.env.SHOT_CONFIRM) await page.setViewportSize({ width: 760, height: 532 }), await page.screenshot({ path: process.env.SHOT_CONFIRM });
+    await new Promise((r) => setTimeout(r, 300));
+    assert.ok((await b.windows()).some((w) => w.id === loose), "not yet");
+    await page.keyboard.press(CLOSE);
+    await until(async () => !(await b.windows()).some((w) => w.id === loose), "the window to close");
+    await until(async () => !(await b.state()).workspaces[wsId], "its workspace to go with it");
+    await page.keyboard.press(UNDO);
+    await until(async () => {
+      for (const w of await b.windows()) if ((await b.urls(w.id)).join() === [url("u1"), url("u2")].join()) return true;
+    }, "the window to come back, from the browser's recently closed");
+  });
+
+  await t.test("a saved link: ⌘⌫ removes it, ⌘Z puts it back in its place", async () => {
+    await b.call("addLink", { wsId: home, url: url("L1"), title: "Link one" });
+    await b.call("addLink", { wsId: home, url: url("L2"), title: "Link two" });
+    const links = async () => (await b.state()).workspaces[home].links.flatMap((g) => g.items.map((l) => l.url));
+    await fresh();
+    // Looking inside the workspace.
+    await pick("Home", "Home");
+    await page.keyboard.press("Tab");
+    await pick("Link one", "Link one");
+    assert.match(await hints(), /remove link/);
+    await page.keyboard.press(CLOSE);
+    await until(async () => (await links()).join() === url("L2"), "the link to go");
+    await toast("Removed “Link one”");
+    await page.keyboard.press(UNDO);
+    await until(async () => (await links()).join() === [url("L1"), url("L2")].join(), "the link back, first");
+  });
+
+  await t.test("Close other tabs: all but this one and pinned ones; ⌘Z", async () => {
+    await activate(win.id, url("h1"));
+    await b.evaluate((id) => chrome.tabs.update(id, { pinned: true }), await tabIdOf(win.id, url("h3")));
+    await fresh();
+    await pick("close other tabs", "Close other tabs");
+    // h2, and the empty tab the window started with.
+    await page.locator(".item.selected", { hasText: /\d+ tabs? in this window; pinned ones stay/ }).waitFor();
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.urls(win.id)).join() === [url("h3"), url("h1")].join(), "h2 to close");
+    await toast("Closed");
+    assert.equal(page.isClosed(), false, "Open / Find stays, for ⌘Z");
+    assert.equal(await page.locator("#query").inputValue(), "", "and starts over");
+    await page.keyboard.press(UNDO);
+    await until(async () => (await b.urls(win.id)).includes(url("h2")), "h2 back");
+    await b.evaluate((id) => chrome.tabs.update(id, { pinned: false }), await tabIdOf(win.id, url("h3")));
+  });
+
+  await t.test("Close duplicate tabs, here or in every window", async () => {
+    const there = await windowOf(other);
+    for (const u of [url("h1"), url("h2")]) await b.openTab(win.id, u);
+    await b.openTab(there, url("h1"));
+    await activate(win.id, url("h1"));
+    await until(async () => (await b.urls(win.id)).length === 5 && (await b.urls(there)).length === 2, "the copies to open");
+    const copies = async (windowId, u) => (await b.urls(windowId)).filter((x) => x === u).length;
+    await fresh();
+    await pick("close duplicate tabs", "Close duplicate tabs");
+    await page.locator(".item.selected", { hasText: /2 tabs in this window/ }).waitFor();
+    await page.keyboard.press("Enter");
+    await until(async () => (await copies(win.id, url("h1"))) === 1 && (await copies(win.id, url("h2"))) === 1, "one of each here");
+    assert.equal(await copies(there, url("h1")), 1, "the other window keeps its copy");
+    await toast("Closed 2 tabs");
+    await pick("close duplicate tabs in every window", "Close duplicate tabs in every window");
+    await page.keyboard.press("Enter");
+    await until(async () => (await copies(there, url("h1"))) === 0, "the copy in the other window to close");
+    assert.equal(await copies(win.id, url("h1")), 1, "the one here, where you are, stays");
+    await page.keyboard.press(UNDO);
+    await until(async () => (await copies(there, url("h1"))) === 1, "⌘Z brings it back");
+  });
+
+  await t.test("close <site>: every tab of a site; Close tabs from a site… lists them", async () => {
+    await fresh();
+    await pick("close", "Close");
+    if (process.env.SHOT_CLOSE) await page.screenshot({ path: process.env.SHOT_CLOSE });
+    await pick("close tabs from a site", "Close tabs from a site");
+    await page.keyboard.press("Enter");
+    await page.locator(".item.selected", { hasText: "127.0.0.1" }).waitFor();
+    assert.equal(await page.locator("#query").getAttribute("placeholder"), "Which site? Its tabs close");
+    await page.keyboard.press("Backspace");
+    const everywhere = async () => {
+      let n = 0;
+      for (const w of await b.windows()) n += (await b.urls(w.id)).length;
+      return n;
+    };
+    const before = await everywhere();
+    await pick("close 127.0.0.1", `Close ${before} tabs from 127.0.0.1`);
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.urls(win.id)).length === 0, "this window's to close");
+    assert.ok((await b.windows()).some((w) => w.id === win.id), "the window stays, with an empty tab");
+    await page.keyboard.press(UNDO);
+    await until(async () => (await everywhere()) === before, "all of them back");
+  });
+
+  await t.test("Close other workspaces: unsaved windows only if you say so", async () => {
+    const loose = await b.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), [url("v1")]);
+    await until(async () => (await b.state()).bindings[loose], "it to get an unsaved workspace");
+    const otherWin = await windowOf(other);
+    await fresh();
+    await pick("close other workspaces", "Close other workspaces");
+    await page.locator(".item.selected", { hasText: /of them not saved: you'll be asked/ }).waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator(".item.selected", { hasText: "Keep unsaved windows open" }).waitFor();
+    if (process.env.SHOT_OTHERS) await page.screenshot({ path: process.env.SHOT_OTHERS });
+    assert.equal(await page.locator("#query").getAttribute("placeholder"), "Close the unsaved windows too?");
+    await page.keyboard.press("Enter");
+    await until(async () => !(await b.windows()).some((w) => w.id === otherWin), "Other to close");
+    assert.ok((await b.windows()).some((w) => w.id === loose), "the unsaved one stays");
+    assert.equal(await windowOf(home), win.id, "and so does the one you are in");
+    await page.keyboard.press(UNDO);
+    await until(() => windowOf(other), "Other to open again");
+    await fresh();
+    await pick("close other workspaces", "Close other workspaces");
+    await page.keyboard.press("Enter");
+    await pick("too", "Close unsaved windows too");
+    await page.keyboard.press("Enter");
+    await until(async () => !(await b.windows()).some((w) => w.id === loose) && !(await windowOf(other)), "both to close");
+    assert.equal(await windowOf(home), win.id);
+  });
+
+  await t.test("Archive workspace…, and ⌘Z restores it", async () => {
+    await fresh();
+    await pick("archive workspace", "Archive workspace");
+    await page.keyboard.press("Enter");
+    await pick("Other", "Other");
+    await page.keyboard.press("Enter");
+    await until(async () => (await b.state()).workspaces[other]?.archived, "it to be archived");
+    await toast("Archived “Other”");
+    await page.keyboard.press(UNDO);
+    await until(async () => (await b.state()).workspaces[other]?.archived === false, "it to be back");
+    assert.equal(await windowOf(other), null, "closed, as it was");
+    assert.deepEqual(errors, []);
+  });
+});

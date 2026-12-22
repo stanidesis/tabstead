@@ -12,6 +12,7 @@ import * as parking from "./lib/parking.js";
 import * as savedmark from "./lib/savedmark.js";
 import { syncNames } from "./lib/namer.js";
 import * as media from "./lib/media.js";
+import * as closing from "./lib/closing.js";
 import { SETTINGS_ID, linkMenu, looksLikeUrl, pageKey, placeWindow, savableUrl } from "./lib/model.js";
 import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
 import { readWorkona } from "./lib/workona.js";
@@ -419,7 +420,7 @@ const api = {
       // Which half of a split view it is, going by its neighbour in the window.
       const pairs = (other) => inSplit(other) && other.windowId === tab.windowId && other.splitViewId === tab.splitViewId;
       const side = !inSplit(tab) ? "" : pairs(live[at + 1]) ? "left" : pairs(live[at - 1]) ? "right" : "";
-      liveTabs.push({ tabId: tab.id, windowId: tab.windowId, index: tab.index, minimized: minimized.has(tab.windowId), asleep: !!tab.discarded || !!intended[tab.id], url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, playing: !!tab.audible, muted: !!tab.mutedInfo?.muted, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 }); // `at`: last looked at; 0 if not since it was opened
+      liveTabs.push({ tabId: tab.id, windowId: tab.windowId, index: tab.index, minimized: minimized.has(tab.windowId), asleep: !!tab.discarded || !!intended[tab.id], url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, pinned: !!tab.pinned, active: !!tab.active, playing: !!tab.audible, muted: !!tab.mutedInfo?.muted, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 }); // `at`: last looked at; 0 if not since it was opened
     }
     // Tabs of a closed workspace that are still running say what they show now.
     const parked = await parking.parkedTabs();
@@ -437,6 +438,7 @@ const api = {
     const about = await knownAbout();
     const tabsOf = {};
     for (const w of Object.values(workspaces)) tabsOf[w.id] = openIds.has(w.id) ? [] : withAbout(await closedTabs(w), about);
+    const { windowOrder = [] } = await chrome.storage.session.get("windowOrder");
     return {
       workspaces: Object.values(workspaces).map((w) => ({
         id: w.id,
@@ -457,7 +459,9 @@ const api = {
       currentTab: liveTabs.find((t) => live.some((x) => x.id === t.tabId && x.active && x.windowId === windowId)) || null,
       sections: layout.sections.map((s) => ({ id: s.id, name: s.name })),
       // Windows, the one used last first (as far as is known).
-      windowOrder: (await chrome.storage.session.get("windowOrder")).windowOrder || [],
+      windowOrder,
+      // How many tabs Close other tabs and Close duplicate tabs would close.
+      counts: await closing.closeCounts(windows, windowId, windowOrder),
       settings,
       currentWorkspace: bindings[windowId] || null,
     };
@@ -504,8 +508,8 @@ const api = {
   restoreWorkspace: ({ wsId }) => store.locked(() => ws.restoreWorkspace(wsId)),
 
   // Saved links. addLink with `windowId` and no `url` saves that window's current tab.
-  addLink: ({ wsId, url, title, groupId, index, windowId }) =>
-    store.locked(() => ws.addLink(wsId, { url, title, groupId, index, fromWindowId: url ? undefined : windowId })),
+  addLink: ({ wsId, url, title, note, groupId, index, windowId }) =>
+    store.locked(() => ws.addLink(wsId, { url, title, note, groupId, index, fromWindowId: url ? undefined : windowId })),
   removeLink: ({ wsId, linkId }) => store.locked(() => ws.removeLink(wsId, linkId)),
   renameLink: ({ wsId, linkId, title }) => store.locked(() => ws.renameLink(wsId, linkId, title)),
   describeLink: ({ wsId, linkId, text }) => store.locked(() => ws.describeLink(wsId, linkId, text)),
@@ -671,6 +675,13 @@ const api = {
   suspendOthers: () => suspendOthers(),
   openPalette: ({ mode } = {}) => openPalette(mode),
   closeTab: ({ tabId }) => chrome.tabs.remove(tabId),
+  // Closing from Open / Find; each returns what its reopen… needs for ⌘Z.
+  closeTabs: ({ tabIds }) => closing.closeTabs(tabIds),
+  closeOtherTabs: ({ windowId }) => closing.closeOtherTabs(windowId),
+  closeDuplicates: ({ windowId, everywhere }) => closing.closeDuplicates(windowId, !!everywhere),
+  reopenTabs: ({ tabs }) => closing.reopenTabs(tabs),
+  closeWorkspaces: ({ wsIds }) => store.locked(() => closing.closeWorkspaces(wsIds)),
+  reopenWorkspaces: ({ closed }) => store.locked(() => closing.reopenWorkspaces(closed)),
   async checkNamer() {
     await syncNames({ verify: true });
     return (await chrome.storage.session.get("namerError")).namerError || null;

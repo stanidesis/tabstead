@@ -190,6 +190,8 @@ a {
 .search-icon,
 .window-icon,
 .private-icon,
+.close-icon,
+.archive-icon,
 .moon-icon {
   display: inline-block;
   flex: none;
@@ -211,6 +213,18 @@ a {
 .private-icon {
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.6' width='12.8' height='10.8' rx='2'/%3E%3Cpath d='M1.6 5.6h12.8'/%3E%3Ccircle cx='5.5' cy='9.5' r='1.6'/%3E%3Ccircle cx='10.5' cy='9.5' r='1.6'/%3E%3Cpath d='M7.1 9.3q.9-.6 1.8 0'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.6' width='12.8' height='10.8' rx='2'/%3E%3Cpath d='M1.6 5.6h12.8'/%3E%3Ccircle cx='5.5' cy='9.5' r='1.6'/%3E%3Ccircle cx='10.5' cy='9.5' r='1.6'/%3E%3Cpath d='M7.1 9.3q.9-.6 1.8 0'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* A window with a cross, for closing tabs and windows. */
+.close-icon {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.6' width='12.8' height='10.8' rx='2'/%3E%3Cpath d='M1.6 5.6h12.8M6.3 7.8l3.4 3.4M9.7 7.8l-3.4 3.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.6' width='12.8' height='10.8' rx='2'/%3E%3Cpath d='M1.6 5.6h12.8M6.3 7.8l3.4 3.4M9.7 7.8l-3.4 3.4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* A box with a lid, for archiving. */
+.archive-icon {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.4' width='12.8' height='3.4' rx='1'/%3E%3Cpath d='M2.8 5.8v6.6a1.4 1.4 0 0 0 1.4 1.4h7.6a1.4 1.4 0 0 0 1.4-1.4V5.8M6.4 8.6h3.2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.6' y='2.4' width='12.8' height='3.4' rx='1'/%3E%3Cpath d='M2.8 5.8v6.6a1.4 1.4 0 0 0 1.4 1.4h7.6a1.4 1.4 0 0 0 1.4-1.4V5.8M6.4 8.6h3.2'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* A crescent moon, for putting tabs to sleep. */
