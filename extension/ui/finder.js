@@ -613,7 +613,6 @@ function compute() {
   if (url) out.push({ kind: "url", url, title: `Open ${text}`, subtitle: url });
 
   const keyword = keywordQuery(q.trimStart(), engines);
-  if (keyword) out.push({ kind: "search", ...keyword, title: `Search ${keyword.engine.name} for “${keyword.query}”` });
 
   const site = closeSiteRow(text);
   if (site) out.push(site);
@@ -623,11 +622,16 @@ function compute() {
   // everything, whatever kind of thing it is.
   const exact = found.filter((i) => isExact(text, i));
   out.unshift(...exact);
+  // An engine's shortcut, typed alone ("yt") or with a search ("yt cats"), is
+  // above even that: nothing else is typed that way on purpose.
+  if (keyword) out.unshift({ kind: "search", ...keyword, title: `Search ${keyword.engine.name} for “${keyword.query}”` });
   const said = found.filter((i) => onlyByAbout(text, i)); // found by their description alone
   const ranked = found.filter((i) => !exact.includes(i) && !said.includes(i));
   const suggestions = matchEngines(text, engines)
     .slice(0, 3)
     .map((e) => ({ kind: "engine", engine: e, title: `Search ${e.name}`, subtitle: "then type your query", hint: "Tab" }));
+  const shortcut = suggestions.find((s) => s.engine.keyword && s.engine.keyword.toLowerCase() === text.toLowerCase());
+  if (shortcut) suggestions.splice(suggestions.indexOf(shortcut), 1), out.unshift(shortcut);
   // Workspaces first: that is most likely what you are after. Then the tabs
   // you have open, ahead of closed tabs and saved links, and bookmarks last.
   const workspaces = ranked.filter((i) => i.kind === "workspace");
@@ -649,6 +653,7 @@ function compute() {
 
 function glyph(item) {
   if (item.url && item.kind !== "url") return favicon(item.url);
+  if ((item.kind === "engine" || item.kind === "search") && engineIcons[item.engine?.id]) return favicon(engineIcons[item.engine.id]);
   if (item.favUrl) return favicon(item.favUrl);
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
   const drawn = item.drawn || (item.kind === "engine" || item.kind === "search" ? "search-icon" : "");
@@ -1143,6 +1148,30 @@ input.addEventListener("keydown", (e) => {
   }
 });
 
+// Search engines wear their site's icon, if the browser has one: it keeps
+// them for pages you have been on, so one of those is looked up. One it
+// doesn't have (it hands back its plain globe for those) keeps the magnifier.
+let engineIcons = {}; // engine id → a page of its site
+async function findEngineIcons() {
+  const engines = (data.settings.engines || []).filter((e) => e.url);
+  const pages = await send("engineIconPages", { engines }).catch(() => ({}));
+  const bytes = (pageUrl) =>
+    fetch(`${chrome.runtime.getURL("/_favicon/")}?pageUrl=${encodeURIComponent(pageUrl)}&size=32`)
+      .then((r) => r.arrayBuffer())
+      .then((b) => new Uint8Array(b).join(","))
+      .catch(() => "");
+  const plain = await bytes("https://tabstead.invalid/");
+  const found = {};
+  await Promise.all(
+    Object.entries(pages).map(async ([id, pageUrl]) => {
+      const icon = await bytes(pageUrl);
+      if (plain && icon && icon !== plain) found[id] = pageUrl;
+    })
+  );
+  engineIcons = found;
+  if (Object.keys(found).length) refresh();
+}
+
 // A tab starts or stops making a sound (or is muted): the bars follow. So do
 // a title and an icon that arrive late, as for a tab ⌘Z just brought back.
 let soundTimer = null;
@@ -1179,6 +1208,7 @@ async function load() {
       refresh();
     })
     .catch(() => {});
+  findEngineIcons();
   send("recentPages")
     .then((list) => {
       pages = list.map((p) => ({ kind: "closed", url: p.url, title: p.title, at: p.at, tags: ["Recently closed"] }));

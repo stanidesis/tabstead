@@ -57,6 +57,8 @@ function startSite() {
       hits.push(name);
       res.writeHead(200, { "content-type": "text/html" });
       const html = `<!doctype html><title>Page ${name}</title><h1>${name}</h1>`;
+      // The search engine's results wear an icon, which Open / Find borrows for the engine.
+      if (name === "search") return res.end(`<!doctype html><title>Results</title><link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#e53238"/></svg>')}"><h1>results</h1>`);
       // A shop's search results, for adding it as a search engine.
       if (name === "find") return res.end(`<!doctype html><title>Results &amp; more | Corner Shop</title><h1>found</h1>`);
       // A "song" page plays (a silent loop, muted so it may start by itself)
@@ -269,6 +271,32 @@ test("workspaces in one browser", async (t) => {
     await page.keyboard.press("Enter");
     await until(async () => (await b.urls(win.id)).includes(site.page("search") + "?q=vintage%20lamp"), "search tab to open");
     assert.deepEqual(errors, []);
+  });
+
+  await t.test("Open/Find: an engine's shortcut typed alone comes first, with its site's icon", async () => {
+    const other = await b.openTab(win.id, site.page("ebooks")); // "Page ebooks": a tab, which would come first otherwise
+    await new Promise((r) => setTimeout(r, 1500)); // the icon of the search page is kept
+    const page = await b.context.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    await page.waitForSelector(".item");
+    await page.locator("#query").fill("eb");
+    const first = page.locator(".item").first();
+    await first.locator(".title", { hasText: /^Search eBay$/ }).waitFor();
+    assert.ok(await page.locator(".item", { hasText: "Page ebooks" }).count(), "the tab is still listed, below");
+    // its icon is the one of a search done there
+    await until(async () => decodeURIComponent((await first.locator("img.favicon").getAttribute("src").catch(() => "")) || "").includes(site.page("search")), "the engine's icon");
+    if (process.env.SHOT_KEYWORD) await page.screenshot({ path: process.env.SHOT_KEYWORD });
+    await page.locator("#query").fill("eb cats");
+    await page.locator(".item").first().locator(".title", { hasText: "Search eBay for “cats”" }).waitFor();
+    assert.ok(await page.locator(".item").first().locator("img.favicon").count(), "the search row wears it too");
+    // a name that only starts like the engine's keeps the usual order
+    await page.locator("#query").fill("ebo");
+    await page.locator(".item").first().locator(".title", { hasText: "Page ebooks" }).waitFor();
+    assert.deepEqual(errors, []);
+    await page.close();
+    await b.evaluate((id) => chrome.tabs.remove(id), other);
   });
 
   await t.test("Open/Find: finds a tab saved in a closed workspace and opens it there", async () => {

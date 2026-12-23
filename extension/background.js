@@ -656,6 +656,38 @@ const api = {
     return out;
   },
 
+  // For each search engine, a page of its site you have been on, so Open / Find
+  // can show the site's icon: the browser keeps icons by page, not by site.
+  // Best a search of its own, else a page in the same part of the site (Maps,
+  // not the rest of Google), else any. Read from the history, never stored.
+  async engineIconPages({ engines = [] }) {
+    const hostOf = (url) => {
+      try {
+        return new URL(url).hostname.replace(/^www\./, "");
+      } catch {
+        return "";
+      }
+    };
+    const out = {};
+    await Promise.all(
+      engines.map(async (e) => {
+        let site;
+        try {
+          site = new URL((e.url || "").replace(/%s/g, ""));
+        } catch {
+          return;
+        }
+        if (!/^https?:$/.test(site.protocol)) return;
+        const host = site.hostname.replace(/^www\./, "");
+        const part = site.pathname.split("/")[1] || "";
+        const visits = (await chrome.history.search({ text: host, startTime: 0, maxResults: 100 }).catch(() => [])).filter((v) => hostOf(v.url) === host);
+        const pick = visits.find((v) => v.url.startsWith(e.url.split("%s")[0])) || visits.find((v) => new URL(v.url).pathname.split("/")[1] === part) || visits[0];
+        if (pick) out[e.id] = pick.url;
+      })
+    );
+    return out;
+  },
+
   // Pages you were on lately, newest first: what the browser lists as
   // recently closed, then its history. Stays in the browser; never stored or
   // synced. One row per page, however often it was visited.
