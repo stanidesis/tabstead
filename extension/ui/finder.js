@@ -1143,10 +1143,11 @@ input.addEventListener("keydown", (e) => {
   }
 });
 
-// A tab starts or stops making a sound (or is muted): the bars follow.
+// A tab starts or stops making a sound (or is muted): the bars follow. So do
+// a title and an icon that arrive late, as for a tab ⌘Z just brought back.
 let soundTimer = null;
 chrome.tabs.onUpdated.addListener((_id, info) => {
-  if (!data || !("audible" in info || "mutedInfo" in info)) return;
+  if (!data || !("audible" in info || "mutedInfo" in info || "title" in info || "favIconUrl" in info)) return;
   clearTimeout(soundTimer);
   soundTimer = setTimeout(async () => {
     const fresh = await send("paletteData", { windowId: targetWindow }).catch(() => null);

@@ -1,9 +1,10 @@
 // Takes the README's screenshots and GIFs (those need ffmpeg): the real extension in Chromium, with made-up
-// workspaces and made-up sites (every request is answered here, none goes out).
+// workspaces and made-up sites (every request goes to a proxy here that makes the page up; none goes out).
 // Run: node scripts/screenshots.mjs [output-dir]     (default: docs/screenshots)
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
@@ -16,37 +17,63 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- the made-up web: address → title, and a coloured letter for an icon ----
 const SITES = {
-  "https://mail.example.com/": ["Mail", "M", "#d9485f"],
-  "https://calendar.example.com/week": ["Calendar: this week", "C", "#3b82c4"],
-  "https://docs.example.com/acme/brief": ["Acme design brief", "D", "#4a7fd6"],
-  "https://staging.acme.example/": ["Acme staging", "A", "#e07a2f"],
-  "https://git.example.com/acme/pulls": ["Pull requests · acme/site", "G", "#5b4b8a"],
-  "https://board.example.com/acme": ["Acme sprint board", "B", "#2f9e77"],
-  "https://brand.acme.example/guidelines": ["Brand guidelines", "A", "#e07a2f"],
-  "https://design.example.com/acme": ["Homepage mockups", "H", "#b04fb5"],
-  "https://docs.example.com/acme/contract": ["Signed contract", "D", "#4a7fd6"],
-  "https://trains.example.com/lisbon-porto": ["Trains from Lisbon to Porto", "T", "#2f9e77"],
-  "https://stay.example.com/porto": ["Places to stay in Porto", "S", "#d9485f"],
-  "https://blog.example.com/tabs": ["Why we keep so many tabs open", "W", "#8a6d3b"],
-  "https://recipes.example.com/sourdough": ["Sourdough for beginners", "R", "#c98a1b"],
-  "https://garden.example.com/tomatoes": ["Growing tomatoes from seed", "G", "#4f9a3c"],
-  "https://news.example.com/acme-launch": ["Acme launches a new store", "N", "#444b5d"],
-  "https://support.acme.example/returns": ["Acme help: returns", "A", "#e07a2f"],
+  "http://mail.example.com/": ["Mail", "M", "#d9485f"],
+  "http://calendar.example.com/week": ["Calendar: this week", "C", "#3b82c4"],
+  "http://docs.example.com/acme/brief": ["Acme design brief", "D", "#4a7fd6"],
+  "http://staging.acme.example/": ["Acme staging", "A", "#e07a2f"],
+  "http://git.example.com/acme/pulls": ["Pull requests · acme/site", "G", "#5b4b8a"],
+  "http://board.example.com/acme": ["Acme sprint board", "B", "#2f9e77"],
+  "http://brand.acme.example/guidelines": ["Brand guidelines", "A", "#e07a2f"],
+  "http://design.example.com/acme": ["Homepage mockups", "H", "#b04fb5"],
+  "http://docs.example.com/acme/contract": ["Signed contract", "D", "#4a7fd6"],
+  "http://trains.example.com/lisbon-porto": ["Trains from Lisbon to Porto", "T", "#2f9e77"],
+  "http://stay.example.com/porto": ["Places to stay in Porto", "S", "#d9485f"],
+  "http://blog.example.com/tabs": ["Why we keep so many tabs open", "W", "#8a6d3b"],
+  "http://recipes.example.com/sourdough": ["Sourdough for beginners", "R", "#c98a1b"],
+  "http://garden.example.com/tomatoes": ["Growing tomatoes from seed", "G", "#4f9a3c"],
+  "http://news.example.com/acme-launch": ["Acme launches a new store", "N", "#444b5d"],
+  "http://support.acme.example/returns": ["Acme help: returns", "A", "#e07a2f"],
+  "http://radio.example.com/fields": ["Fields FM", "F", "#c2410c"],
 };
-const answer = (route) => {
-  const [title, letter, colour] = SITES[route.request().url()] || ["Example", "E", "#777777"];
+// The radio plays: a silent loop (muted, so it may start by itself) that tells
+// the media controls what it is.
+const RADIO = "http://radio.example.com/fields";
+const SILENCE = (() => {
+  const rate = 8000;
+  const wav = Buffer.alloc(44 + rate, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + rate, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(rate, 40);
+  return "data:audio/wav;base64," + wav.toString("base64");
+})();
+const proxy = http.createServer((req, res) => {
+  const url = req.url; // through a proxy, the whole address
+  const [title, letter, colour] = SITES[url] || ["Example", "E", "#777777"];
   const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${colour}"/><text x="16" y="23" font-family="Arial" font-weight="bold" font-size="20" fill="white" text-anchor="middle">${letter}</text></svg>`;
-  return route.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset="utf-8"><title>${title}</title><link rel="icon" href="data:image/svg+xml,${encodeURIComponent(icon)}"><h1>${title}</h1>` });
-};
+  const plays = url === RADIO ? `<video muted loop autoplay src="${SILENCE}"></video><script>navigator.mediaSession.metadata = new MediaMetadata({ title: "Morning Fields", artist: "The Hay Bales" });</script>` : "";
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.end(`<!doctype html><meta charset="utf-8"><title>${title}</title><link rel="icon" href="data:image/svg+xml,${encodeURIComponent(icon)}"><h1>${title}</h1>${plays}`);
+});
+proxy.on("connect", (_req, socket) => socket.destroy()); // https: nothing to see
+await new Promise((resolve) => proxy.listen(0, "127.0.0.1", resolve));
 
 const ctx = await chromium.launchPersistentContext(dir, {
   channel: "chromium",
   headless: true,
   colorScheme: "light",
   deviceScaleFactor: 2,
-  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+  proxy: { server: `http://127.0.0.1:${proxy.address().port}` },
+  args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`, "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable"],
 });
-await ctx.route(/^https?:/, answer);
 const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent("serviceworker"));
 await sleep(800);
 const call = (type, a = {}) => sw.evaluate(([t, a]) => self.tabstead.dispatch({ type: t, ...a }), [type, a]);
@@ -54,7 +81,7 @@ const T = (url) => ({ url, title: SITES[url][0] });
 
 // Visit everything once, so the browser knows the icons, and some pages are only history.
 const visitor = await ctx.newPage();
-for (const url of Object.keys(SITES)) {
+for (const url of Object.keys(SITES).filter((u) => u !== RADIO)) {
   await visitor.goto(url);
   await sleep(250);
 }
@@ -75,22 +102,22 @@ const make = async (name, sectionId, urls = [], extra = {}) => {
 };
 const clients = await call("addSection", { name: "Clients" });
 const home = await call("addSection", { name: "Home" });
-const inbox = await make("📥 Inbox & admin", "default", ["https://mail.example.com/", "https://calendar.example.com/week"]);
-const reading = await make("📚 Reading list", "default", ["https://blog.example.com/tabs"]);
-const acme = await make("🎨 Acme redesign", clients, ["https://docs.example.com/acme/brief", "https://staging.acme.example/", "https://git.example.com/acme/pulls", "https://board.example.com/acme"]);
-const globex = await make("🔍 Globex audit", clients, ["https://docs.example.com/acme/contract"]);
-const trip = await make("🚆 Portugal trip", home, ["https://trains.example.com/lisbon-porto", "https://stay.example.com/porto"]);
-const garden = await make("🌱 Garden", home, ["https://garden.example.com/tomatoes"]);
+const inbox = await make("📥 Inbox & admin", "default", ["http://mail.example.com/", "http://calendar.example.com/week"]);
+const reading = await make("📚 Reading list", "default", ["http://blog.example.com/tabs"]);
+const acme = await make("🎨 Acme redesign", clients, ["http://docs.example.com/acme/brief", "http://staging.acme.example/", "http://git.example.com/acme/pulls", "http://board.example.com/acme"]);
+const globex = await make("🔍 Globex audit", clients, ["http://docs.example.com/acme/contract"]);
+const trip = await make("🚆 Portugal trip", home, ["http://trains.example.com/lisbon-porto", "http://stay.example.com/porto"]);
+const garden = await make("🌱 Garden", home, ["http://garden.example.com/tomatoes"]);
 for (const [name, urls] of [
-  ["Design", ["https://brand.acme.example/guidelines", "https://design.example.com/acme"]],
-  ["Contracts", ["https://docs.example.com/acme/contract"]],
+  ["Design", ["http://brand.acme.example/guidelines", "http://design.example.com/acme"]],
+  ["Contracts", ["http://docs.example.com/acme/contract"]],
 ]) {
   await call("addLinkGroup", { wsId: acme, name });
   const groupId = await sw.evaluate(async ([wsId, name]) => (await self.tabstead.store.getRec(wsId)).data.links.find((g) => g.name === name).id, [acme, name]);
   for (const url of urls) await call("addLink", { wsId: acme, groupId, url, title: SITES[url][0] });
 }
-await call("archiveWorkspace", { wsId: await make("Acme 2025 campaign", clients, ["https://news.example.com/acme-launch"]) });
-await sw.evaluate(() => chrome.bookmarks.create({ title: "Acme help: returns", url: "https://support.acme.example/returns" }));
+await call("archiveWorkspace", { wsId: await make("Acme 2025 campaign", clients, ["http://news.example.com/acme-launch"]) });
+await sw.evaluate(() => chrome.bookmarks.create({ title: "Acme help: returns", url: "http://support.acme.example/returns" }));
 await sw.evaluate(
   (order) => self.tabstead.store.setCfg((c) => ({ recent: { ...c.recent, ...Object.fromEntries(order.map((id, i) => [id, Date.now() - (i + 1) * 60_000])) } })),
   [trip, reading, globex, garden]
@@ -100,6 +127,21 @@ await sleep(1500);
 for (const w of Object.values((await call("state", {})).workspaces)) if (w.unsaved) await call("deleteWorkspace", { wsId: w.id }); // the visitor's
 await call("open", { wsId: acme, windowId: win.id, newWindow: true });
 await sleep(2500);
+// The radio plays in the inbox's window. This browser has no sound, so the
+// extension is told that tab is audible.
+const radio = await sw.evaluate(([url, windowId]) => chrome.tabs.create({ url, windowId, active: false }).then((t) => t.id), [RADIO, win.id]);
+await sleep(1500);
+await sw.evaluate((id) => {
+  const real = { query: chrome.tabs.query, get: chrome.tabs.get, getAll: chrome.windows.getAll };
+  const fix = (t) => (t && t.id === id ? { ...t, audible: true } : t);
+  chrome.tabs.query = async (filter = {}, ...a) => {
+    if (!filter.audible) return (await real.query.call(chrome.tabs, filter, ...a)).map(fix);
+    const { audible, ...rest } = filter;
+    return (await real.query.call(chrome.tabs, rest, ...a)).filter((t) => t.id === id || t.audible).map(fix);
+  };
+  chrome.tabs.get = async (...a) => fix(await real.get.apply(chrome.tabs, a));
+  chrome.windows.getAll = async (...a) => (await real.getAll.apply(chrome.windows, a)).map((w) => ({ ...w, tabs: w.tabs?.map(fix) }));
+}, radio);
 const windowOf = async (wsId) => Number(Object.entries(await sw.evaluate(() => self.tabstead.store.getCfg().then((c) => c.bindings || {}))).find(([, ws]) => ws === wsId)?.[0] || 0);
 const here = (await windowOf(acme)) || (await sw.evaluate(() => chrome.windows.getAll({ populate: true }).then((all) => all.find((w) => w.tabs.some((t) => /acme/.test(t.pendingUrl || t.url))).id)));
 
@@ -171,8 +213,29 @@ await sleep(400);
 await shoot(palette, "find");
 await clear();
 
+// Before you type: open workspaces, recent ones, the radio playing, commands.
+await size(palette, 760, 640);
+await sleep(600);
+await shoot(palette, "find-home");
+
+// ⌘⌫ closes the highlighted tab, ⌘Z brings it back; then the commands that close more.
+const mac = await palette.evaluate(() => /Mac/.test(navigator.platform));
 await size(palette, 760, 532);
-let film = recorder(palette, "find-workspace", 760);
+let film = recorder(palette, "find-close", 760);
+await film.snap(0.6);
+await film.type("staging", 1.2);
+await film.key(mac ? "Meta+Backspace" : "Control+Backspace", 1.8);
+await palette.keyboard.press(mac ? "Meta+z" : "Control+z");
+await sleep(900);
+await film.snap(1.6);
+await clear();
+await sleep(4500); // the message goes
+await film.type("close", 2.6);
+film.done();
+await clear();
+
+await size(palette, 760, 532);
+film = recorder(palette, "find-workspace", 760);
 await film.snap(0.8);
 await film.type("acme", 1.2);
 await film.key("Tab", 1.6);
@@ -210,6 +273,14 @@ await film.type("paint", 2.2);
 film.done();
 await palette.close();
 
+// ---- Open tabs (⌘⇧A) ----
+const tabs = await opened(`palette.html?win=${here}&mode=tabs&stay=1`, (url) => sw.evaluate((url) => chrome.windows.create({ url, type: "popup", width: 760, height: 820 }), url));
+await tabs.waitForSelector(".item");
+await size(tabs, 760, 600);
+await sleep(800);
+await shoot(tabs, "tabs");
+await tabs.close();
+
 // ---- side panel ----
 const tabIn = (windowId) => (url) => sw.evaluate(([url, windowId]) => chrome.tabs.create({ url, windowId }), [url, windowId]);
 const panel = await opened("panel.html", tabIn(here));
@@ -241,7 +312,7 @@ film.done();
 await panel.close();
 
 // A window nobody has saved yet, and the form that saves it.
-const loose = await sw.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), ["https://recipes.example.com/sourdough", "https://blog.example.com/tabs"]);
+const loose = await sw.evaluate((urls) => chrome.windows.create({ url: urls }).then((w) => w.id), ["http://recipes.example.com/sourdough", "http://blog.example.com/tabs"]);
 await sleep(3500);
 const unsaved = await opened("panel.html", tabIn(loose));
 await size(unsaved, 340, 420);
@@ -290,4 +361,5 @@ for (let i = 0; i < 80; i++) {
 gif("animals", moving, 700);
 
 await ctx.close();
+proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

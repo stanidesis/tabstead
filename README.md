@@ -8,7 +8,7 @@ Workspaces for Chrome, Brave and other Chromium browsers: a tab manager where ea
 
 TabStead is a personal project, built as a replacement for Workona (it can import a Workona export). It is not in the Chrome Web Store; you [install it from this repository](#install-the-extension), which takes about a minute. Your workspaces stay in your browser unless you set up your own sync server.
 
-**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Open tabs](#open-tabs) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Icons and names](#icons-and-names) · [Descriptions](#descriptions) · [Side panel by keyboard](#side-panel-by-keyboard) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
+**Features:** [Workspaces](#workspaces) · [Unsaved windows](#unsaved-windows) · [Open / Find](#open--find) · [Closing things](#closing-things) · [Open tabs](#open-tabs) · [Look inside a workspace](#look-inside-a-workspace) · [Search engines](#search-engines) · [Move and save tabs](#move-and-save-tabs) · [Icons and names](#icons-and-names) · [Descriptions](#descriptions) · [Side panel by keyboard](#side-panel-by-keyboard) · [Tabs keep running](#tabs-keep-running) · [Sleeping tabs](#sleeping-tabs) · [New tab page](#new-tab-page) · [Weather](#weather) · [And the rest](#and-the-rest)
 
 ## Features
 
@@ -41,7 +41,7 @@ Any window you just start browsing in is kept too, as an unsaved workspace with 
 
 Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, saved links, bookmarks and pages you closed lately, opens addresses, and searches the web.
 
-<img src="docs/screenshots/find.png" alt="Results for “acme”: the workspace, its open tabs, saved links, a bookmark, and a recently closed page" width="620" />
+<img src="docs/screenshots/find.png" alt="Results for “acme”: the workspace, its open tabs and saved links each with its site, a bookmark, and a recently closed page" width="620" />
 
 - Before you type, it lists your open workspaces, the last 3 you had open, tabs you were on lately (up to 5 open ones and 3 you closed), then commands. The selection starts on the first workspace you aren't already in.
 - An exact name always comes first. Then workspaces, open tabs, closed tabs and saved links, and bookmarks. Each row says what it is, and a tab, saved link or bookmark starts its second line with its site, as in "github.com · Work".
@@ -49,6 +49,9 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 - **Recently closed** pages come last, dimmed, and only if they aren't open, bookmarked or saved anywhere. They are read from the browser's own history (the last 30 days) when you open Open / Find; TabStead doesn't store or sync them.
 - **Playing** tabs show small moving bars, and so does their workspace, with a count if more than one tab plays. This includes a closed workspace whose tab plays on in the background. Muted tabs show the bars grey and struck through. Before you type, playing tabs come first, and typing "playing" finds them.
 - **What's playing**: a tab playing music or a video says what it is under its title, as in "♪ So What · Miles Davis", and so does its workspace. This works on sites that tell your computer's media controls what is playing, which most music and video sites do. Other sites just get the bars. **⌘P** (Ctrl+Shift+P on Windows and Linux) or the round button pauses the tab you're on. A paused tab stays in the list as "Paused" with a ▶ button to start it again. Typing the song or the artist finds the tab. Next and previous aren't there: only the browser's own media controls can press those.
+
+<img src="docs/screenshots/find-home.png" alt="Before typing: the open workspaces, one playing “Morning Fields · The Hay Bales” with a pause button, then recent workspaces and tabs" width="620" />
+
 - **Archived** results wait behind one row at the end, such as "4 archived results".
 - `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
 - **Split view:** `⇧↵` opens a tab, saved link, bookmark, page or search on the right of the tab you are on, the two side by side. `⇧⇥` and then `↵` puts it on the left. An open tab is brought over from wherever it is, out of its workspace; anything else opens as a new tab. If your tab is already split, the new one takes its partner's place. On the new tab page, the new tab page is the other half.
@@ -67,6 +70,8 @@ In Open / Find, **⌘⌫** (Ctrl+Backspace), or Delete with nothing typed, close
 - **An unsaved window** takes a second press, since its tabs aren't kept anywhere.
 - **A saved link** is removed from its workspace, wherever it is listed, such as when you [look inside](#look-inside-a-workspace) a workspace.
 
+<img src="docs/screenshots/find-close.gif" alt="Closing a tab found by typing “staging” with ⌘⌫, bringing it back with ⌘Z, then typing “close” for the commands that close more" width="620" />
+
 On other rows ⌘⌫ just edits what you typed. **⌘Z** (Ctrl+Z) brings back what was closed last, and again for the one before: a tab in its place (with its history, if it was one tab), a workspace in a window of its own, an unsaved window from the browser's recently closed, a saved link in its place in its section.
 
 These commands close several things at once. Open / Find stays open after them, so ⌘Z can undo them too:
@@ -84,6 +89,8 @@ Each says how many tabs or windows it would close before you press ↵. TabStead
 ### Open tabs
 
 Press `⌘⇧A` (`Ctrl+Shift+A`) for just the tabs that are open in your windows, in a taller Open / Find. The window you are in comes first, its tabs in the order they have there, then your other windows, the one you used last first, each under its workspace's name. Unsaved windows are in it too; minimized ones are not. Type to narrow it down, ↵ to go to a tab, and **⌘⌫** (Ctrl+Backspace), or Delete with nothing typed, to close one: the list stays open on the next tab, so you can close a few in a row, and ⌘Z brings them back. ⌘C, ⌘P, ⇧↵ and ⇧⇥ work as they do in Open / Find. Press the shortcut again to close it.
+
+<img src="docs/screenshots/tabs.png" alt="Open tabs: the tabs of this window under its workspace's name, then another window's, each with its site; some asleep, one playing" width="620" />
 
 The browser uses `⌘⇧A` for its own tab search, so it may not hand the key to TabStead. If it doesn't, set it under **Open tabs** at `brave://extensions/shortcuts` (`chrome://extensions/shortcuts` in Chrome). A window on another macOS desktop (Space) still counts as open.
 
@@ -199,7 +206,7 @@ To update, `git pull` (or download again) and press the reload button on the ext
 
 | Permission | Used for |
 | --- | --- |
-| Access to all sites | Giving a tab a sleeping icon and its saved title just before unloading it |
+| Access to all sites, scripting | Giving a tab a sleeping icon and its saved title just before unloading it, and the bookmark on saved links' icons. Reading a page's [description](#descriptions), what it is playing (and pausing it), and a link's text for **Save to…**. Nothing read is sent anywhere |
 | Bookmarks, history, recently closed tabs | Finding them in Open / Find. Read when you open it, never stored or synced |
 | Tabs, tab groups | Workspaces |
 | Context menus | **Open in…** and **Save to…** when you right-click a link |
@@ -276,7 +283,7 @@ npm install && npx playwright install chromium
 npm run test:browser   # loads the extension into Chromium: switching, Open/Find, two-browser sync
 ```
 
-`node scripts/make-emoji.mjs` rebuilds the list of emoji names (from [emojibase](https://emojibase.dev/), MIT). `node scripts/screenshots.mjs` retakes every picture in this README, from the real extension with made-up data (needs ffmpeg for the GIFs).
+`node scripts/make-emoji.mjs` rebuilds the list of emoji names (from [emojibase](https://emojibase.dev/), MIT). `node scripts/screenshots.mjs` retakes every picture in this README, from the real extension with made-up workspaces and made-up sites, served by a proxy in the script so nothing goes out (needs ffmpeg for the GIFs).
 
 ## Contributing
 
