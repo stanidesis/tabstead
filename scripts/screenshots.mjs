@@ -34,6 +34,7 @@ const SITES = {
   "http://news.example.com/acme-launch": ["Acme launches a new store", "N", "#444b5d"],
   "http://support.acme.example/returns": ["Acme help: returns", "A", "#e07a2f"],
   "http://radio.example.com/fields": ["Fields FM", "F", "#c2410c"],
+  "http://ebay.example/search?q=desk+lamp": ["desk lamp for sale", "e", "#e53238"], // a search done there, so the engine has an icon
 };
 // The radio plays: a silent loop (muted, so it may start by itself) that tells
 // the media controls what it is.
@@ -116,6 +117,9 @@ for (const [name, urls] of [
   const groupId = await sw.evaluate(async ([wsId, name]) => (await self.tabstead.store.getRec(wsId)).data.links.find((g) => g.name === name).id, [acme, name]);
   for (const url of urls) await call("addLink", { wsId: acme, groupId, url, title: SITES[url][0] });
 }
+// eBay searches the made-up web, where a search was done before.
+const settings = await sw.evaluate(() => self.tabstead.store.getSettings());
+await call("saveSettings", { patch: { engines: settings.engines.map((e) => (e.id === "ebay" ? { ...e, url: "http://ebay.example/search?q=%s" } : e)) } });
 await call("archiveWorkspace", { wsId: await make("Acme 2025 campaign", clients, ["http://news.example.com/acme-launch"]) });
 await sw.evaluate(() => chrome.bookmarks.create({ title: "Acme help: returns", url: "http://support.acme.example/returns" }));
 await sw.evaluate(
