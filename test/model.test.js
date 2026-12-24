@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { easter, emergence, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, newYear, nthWeekday, sawShadow, wallClock } from "../extension/lib/holidays.js";
+import { dusk, easter, emergence, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, LUNAR_TO, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, sawShadow, wallClock, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -690,8 +690,11 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
   assert.equal(newYear(new Date(countdown.page.getTime() + 20_000), tz).part, "day");
 
   const offered = holidayChoices();
-  assert.deepEqual(offered.map((c) => c.value), ["new-years-eve", "new-years-eve@23:59:45", "new-years-day", "groundhog-day", "groundhog-day@forecast"]);
-  assert.deepEqual(offered.map((c) => c.name).slice(3), ["Groundhog Day", "Groundhog Day: the forecast"]);
+  assert.deepEqual(offered.map((c) => c.value), [
+    "new-years-eve", "new-years-eve@23:59:45", "new-years-day", "groundhog-day", "groundhog-day@forecast",
+    "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
+  ]);
+  assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {
@@ -725,6 +728,70 @@ test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hou
   const s = (june.getTime() + shift.page - emergence(2027, tz, { lat: 40.7, lon: -74 })) / 1000;
   assert.equal(s, -GATHER_SECONDS - 5);
   assert.equal(groundhogDay(new Date(june.getTime() + shift.page), tz).year, 2027);
+});
+
+// The Hong Kong Observatory's dates for Lunar New Year, 2026–2100 (its
+// Gregorian-Lunar Calendar Conversion Tables), "MMDD".
+const HKO_LUNAR = "0217 0206 0126 0213 0203 0123 0211 0131 0219 0208 0128 0215 0204 0124 0212 0201 0122 0210 0130 0217 0206 0126 0214 0202 0123 0211 0201 0219 0208 0128 0215 0204 0124 0212 0202 0121 0209 0129 0217 0205 0126 0214 0203 0123 0211 0131 0219 0207 0127 0215 0205 0124 0212 0202 0122 0209 0129 0217 0206 0126 0214 0203 0124 0210 0130 0218 0207 0127 0215 0205 0125 0212 0201 0121 0209";
+
+test("Lunar New Year: the table agrees with the Hong Kong Observatory, and lasts", async () => {
+  const { lunarNewYear: work } = await import("../scripts/lunar-table.mjs");
+  HKO_LUNAR.split(" ").forEach((mmdd, i) => {
+    const year = 2026 + i;
+    assert.deepEqual(lunarNewYearDate(year), [Number(mmdd.slice(0, 2)), Number(mmdd.slice(2))], `${year}`);
+  });
+  // Past what the Observatory publishes, the table is what the script works out.
+  for (let year = 2101; year <= LUNAR_TO; year++) {
+    const [, m, d] = work(year).split("-").map(Number);
+    assert.deepEqual(lunarNewYearDate(year), [m, d], `${year}`);
+  }
+  assert.ok(LUNAR_TO >= 2125);
+  // Run scripts/lunar-table.mjs for more years before this one fails.
+  assert.ok(LUNAR_TO >= new Date().getFullYear() + 10, `the Lunar New Year table ends in ${LUNAR_TO}`);
+  assert.equal(lunarNewYearDate(LUNAR_TO + 1), null);
+  assert.deepEqual(lunarNewYearDate(2034), [2, 19], "after a leap eleventh month");
+});
+
+test("Lunar New Year: sixteen days from the Eve to the Lantern Festival, and the year's animal", () => {
+  const tz = "America/New_York";
+  const at = (s) => lunarNewYear(new Date(s), tz);
+  assert.equal(at("2027-02-04T23:59:59-05:00"), null);
+  assert.deepEqual(at("2027-02-05T12:00:00-05:00"), { day: 0, year: 2027, animal: { name: "Goat", emoji: "🐐", kinds: ["goat", "sheep"] }, hour: 12, seconds: 43200, toMidnight: 43200 });
+  assert.equal(at("2027-02-06T00:00:00-05:00").day, 1);
+  assert.equal(at("2027-02-20T20:00:00-05:00").day, 15);
+  assert.equal(at("2027-02-21T00:00:00-05:00"), null);
+  assert.equal(lunarNewYear(null, tz), null);
+  assert.equal(lunarNewYear(new Date("2027-02-05T23:30:00-05:00"), "Asia/Shanghai").day, 1, "your own date: in Shanghai it is already New Year");
+  assert.deepEqual([2020, 2021, 2026, 2027, 2028, 2031, 2033, 2038].map((y) => zodiac(y).name), ["Rat", "Ox", "Horse", "Goat", "Monkey", "Pig", "Ox", "Horse"]);
+  assert.deepEqual(zodiac(2028).kinds, [], "no monkey on the farm");
+  assert.deepEqual(zodiac(2033).kinds, ["cow", "bull"]);
+
+  // Settings' moments: just before midnight, before a parade, at dusk.
+  const june = new Date("2026-06-10T13:00:00-04:00");
+  const place = { lat: 40.7, lon: -74 };
+  const jump = (show) => {
+    const s = holidayShift({ show }, june, tz, place);
+    return new Date(june.getTime() + s.page + s.holiday);
+  };
+  const eve = jump("lunar-new-years-eve@midnight");
+  assert.deepEqual([lunarNewYear(eve, tz).day, wallClock(eve, tz).hour, wallClock(eve, tz).minute], [0, 23, 59]);
+  const parade = jump("lunar-new-year@parade");
+  assert.deepEqual([lunarNewYear(parade, tz).day, wallClock(parade, tz).hour, wallClock(parade, tz).minute], [1, 10, 9]);
+  const lanterns = jump("lantern-festival@dusk");
+  assert.equal(lunarNewYear(lanterns, tz).day, 15);
+  assert.ok(Math.abs(dusk(2027, 2, 20, tz, place) - lanterns.getTime() - 30_000) < 1000, "half a minute before dusk");
+  assert.equal(new Date(dusk(2027, 2, 20, tz, place)).getUTCHours(), 22, "about 5:40 pm in New York");
+});
+
+test("the parade: at Lunar New Year the year's animal comes on more than the rest, carrying 🧧", () => {
+  let seed = 11;
+  const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const parade = createParade(random, { trail: () => "🧧", lead: () => "🐐" });
+  const tracks = Array.from({ length: 20_000 }, () => parade.tick()).join("");
+  const goats = (tracks.match(/🐐/gu) || []).length;
+  const cows = (tracks.match(/🐮/gu) || []).length;
+  assert.ok(goats > cows * 4, `${goats} goats, ${cows} cows`);
+  assert.ok(tracks.includes("🧧"));
 });
 
 test("the weather keeps today hour by hour, for the groundhog", async () => {

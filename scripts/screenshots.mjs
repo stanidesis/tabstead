@@ -393,6 +393,21 @@ for (let i = 0; i < 100; i++) {
 }
 gif("groundhog", reveal, 700);
 
+// Lunar New Year's Day: the parade across the front field, behind the
+// rancher's lantern, the year's animal just ahead of him.
+await farm("at=2027-02-06T10:09:50", 0); // ten seconds before it sets off
+await page.waitForSelector(".rancher.carrying", { timeout: 30_000 });
+await sleep(4000); // out of the barn and down to the field
+const march = [];
+for (let i = 0; i < 110; i++) {
+  const file = path.join(dir, `lunar-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 0, y: 500, width: 1280, height: 280 } });
+  await sleep(Math.max(0, 230 - (Date.now() - at)));
+  march.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("lunar", march, 900);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

@@ -7,7 +7,8 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { groundhogDay, holidayChoice, holidayShift, newYear } from "../lib/holidays.js";
+import { groundhogDay, holidayChoice, holidayShift, lunarNewYear, newYear } from "../lib/holidays.js";
+import { barnDecor, lantern, redPaper, startLunar } from "./lunar.js";
 import { burrow, startGroundhog, WORDS } from "./groundhog.js";
 import { createFireworks } from "./fireworks.js";
 import { aftermath, pennants, startNewYear } from "./newyear.js";
@@ -155,6 +156,7 @@ function drawScene() {
   document.body.style.background = `linear-gradient(180deg, ${s0} 0%, ${s1} 16%, ${s2} 50%, ${s3} 74%, ${s4} 100%) fixed`;
   document.documentElement.dataset.sky = sky.name;
   const ny = newYear(holidayNow(), timeZone);
+  const lny = lunarNewYear(holidayNow(), timeZone);
 
   const u = Math.max(0.7, Math.min(1.35, vh / 800)); // everything scales with the window's height
   const clock = Date.now() / 1000;
@@ -278,6 +280,7 @@ function drawScene() {
         <rect x="44" y="34" width="32" height="22" rx="4" fill="${windowGlow}"/>
         <g stroke="${c("#ffe9a6", 0.4)}" stroke-width="5" fill="none"><rect x="38" y="84" width="44" height="64"/><path d="M38,84 L82,148 M82,84 L38,148"/></g>
         ${ny ? pennants(ny.year, c) : ""}
+        ${lny ? barnDecor({ c, lit: sun.altitude < 2 }) : ""}
       </g>
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
     </g>`;
@@ -370,7 +373,10 @@ function drawScene() {
   for (let x = fenceFrom; x <= fenceTo; x += 44 * u) {
     posts += `<rect x="${n(x - 4.5 * u)}" y="${n(midY(x) - 27 * u)}" width="${n(9 * u)}" height="${n(33 * u)}" rx="${n(3.5 * u)}" fill="shade(${c("#fff6cf")})"/>`;
   }
-  const fence = rail(10) + rail(20) + posts;
+  // On the Lantern Festival, lanterns hang from the top rail between the posts.
+  let hung = "";
+  if (lny?.day === 15) for (let x = fenceFrom + 22 * u; x < fenceTo; x += 44 * u) hung += lantern(x, midY(x) - 20 * u, 5 * u, { c, lit: sun.altitude < 2, drop: 2 * u });
+  const fence = rail(10) + rail(20) + posts + hung;
 
   // Trees stand to the right of the workspace cards, where they can be seen.
   const clear = Math.min(w - 60 * u, (w + 880) / 2 + 40 * u);
@@ -415,6 +421,7 @@ function drawScene() {
     ${skyline}
     ${hill(farY, "#8fcf6a", "#bfe98f", "#cbd9ec")}
     ${standing[0]}
+    ${lny?.day === 1 && lny.hour < 12 && lny.seconds > 20 ? redPaper(lny.year, hornSpot(), farY, u) : ""}
     ${hill(midY, "#6aa83a", "#8cc152", "#dfe9f6")}
     ${standing[1]}
     ${pond(w * 0.77, 0.9)}
@@ -722,12 +729,17 @@ function setAnimals() {
 
 // A secret: double-click the barn and the rancher comes out after the animals.
 // On New Year's Eve and Day he blows his party horn first; on Groundhog Day
-// he reads out the forecast in his top hat.
+// he reads out the forecast in his top hat; at Lunar New Year he sets off
+// firecrackers.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
   const ny = newYear(holidayNow(), timeZone);
-  if (groundhogDay(holidayNow(), timeZone)) {
+  const lny = lunarNewYear(holidayNow(), timeZone);
+  if (lny) {
+    // Firecrackers, then after them.
+    farm.celebrate(barnAt.door, { chaseAfter: true, act: "crackers", words: lny.day === 15 ? "happy lantern festival!" : "happy new year!", at: hornSpot() });
+  } else if (groundhogDay(holidayNow(), timeZone)) {
     const words = groundhog?.forecast ? WORDS[groundhog.forecast] : "not yet!";
     farm.celebrate(barnAt.door, { chaseAfter: true, act: "read", hat: "top", words, at: hornSpot() });
   } else if (ny) farm.celebrate(barnAt.door, { chaseAfter: true, words: `happy ${ny.year}!`, at: hornSpot() });
@@ -768,6 +780,22 @@ startNewYear({
   redraw: () => drawScene(),
   still: stillPage,
   dark: () => sky.sun.altitude < -4,
+});
+startLunar({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  sky: birdLayer,
+  fireworks,
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door, spot: hornSpot() },
+  place: () => sky.place,
+  sunUp: () => sky.sun.altitude,
+  fields: [midY, groundY],
+  weather: () => weather?.forecast || null,
+  wind: windAcross,
+  redraw: () => drawScene(),
+  still: stillPage,
 });
 groundhog = startGroundhog({
   now: holidayNow,

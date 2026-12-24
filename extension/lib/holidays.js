@@ -88,6 +88,62 @@ export function sawShadow(forecast, at) {
   return kind === "clear" || kind === "partly";
 }
 
+// Lunar New Year, by the Chinese calendar in China's time (as most calendars
+// give it; Korea's Seollal is the same day, Vietnam's Tết a day apart in rare
+// years). The dates come from scripts/lunar-table.mjs, which works them out
+// from the moon and the sun; 2026–2100 agree with the Hong Kong Observatory's.
+// "MMDD" for each year from LUNAR_FROM.
+const LUNAR_FROM = 2026;
+const LUNAR = "0217 0206 0126 0213 0203 0123 0211 0131 0219 0208 0128 0215 0204 0124 0212 0201 0122 0210 0130 0217 0206 0126 0214 0202 0123 0211 0201 0219 0208 0128 0215 0204 0124 0212 0202 0121 0209 0129 0217 0205 0126 0214 0203 0123 0211 0131 0219 0207 0127 0215 0205 0124 0212 0202 0122 0209 0129 0217 0206 0126 0214 0203 0124 0210 0130 0218 0207 0127 0215 0205 0125 0212 0201 0121 0209 0129 0217 0207 0128 0215 0204 0124 0212 0131 0219 0208 0129 0216 0206 0126 0214 0202 0122 0210 0130 0217 0207 0127 0215 0203";
+const LUNAR_DATES = LUNAR.split(" ");
+export const LUNAR_TO = LUNAR_FROM + LUNAR_DATES.length - 1;
+
+// [month, day] of Lunar New Year in a year, or null outside the table.
+export function lunarNewYearDate(year) {
+  const mmdd = LUNAR_DATES[year - LUNAR_FROM];
+  return mmdd ? [Number(mmdd.slice(0, 2)), Number(mmdd.slice(2))] : null;
+}
+
+// The year's animal: its name, emoji, and the farm's animals that are it.
+const ZODIAC = [
+  ["Rat", "🐀"], ["Ox", "🐂", "cow", "bull"], ["Tiger", "🐅"], ["Rabbit", "🐇"], ["Dragon", "🐉"], ["Snake", "🐍"],
+  ["Horse", "🐎", "horse"], ["Goat", "🐐", "goat", "sheep"], ["Monkey", "🐒"], ["Rooster", "🐓"], ["Dog", "🐕", "dog"], ["Pig", "🐖", "pig"],
+];
+export function zodiac(year) {
+  const [name, emoji, ...kinds] = ZODIAC[(((year - 4) % 12) + 12) % 12];
+  return { name, emoji, kinds };
+}
+
+const plusDays = ([month, day], n, year) => {
+  const d = new Date(Date.UTC(year, month - 1, day + n));
+  return [d.getUTCMonth() + 1, d.getUTCDate()];
+};
+
+// The sixteen days, from New Year's Eve (day 0) to the Lantern Festival
+// (day 15). { day, year (the one New Year falls in), animal, hour, seconds
+// since midnight, toMidnight (seconds left in the day) }, or null.
+export function lunarNewYear(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  const start = lunarNewYearDate(t.year);
+  if (!start) return null;
+  const day = (Date.UTC(t.year, t.month - 1, t.day) - Date.UTC(t.year, start[0] - 1, start[1])) / 86_400_000 + 1;
+  if (day < 0 || day > 15) return null;
+  const seconds = t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000;
+  return { day, year: t.year, animal: zodiac(t.year), hour: t.hour, seconds, toMidnight: 86_400 - seconds };
+}
+
+// On day 1, a procession every ten minutes while it is light: at :00, :10 …
+export const PARADE_MINUTES = 10;
+
+// When the sun goes down past 1° below the horizon on a day (epoch ms): the
+// lanterns' hour. place: { lat, lon }.
+export function dusk(year, month, day, timeZone, place = placeFor(timeZone)) {
+  const from = instant(timeZone, year, month, day, 15, 0, 0);
+  for (let t = from; t < from + 7 * 3_600_000; t += 60_000) if (sunAt(new Date(t), place.lat, place.lon).altitude <= -1) return t;
+  return from + 3 * 3_600_000;
+}
+
 // ---- choosing ------------------------------------------------------------------
 //
 // Settings can turn the holidays off, or show one whatever the date, to see
@@ -107,6 +163,34 @@ export const HOLIDAYS = [
     date: () => [2, 2],
     // As the animals begin to gather.
     moments: [{ key: "forecast", name: "the forecast", at: (year, timeZone, place) => clockAt(emergence(year, timeZone, place) - GATHER_SECONDS * 1000 - 5000, timeZone) }],
+  },
+  {
+    id: "lunar-new-years-eve",
+    name: "Lunar New Year's Eve",
+    date: (year) => lunarNewYearDate(year) && plusDays(lunarNewYearDate(year), -1, year),
+    moments: [{ key: "midnight", name: "midnight", at: () => [23, 59, 45] }],
+  },
+  {
+    id: "lunar-new-year",
+    name: "Lunar New Year",
+    date: lunarNewYearDate,
+    // A little before one comes by.
+    moments: [{ key: "parade", name: "the parade", at: () => [10, 9, 40] }],
+  },
+  {
+    id: "lantern-festival",
+    name: "the Lantern Festival",
+    date: (year) => lunarNewYearDate(year) && plusDays(lunarNewYearDate(year), 14, year),
+    moments: [
+      {
+        key: "dusk",
+        name: "dusk",
+        at: (year, timeZone, place) => {
+          const [month, day] = plusDays(lunarNewYearDate(year), 14, year);
+          return clockAt(dusk(year, month, day, timeZone, place) - 30_000, timeZone);
+        },
+      },
+    ],
   },
 ];
 
@@ -151,9 +235,10 @@ export function holidayShift(choice, date, timeZone, place) {
   const holiday = HOLIDAYS.find((h) => h.id === id);
   if (!holiday) return { page: 0, holiday: 0 };
   const t = wallClock(date, timeZone);
-  let [month, day] = holiday.date(t.year);
   let year = t.year;
-  if (month < t.month || (month === t.month && day < t.day)) [month, day] = holiday.date(++year);
+  let [month, day] = holiday.date(year) || [0, 0];
+  if (month < t.month || (month === t.month && day < t.day)) [month, day] = holiday.date(++year) || [0, 0];
+  if (!month) return { page: 0, holiday: 0 }; // past the end of its table
   const moment = key && holiday.moments?.find((m) => m.key === key);
   const at = !!moment;
   const [hour, minute, second = 0] = moment ? moment.at(year, timeZone, place) : [t.hour, t.minute, t.second];

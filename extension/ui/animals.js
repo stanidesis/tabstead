@@ -160,6 +160,10 @@ function partyHat(kind, skin, hy) {
     <g transform="rotate(${tilt} 50 ${base})"><path d="M44.5 ${base} L50 ${tip} L55.5 ${base} Z" ${part(main, 0.7)}/>${pattern}<path d="M44.2 ${base} h11.6" stroke="${mark}" stroke-width="1.6" stroke-linecap="round"/><circle cx="50" cy="${tip}" r="2.6" ${part(pom, 0.6)}/></g></g>`;
 }
 
+// Lunar New Year: the year's animal wears a red collar with a gold coin.
+const lunarCollar = (hy) =>
+  `<g class="lunar"><path d="M41.5 ${hy + 7.2} q8.5 6.6 17 0" fill="none" stroke="#c8102e" stroke-width="3.4" stroke-linecap="round"/><circle cx="50" cy="${hy + 12.2}" r="2.9" ${part("#ffd35a", 0.6)}/><rect x="49" y="${hy + 11.2}" width="2" height="2" fill="#b8741a"/></g>`;
+
 // Shown only while the animal does the thing (see newtab.css): what flies off
 // as it shakes itself, sweat, and breath in cold air.
 const SPRAY = [[-30, -20], [-21, -33], [-7, -40], [9, -41], [23, -33], [32, -18], [-35, -5], [36, -3]]
@@ -249,7 +253,7 @@ export function draw(kind, skin = "0-plain-nothing") {
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${eye(46)}${eye(54)}
-        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${worn}</g>${wool.hat}${partyHat(kind, skin, hy)}
+        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${worn}</g>${wool.hat}${partyHat(kind, skin, hy)}${lunarCollar(hy)}
         <g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>
       </g>
     </g>
@@ -269,6 +273,26 @@ function drawRancher() {
       <path d="M17.5 31 h13 v17 h-13 z" ${part("#3f5c8a")}/><path d="M18.5 31 l-2 -5.5 M29.5 31 l2 -5.5" fill="none" stroke="#3f5c8a" stroke-width="2.6" stroke-linecap="round"/>
       <circle cx="19.6" cy="33" r="1" fill="#ffb23e"/><circle cx="28.4" cy="33" r="1" fill="#ffb23e"/>
       <g class="arm front"><rect x="30.5" y="11" width="5.5" height="18" rx="2.7" ${part("#d8432a")}/><circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/></g>
+      <g class="pole">
+        <path d="M33.2 13 V-34 M33.2 -33 h12" stroke="#8a5433" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+        <path d="M45 -33 v3" stroke="#5b3216" stroke-width="0.8"/>
+        <ellipse cx="45" cy="-16" rx="13.5" ry="12.5" ${part("#d8202a", 0.7)}/>
+        <path d="M38.5 -28 q-6 12 0 24 M51.5 -28 q6 12 0 24" fill="none" stroke="#9e1220" stroke-width="0.7" opacity="0.6"/>
+        <rect x="39" y="-31" width="12" height="3" rx="1" ${part("#ffd35a", 0.5)}/><rect x="39" y="-4.2" width="12" height="3" rx="1" ${part("#ffd35a", 0.5)}/>
+        <path d="M45 -1.5 v7 M43.4 -1.3 v6 M46.6 -1.3 v6" stroke="#ffd35a" stroke-width="0.8"/>
+        <circle cx="45" cy="-16" r="8.4" fill="#fff4e2" opacity="0.92"/>
+        <text class="sign" x="45" y="-12.2" text-anchor="middle" font-size="11"></text>
+      </g>
+      <g class="crackers">
+        <path d="M33.2 12 L50 -7" stroke="#8a5433" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M50 -7 V42" stroke="#5b3216" stroke-width="0.6"/>
+        ${Array.from({ length: 12 }, (_, i) => {
+          const y = -5 + i * 3.9;
+          const x = 50 + (i % 2 ? 1.5 : -1.5);
+          const d = ((11 - i) * 0.27).toFixed(2);
+          return `<g style="--d:${d}s"><rect class="ck" x="${x - 1.6}" y="${y}" width="3.2" height="3.5" rx="0.7" fill="#d8202a" stroke="#ffd35a" stroke-width="0.45"/><path class="pop" d="M${x} ${y - 4.5} l1.6 4.6 l4.6 1.6 l-4.6 1.6 l-1.6 4.6 l-1.6 -4.6 l-4.6 -1.6 l4.6 -1.6 z" fill="#fff4c2"/></g>`;
+        }).join("")}
+      </g>
       <g class="scroll">
         <path d="M41.5 21 h11 v15 q-5.5 1.6 -11 0 z" ${part("#fff1d0", 0.6)}/>
         <path d="M43.5 24.5 h7 M43.5 27.5 h7 M43.5 30.5 h5" stroke="#8a5433" stroke-width="0.9" stroke-linecap="round" opacity="0.7"/>
@@ -563,8 +587,25 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     for (const a of animals) if (["walk", "graze", "nap", "look", "stand", "shiver", "shake", "swelter"].includes(a.state)) decide(a);
   }
 
+  // A procession: the places are in a line behind the rancher on the nearest
+  // field and go along with him, one just ahead of him for the year's animal.
+  function startProcession(r) {
+    const gap = 62 * planes[FRONT].scale;
+    const slots = [{ plane: FRONT, honour: true, get x() { return r.x + 40 * r.depth; } }];
+    for (let i = 1; i <= MAX_ANIMALS; i++) slots.push({ plane: FRONT, get x() { return r.x - i * gap; } });
+    gathering = { x: null, moving: true, way: 1, slots, honour: r.honour || [] };
+    for (const a of animals) if (["walk", "graze", "nap", "look", "stand", "shiver", "shake", "swelter", "creep"].includes(a.state)) decide(a);
+  }
+
   // The nearest free place: on its own field if there is one, else any.
   function claim(a) {
+    if (gathering.moving) {
+      // The year's animal goes in front; the rest in the order they come.
+      const first = gathering.honour.includes(a.kind) && gathering.slots.find((s) => s.honour && !s.who);
+      const slot = first || gathering.slots.find((s) => !s.honour && !s.who);
+      if (slot) slot.who = a;
+      return slot || null;
+    }
     const free = gathering.slots.filter((s) => !s.who);
     const mine = free.filter((s) => s.plane === (a.perch ? FRONT : Math.max(a.plane, FRONT - 1)));
     const slot = (mine.length ? mine : free)[0];
@@ -594,6 +635,11 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     const dx = slot.x - a.x;
     if (Math.abs(dx) > 3) {
       face(a, Math.sign(dx));
+      setState(a, "hurry", 30);
+      return true;
+    }
+    if (gathering.moving) {
+      face(a, gathering.way);
       setState(a, "hurry", 30);
       return true;
     }
@@ -763,7 +809,12 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         const dx = a.slot && gathering ? a.slot.x - a.x : 0;
         a.x += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(a.species.speed * 2.2, 48) * a.depth * dt);
         a.y = gy(a);
-        if (Math.abs(dx) <= 3) decide(a);
+        if (gathering?.moving && a.slot) {
+          // In step with the procession, facing the way it goes; out of the page, it waits.
+          if (Math.abs(dx) <= 3 && a.dir !== gathering.way) face(a, gathering.way);
+          else if (Math.abs(dx) > 3 && Math.sign(dx) !== a.dir) face(a, Math.sign(dx));
+          a.x = clamp(a.x, -W, innerWidth + W);
+        } else if (Math.abs(dx) <= 3) decide(a);
         return;
       }
       if (a.state === "walk" || a.state === "leave") {
@@ -873,6 +924,22 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     return true;
   }
 
+  // Lunar New Year's parade: he comes out with a lantern on a pole (the
+  // year's animal painted on it), down to the nearest field, and leads the
+  // animals across it to `at`, there calls out `words`, and goes back in.
+  // `honour`: the farm's animals that are the year's animal; one of them
+  // walks just ahead of him.
+  function lead(door, { at, words, lantern, honour = [] }) {
+    if (!comeOut(door, "lead", words, at)) return false;
+    rancher.honour = honour;
+    rancher.el.classList.add("carrying");
+    rancher.el.querySelector(".pole .sign").textContent = lantern || "";
+    return true;
+  }
+
+  // One of a kind drops in, if there is room.
+  const bring = (kind) => (animals.length < MAX_ANIMALS ? spawn(kind, { y: -70 }) : null);
+
   function comeOut(door, plan, words, at, hat, facing) {
     if (rancher || still) return false;
     if (plan !== "toot") {
@@ -890,6 +957,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     rancher = { el, bubble, door, reach, plan, act: plan.split("-")[0], chaseAfter: plan.endsWith("-chase"), words, spot: at, facing, x: door.x, y: door.y, scale: door.scale, plane: 0, depth: planes[0].scale, dir: 1, clock: 0, until: Infinity, state: "out", shout: 1.2 };
     el.dataset.dir = "right";
     el.classList.toggle("dressed", hat === "top");
+    el.classList.toggle("crackling", rancher.act === "crackers");
     rancherState("out", 1.5);
     if (plan === "chase") rancherSay("hey!");
     return true;
@@ -917,6 +985,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     if (r.state === "out") {
       onPath(clamp(1 - (r.until - r.clock) / 1.5, 0, 1));
       if (r.clock >= r.until && r.plan === "chase") rancherState("chase");
+      else if (r.clock >= r.until && r.plan === "lead") cross(FRONT, "lead");
       else if (r.clock >= r.until && r.plan === "attend") {
         // Down to the nearest field, and along it to his place.
         r.walkTo = clamp(r.spot, 40, innerWidth - 40);
@@ -936,10 +1005,11 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       r.y = planes[r.plane].y(r.x);
       if ((r.walkTo - r.x) * dir <= 0) {
         r.x = r.walkTo;
-        if (r.then === "toot" || r.then === "read") {
-          rancherState(r.then, r.then === "read" ? 4.2 : 3.4);
+        if (r.then === "toot" || r.then === "read" || r.then === "crackers") {
+          rancherState(r.then, { toot: 3.4, read: 4.2, crackers: 3.8 }[r.then]);
           rancherSay(r.words);
           if (r.then === "toot") startle(0.25);
+          r.pops = r.then === "crackers" ? [0.5, 1.6, 2.7] : [];
         } else if (r.then === "wait") {
           r.dir = Math.sign((r.facing ?? r.x) - r.x) || 1;
           r.el.dataset.dir = r.dir > 0 ? "right" : "left";
@@ -951,7 +1021,28 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       }
     } else if (r.state === "wait" || r.state === "knock") {
       if (r.clock >= r.until) r.state === "knock" ? rancherState("wait", 120) : cross(0, "back");
-    } else if (r.state === "toot" || r.state === "read") {
+    } else if (r.state === "lead") {
+      if (!gathering?.moving) startProcession(r);
+      r.dir = 1;
+      r.el.dataset.dir = "right";
+      r.x += 40 * r.depth * dt;
+      r.y = planes[r.plane].y(r.x);
+      if (r.x >= r.spot) {
+        rancherState("hail", 3.4);
+        rancherSay(r.words);
+        react("cheer");
+      }
+    } else if (r.state === "hail") {
+      if (r.clock >= r.until) {
+        disperse();
+        cross(0, "back");
+      }
+    } else if (r.state === "toot" || r.state === "read" || r.state === "crackers") {
+      // The firecrackers go off one after another, and every few the animals jump.
+      while (r.pops?.length && r.until - r.clock <= 3.8 - r.pops[0]) {
+        r.pops.shift();
+        startle(0.4);
+      }
       if (r.clock >= r.until && r.chaseAfter) {
         rancherState("chase");
         rancherSay("hey!");
@@ -1019,7 +1110,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
     // He comes out of the barn's door, so in front of the barn; after that he
     // is on a field like the rest. With his horn he stays in front of it.
-    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
+    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
@@ -1109,6 +1200,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     breed,
     chase,
     celebrate,
+    lead,
+    bring,
     attend,
     knock,
     proclaim,

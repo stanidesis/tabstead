@@ -906,6 +906,107 @@ footer button:hover {
   50% { transform: rotate(146deg); }
 }
 
+/* Lunar New Year: a lantern on a pole for the parade, a string of
+   firecrackers that go off from the bottom up, and the year's animal's collar */
+.rancher .pole,
+.rancher .crackers,
+.animal .lunar {
+  display: none;
+}
+.rancher.carrying .pole,
+.rancher.crackling .crackers {
+  display: inline;
+}
+#animals[data-honour~="cow"] .animal.cow .lunar,
+#animals[data-honour~="bull"] .animal.bull .lunar,
+#animals[data-honour~="horse"] .animal.horse .lunar,
+#animals[data-honour~="goat"] .animal.goat .lunar,
+#animals[data-honour~="sheep"] .animal.sheep .lunar,
+#animals[data-honour~="dog"] .animal.dog .lunar,
+#animals[data-honour~="pig"] .animal.pig .lunar {
+  display: inline;
+}
+.rancher.carrying .arm.front,
+.rancher.crackling .arm.front {
+  animation: none !important;
+  transform: none !important;
+}
+.rancher[data-state="lead"] .l1 {
+  animation: step 0.5s ease-in-out infinite;
+}
+.rancher[data-state="lead"] .l2 {
+  animation: step 0.5s ease-in-out -0.25s infinite;
+}
+.rancher[data-state="lead"] .pole,
+.rancher[data-state="hail"] .pole {
+  transform-box: view-box;
+  transform-origin: 33px 12px;
+  animation: sway-pole 1s ease-in-out infinite alternate;
+}
+.rancher[data-state="lead"] .brow,
+.rancher[data-state="hail"] .brow,
+.rancher[data-state="crackers"] .brow {
+  opacity: 0;
+}
+.rancher .crackers .pop {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.rancher[data-state="crackers"] .crackers .ck {
+  animation: cracked 0.05s var(--d) forwards;
+}
+.rancher[data-state="crackers"] .crackers .pop {
+  animation: pop 0.32s var(--d) ease-out;
+}
+@keyframes cracked {
+  to { opacity: 0; }
+}
+@keyframes pop {
+  0% { opacity: 1; transform: scale(0.3); }
+  40% { opacity: 1; transform: scale(1.7); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+@keyframes sway-pole {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+
+/* sky lanterns on the night of the Lantern Festival */
+.sky-lantern {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 18px;
+  pointer-events: none;
+  animation: lantern-rise var(--rise, 40s) linear forwards;
+}
+.sky-lantern i {
+  position: absolute;
+  inset: 0;
+  border-radius: 40% 40% 30% 30%;
+  background: radial-gradient(circle at 50% 70%, #fff1b0 0%, #ffb23e 45%, #e2522f 100%);
+  box-shadow: 0 0 14px 5px rgba(255, 178, 62, 0.45);
+  animation: flicker 1.7s ease-in-out infinite alternate;
+}
+@keyframes lantern-rise {
+  0% { opacity: 0; transform: translate(var(--x0), var(--y0)) scale(1); }
+  6% { opacity: 1; }
+  80% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--x1), var(--y1)) scale(0.45); }
+}
+@keyframes flicker {
+  from { opacity: 0.82; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-lantern,
+  .sky-lantern i {
+    animation: none;
+  }
+}
+
 /* the groundhog */
 .groundhog-pit {
   position: absolute;

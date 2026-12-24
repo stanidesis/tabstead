@@ -1,7 +1,7 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
-import { emergence, groundhogDay, holidayChoice, holidayShift, newYear, sawShadow } from "../lib/holidays.js";
+import { emergence, groundhogDay, holidayChoice, holidayShift, lunarNewYear, newYear, sawShadow } from "../lib/holidays.js";
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
 // Steps from one end to the other. The title bar gives a title about 400 points
@@ -18,7 +18,9 @@ const END = "\u2800"; // looks empty but isn't a space, so the end of the track 
 // `random`: like Math.random. tick() moves everything on and returns the track.
 // trail(): what an animal coming on now carries along behind it, or nothing
 // (🎉 on New Year's Eve and Day). It takes up as much room as an animal.
-export function createParade(random = Math.random, { trail = () => null } = {}) {
+// lead(): an animal to come on more often than the rest (the year's animal at
+// Lunar New Year), or nothing.
+export function createParade(random = Math.random, { trail = () => null, lead = () => null } = {}) {
   const between = (from, to) => from + Math.floor(random() * (to - from + 1));
   let bag = []; // everyone has a turn before anyone comes again
   let walking = []; // { animal, trail, wide, at, way: 1 | -1, pace, wait }
@@ -34,7 +36,8 @@ export function createParade(random = Math.random, { trail = () => null } = {}) 
     const at = way === 1 ? 0 : TRACK - wide;
     if (!free(at, wide)) return;
     if (!bag.length) bag = ANIMALS.filter((a) => walking.every((w) => w.animal !== a));
-    const [animal] = bag.splice(between(0, bag.length - 1), 1);
+    const first = lead();
+    const [animal] = first && walking.every((w) => w.animal !== first) && random() < 0.6 ? [first] : bag.splice(between(0, bag.length - 1), 1);
     walking.push({ animal, trail: carried, wide, at, way, pace: between(1, 4), wait: 1 });
   }
 
@@ -90,11 +93,12 @@ export function startParade() {
   const trail = () => {
     const at = holidayNow();
     if (newYear(at, timeZone)) return "🎉";
+    if (lunarNewYear(at, timeZone)) return "🧧";
     const gd = groundhogDay(at, timeZone);
     if (!gd) return null;
     const out = emergence(gd.year, timeZone, air.place);
     return at.getTime() >= out + 7000 ? (sawShadow(air.forecast, out) ? "❄️" : "🌱") : null;
   };
-  const parade = createParade(Math.random, { trail });
+  const parade = createParade(Math.random, { trail, lead: () => lunarNewYear(holidayNow(), timeZone)?.animal.emoji });
   setInterval(() => (document.title = `${name} ${parade.tick()}`), TICK_MS);
 }

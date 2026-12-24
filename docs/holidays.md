@@ -59,7 +59,7 @@ decided. Each holiday gets its own design section before it is built.
 | Christmas Eve / Day | Dec 24–25 | Barn lights from Dec 1; the tree decorated from Dec 15; the sleigh on the night of the 24th | Santa hats, lights, a decorated tree, a sleigh across the sky |
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
-sleigh, and fireworks. Built so far: fireworks, the groundhog.
+sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns.
 
 ## New Year's Eve / Day (built)
 
@@ -134,3 +134,53 @@ the gathering and the rancher's top hat and scroll in `ui/animals.js`.
 - **Hidden tabs** set nothing off; a page shown later picks the morning up
   where it has got to.
 
+
+## Lunar New Year (built)
+
+Code: `lib/holidays.js` (the dates, the zodiac, dusk), `scripts/lunar-table.mjs`
+(how the table was made), `ui/lunar.js` (the decorations and what happens
+when), and the lantern pole, the firecrackers, the parade and the red collar
+in `ui/animals.js`.
+
+- **The dates.** New Year's Day is the second new moon after the winter
+  solstice, reckoned in China's time (UTC+8), with the leap-month rule.
+  `scripts/lunar-table.mjs` works it out from the moon and the sun (Meeus) and
+  prints the table for 2026–2125. It matches the Hong Kong Observatory's
+  calendar for every year it publishes (2026–2100). Close calls: in 2027 the
+  new moon falls 4 minutes before midnight in China, in 2030 7½ minutes after;
+  none in 2101–2125 comes within half an hour.
+- **All sixteen days** (the Eve to the Lantern Festival). Four red lanterns
+  hang from the barn's eaves, lit after dark. Plain red strips flecked with
+  gold go either side of the door and across the top, and a real 福 hangs on
+  the door, upside down ("good fortune has arrived"). The year's animals wear
+  a red collar with a gold coin: the Ox brings out the cow and the bull, the
+  Goat the goat and the sheep, and the Horse, Dog and Pig their own.
+- **Midnight on the Eve.** The rancher comes out with a string of
+  firecrackers on a stick and lights it by the barn. They go off one by one
+  for about 4 seconds and the animals jump at each burst. Red and gold
+  fireworks go up behind the hills, a volley of 10, then now and then for four
+  minutes. He calls "happy new year!" and goes back in.
+- **New Year's Day.** The red paper from the firecrackers lies in the grass
+  by the barn until noon. Every ten minutes while the sun is up (4° above the
+  horizon), the rancher comes out with a round lantern on a pole, the year's
+  animal painted on it, and leads a parade across the front field. The farm's
+  animal of the year walks just ahead of him. If the farm doesn't have one,
+  one comes along for it. The others fall in behind, hopping down from the
+  cards. Short of the scarecrow he calls "year of the goat!" (or whichever
+  year it is), the animals cheer, and everyone goes back to their day.
+- **The Lantern Festival** (day 15, the first full moon). Lanterns hang along
+  the fence, lit after dark. From dusk until 11 pm, sky lanterns rise from the
+  fields and drift with the wind, up to nine at a time. Rain, snow, fog or a
+  wind over 40 km/h keep them grounded.
+- **Double-click the barn** on any of the sixteen days: firecrackers ("happy
+  new year!", or "happy lantern festival!" on day 15), then he goes after the
+  animals.
+- **Open / Find title bar:** 🧧 rides behind the animals, and often the
+  year's animal leads them.
+- **Settings:** "Lunar New Year's Eve" (with "midnight"), "Lunar New Year"
+  (with "the parade", just before one sets off) and "the Lantern Festival"
+  (with "dusk").
+- **Reduced motion.** The lanterns, strips, 福, collars and red paper; no
+  firecrackers or parade, and on the Lantern Festival a few sky lanterns held
+  still.
+- **Hidden tabs** set nothing off.
