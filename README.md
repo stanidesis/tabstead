@@ -182,7 +182,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's:
+On some days the farm dresses up for the occasion. So far, New Year's and Groundhog Day.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -190,7 +190,11 @@ On some days the farm dresses up for the occasion. So far, New Year's:
 
 <img src="docs/screenshots/newyear.gif" alt="Midnight on New Year's Eve: the animals in party hats look up, fireworks go off over the farm, and the rancher comes out of the barn to blow a party horn" width="640" />
 
-Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
+On **February 2nd** there is a burrow on the front field. At 7:25 in the morning (or once your sun is up) the animals gather round it, the rancher comes out in a top hat and knocks, and a groundhog pops up. If the sun casts its shadow it dives back in: six more weeks of winter, and the animals droop. If not, it climbs out to an early spring, the animals cheer and crocuses come up. With the weather turned on, the real sky at that hour decides; without it the sky is clear, so it's always winter. The sign by the burrow keeps the forecast for the rest of the day, and double-clicking the barn has the rancher read it out.
+
+<img src="docs/screenshots/groundhog.gif" alt="Groundhog Day: the animals gathered round a burrow, the rancher in a top hat knocks, the groundhog pops up, sees its shadow and dives back in, and the rancher reads six more weeks of winter from a scroll" width="700" />
+
+Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight or the groundhog's forecast. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 
 ### And the rest
 

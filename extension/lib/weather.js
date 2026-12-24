@@ -50,6 +50,9 @@ export function readForecast(json) {
     wind: now.wind_speed_10m || 0, // km/h
     windFrom: now.wind_direction_10m || 0, // degrees
     snowLying: found.kind === "snow" || (now.snow_depth || 0) >= 0.02,
+    // Today hour by hour, so a page can know what the sky was like earlier
+    // (the groundhog's shadow). at: when the hour starts, epoch ms.
+    hours: (json.hourly?.time || []).slice(0, 24).map((time, i) => ({ at: Date.parse(time + "Z") - (json.utc_offset_seconds || 0) * 1000, kind: conditionsFor(json.hourly.weather_code?.[i]).kind })),
     days: json.daily.time.slice(0, 4).map((date, i) => ({
       date,
       ...conditionsFor(json.daily.weather_code?.[i]),
@@ -130,6 +133,7 @@ function refresh(place) {
           timezone: "auto",
           forecast_days: 4,
           current: "temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,snow_depth",
+          hourly: "weather_code",
           daily: "weather_code,temperature_2m_max,temperature_2m_min",
         })
       );

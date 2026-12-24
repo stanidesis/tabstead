@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { easter, holidayChoice, holidayChoices, holidayShift, newYear, nthWeekday, wallClock } from "../extension/lib/holidays.js";
+import { easter, emergence, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, newYear, nthWeekday, sawShadow, wallClock } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -690,8 +690,56 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
   assert.equal(newYear(new Date(countdown.page.getTime() + 20_000), tz).part, "day");
 
   const offered = holidayChoices();
-  assert.deepEqual(offered.map((c) => c.value), ["new-years-eve", "new-years-eve@23:59:45", "new-years-day"]);
-  assert.ok(offered.every((c) => c.name.startsWith("New Year's")));
+  assert.deepEqual(offered.map((c) => c.value), ["new-years-eve", "new-years-eve@23:59:45", "new-years-day", "groundhog-day", "groundhog-day@forecast"]);
+  assert.deepEqual(offered.map((c) => c.name).slice(3), ["Groundhog Day", "Groundhog Day: the forecast"]);
+});
+
+test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {
+  const tz = "America/New_York";
+  const clock = (ms, zone = tz) => {
+    const t = wallClock(new Date(ms), zone);
+    return `${t.hour}:${String(t.minute).padStart(2, "0")}`;
+  };
+  assert.equal(groundhogDay(new Date("2027-02-01T23:59:00-05:00"), tz), null);
+  assert.deepEqual(groundhogDay(new Date("2027-02-02T07:25:00-05:00"), tz), { year: 2027, hour: 7, seconds: 7 * 3600 + 25 * 60 });
+  assert.equal(groundhogDay(new Date("2027-02-03T00:00:00-05:00"), tz), null);
+  assert.equal(groundhogDay(null, tz), null, "the holidays off");
+
+  assert.equal(clock(emergence(2027, tz)), "7:25", "the sun is up by then in New York");
+  assert.equal(clock(emergence(2027, tz, { lat: 40.7, lon: -74 })), "7:25");
+  assert.equal(clock(emergence(2027, "America/Detroit", { lat: 42.3, lon: -83 }), "America/Detroit"), "7:56", "further west in the zone it waits for sunrise");
+  assert.equal(clock(emergence(2027, "Europe/Oslo", { lat: 69.6, lon: 19 }), "Europe/Oslo"), "9:30", "in the far north, by half past nine at the latest");
+
+  const at = Date.parse("2027-02-02T07:25:00-05:00");
+  const hours = (kinds) => kinds.map((kind, i) => ({ at: Date.parse("2027-02-02T00:00:00-05:00") + i * 3_600_000, kind }));
+  assert.equal(sawShadow(null, at), true, "no weather: the sky is clear");
+  assert.equal(sawShadow({ kind: "cloudy", hours: hours(["snow", "snow", "snow", "snow", "snow", "snow", "snow", "clear", "rain"]) }, at), true, "the hour it came out, not now");
+  assert.equal(sawShadow({ kind: "clear", hours: hours(["clear", "clear", "clear", "clear", "clear", "clear", "clear", "fog"]) }, at), false);
+  assert.equal(sawShadow({ kind: "partly" }, at), true, "a sun among a few clouds; no hours, what it is now");
+  for (const kind of ["cloudy", "fog", "drizzle", "rain", "snow", "storm"]) assert.equal(sawShadow({ kind }, at), false, kind);
+
+  // The forecast moment: the page jumps to just before the animals gather.
+  const june = new Date("2026-06-10T13:00:00-04:00");
+  const shift = holidayShift({ show: "groundhog-day@forecast" }, june, tz, { lat: 40.7, lon: -74 });
+  assert.equal(shift.holiday, 0);
+  const s = (june.getTime() + shift.page - emergence(2027, tz, { lat: 40.7, lon: -74 })) / 1000;
+  assert.equal(s, -GATHER_SECONDS - 5);
+  assert.equal(groundhogDay(new Date(june.getTime() + shift.page), tz).year, 2027);
+});
+
+test("the weather keeps today hour by hour, for the groundhog", async () => {
+  const { readForecast } = await import("../extension/lib/weather.js");
+  const forecast = readForecast({
+    utc_offset_seconds: -18000,
+    current: { temperature_2m: -3, weather_code: 3, cloud_cover: 90 },
+    hourly: { time: Array.from({ length: 30 }, (_, i) => `2027-02-0${2 + Math.floor(i / 24)}T${String(i % 24).padStart(2, "0")}:00`), weather_code: Array.from({ length: 30 }, (_, i) => (i === 7 ? 0 : 71)) },
+    daily: { time: ["2027-02-02"], weather_code: [71], temperature_2m_max: [0], temperature_2m_min: [-5] },
+  });
+  assert.equal(forecast.hours.length, 24);
+  assert.deepEqual(forecast.hours[7], { at: Date.parse("2027-02-02T07:00:00-05:00"), kind: "clear" });
+  assert.equal(sawShadow(forecast, Date.parse("2027-02-02T07:25:00-05:00")), true);
+  assert.equal(sawShadow(forecast, Date.parse("2027-02-02T08:10:00-05:00")), false);
+  assert.deepEqual(readForecast({ current: { temperature_2m: 1, weather_code: 0 }, daily: { time: [] } }).hours, [], "an old answer, without hours");
 });
 
 test("New Year's fireworks: now and then all day, more by evening, a hush, then the show", () => {

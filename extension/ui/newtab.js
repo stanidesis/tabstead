@@ -7,7 +7,8 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { holidayChoice, holidayShift, newYear } from "../lib/holidays.js";
+import { groundhogDay, holidayChoice, holidayShift, newYear } from "../lib/holidays.js";
+import { burrow, startGroundhog, WORDS } from "./groundhog.js";
 import { createFireworks } from "./fireworks.js";
 import { aftermath, pennants, startNewYear } from "./newyear.js";
 
@@ -60,7 +61,7 @@ async function loadHolidays() {
   const choice = holidayChoice((await chrome.storage.local.get("cfg")).cfg);
   if (JSON.stringify(choice) === holidaysChosen) return;
   holidaysChosen = JSON.stringify(choice);
-  holidays = holidayShift(choice, clockNow(), timeZone);
+  holidays = holidayShift(choice, clockNow(), timeZone, skyAt(clockNow(), timeZone, weather?.place.lat === undefined ? null : weather.place).place);
   drawScene();
 }
 
@@ -134,6 +135,9 @@ const OVERCAST = [
 ];
 
 let barnAt = null;
+let groundhog = null; // Groundhog Day, see groundhog.js
+// Where the groundhog's burrow is: on the front field, right of the middle.
+const burrowX = () => innerWidth * 0.6;
 
 function drawScene() {
   const w = innerWidth;
@@ -418,6 +422,7 @@ function drawScene() {
     ${tulip(0.215, midY, 40, "#e2522f")}${tulip(0.232, midY, 48, "#ffd35a")}${tulip(0.925, midY, 44, "#c86bd0")}${tulip(0.94, midY, 36, "#e2522f")}
     ${hill(groundY, "#4c8f34", "#6aa83a", "#f6faff")}
     ${ny?.part === "day" ? aftermath(ny.year, [{ y: midY, depth: (x) => groundY(x) - midY(x) - 6 * u }, { y: groundY, depth: () => fieldDepth() }], u) : ""}
+    ${groundhog?.phase ? burrow({ x: burrowX(), y: groundY(burrowX()), phase: groundhog.phase, c, snowy: !!air?.snowLying }) : ""}
     ${standing[2]}
     ${bar(0.1, 0.42, 30, -1.5)}${bar(0.52, 0.9, 26, 1)}${bar(0.24, 0.76, 54, 0)}
     ${mushroom(w * 0.055, groundY, 24, 1)}${mushroom(w * 0.07, groundY, 30, 0.7)}
@@ -716,12 +721,16 @@ function setAnimals() {
 }
 
 // A secret: double-click the barn and the rancher comes out after the animals.
-// On New Year's Eve and Day he blows his party horn first.
+// On New Year's Eve and Day he blows his party horn first; on Groundhog Day
+// he reads out the forecast in his top hat.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
   const ny = newYear(holidayNow(), timeZone);
-  if (ny) farm.celebrate(barnAt.door, { chaseAfter: true, words: `happy ${ny.year}!`, at: hornSpot() });
+  if (groundhogDay(holidayNow(), timeZone)) {
+    const words = groundhog?.forecast ? WORDS[groundhog.forecast] : "not yet!";
+    farm.celebrate(barnAt.door, { chaseAfter: true, act: "read", hat: "top", words, at: hornSpot() });
+  } else if (ny) farm.celebrate(barnAt.door, { chaseAfter: true, words: `happy ${ny.year}!`, at: hornSpot() });
   else farm.chase(barnAt.door);
 });
 
@@ -759,6 +768,22 @@ startNewYear({
   redraw: () => drawScene(),
   still: stillPage,
   dark: () => sky.sun.altitude < -4,
+});
+groundhog = startGroundhog({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door },
+  spot: () => ({ x: burrowX(), y: groundY(burrowX()) }),
+  ground: groundY,
+  place: () => sky.place,
+  forecast: () => weather?.forecast || null,
+  sunX: () => inSky(sky.sun, 0).x,
+  dark: () => sky.sun.altitude < -2,
+  redraw: () => drawScene(),
+  still: stillPage,
+  z: 5, // the front field's, as its animals
 });
 loadHolidays();
 

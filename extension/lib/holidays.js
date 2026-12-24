@@ -2,6 +2,8 @@
 // wall in a time zone, the page's, so midnight on New Year's Eve is yours.
 // See docs/holidays.md for what each one looks like.
 
+import { placeFor, sunAt } from "./sky.js";
+
 // The date and time on the wall in `timeZone` at `date`.
 export function wallClock(date, timeZone) {
   const parts = Object.fromEntries(
@@ -58,6 +60,34 @@ export function newYear(date, timeZone) {
   return null;
 }
 
+// Groundhog Day: all of February 2nd. `year`, and `seconds` since midnight.
+export function groundhogDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 2 || t.day !== 2) return null;
+  return { year: t.year, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+
+// When the groundhog comes out (epoch ms): at 7:25 in the morning, the
+// traditional hour, or if the sun isn't up by then, as soon as it is (by
+// half past nine at the latest, for the far north). place: { lat, lon }, the
+// sky's.
+export function emergence(year, timeZone, place = placeFor(timeZone)) {
+  const start = instant(timeZone, year, 2, 2, 7, 25, 0);
+  for (let t = start; t <= start + 125 * 60_000; t += 60_000) if (sunAt(new Date(t), place.lat, place.lon).altitude >= 1) return t;
+  return start + 125 * 60_000;
+}
+
+// Whether it sees its shadow at `at`: in sun, or a sun among a few clouds.
+// The weather at that hour decides, however the sky looks later; with the
+// weather turned off the sky is clear, so it always does.
+export function sawShadow(forecast, at) {
+  if (!forecast) return true;
+  const hour = forecast.hours?.find((h) => at >= h.at && at < h.at + 3_600_000);
+  const kind = hour?.kind ?? forecast.kind;
+  return kind === "clear" || kind === "partly";
+}
+
 // ---- choosing ------------------------------------------------------------------
 //
 // Settings can turn the holidays off, or show one whatever the date, to see
@@ -66,16 +96,31 @@ export function newYear(date, timeZone) {
 //   { on: false }                                  none
 //   { on: true, show: "new-years-eve" }            that day, at the time it is now
 //   { on: true, show: "new-years-eve@23:59:45" }   that day, from that moment
-// Each one built is listed here, in calendar order, with the moments worth
-// jumping to.
+// Each one built is listed here, in calendar order from New Year's Eve, with
+// the moments worth jumping to: at(year, timeZone, place) is the time of day.
 export const HOLIDAYS = [
-  { id: "new-years-eve", name: "New Year's Eve", date: () => [12, 31], moments: [{ at: "23:59:45", name: "the countdown to midnight" }] },
+  { id: "new-years-eve", name: "New Year's Eve", date: () => [12, 31], moments: [{ key: "23:59:45", name: "the countdown to midnight", at: () => [23, 59, 45] }] },
   { id: "new-years-day", name: "New Year's Day", date: () => [1, 1] },
+  {
+    id: "groundhog-day",
+    name: "Groundhog Day",
+    date: () => [2, 2],
+    // As the animals begin to gather.
+    moments: [{ key: "forecast", name: "the forecast", at: (year, timeZone, place) => clockAt(emergence(year, timeZone, place) - GATHER_SECONDS * 1000 - 5000, timeZone) }],
+  },
 ];
+
+// Before the groundhog comes out, the animals gather round its burrow.
+export const GATHER_SECONDS = 75;
+
+const clockAt = (ms, timeZone) => {
+  const t = wallClock(new Date(ms), timeZone);
+  return [t.hour, t.minute, t.second];
+};
 
 // What Settings offers, in order: { value, name }.
 export function holidayChoices() {
-  return HOLIDAYS.flatMap((h) => [{ value: h.id, name: h.name }, ...(h.moments || []).map((m) => ({ value: `${h.id}@${m.at}`, name: `${h.name}: ${m.name}` }))]);
+  return HOLIDAYS.flatMap((h) => [{ value: h.id, name: h.name }, ...(h.moments || []).map((m) => ({ value: `${h.id}@${m.key}`, name: `${h.name}: ${m.name}` }))]);
 }
 
 export const holidayChoice = (cfg) => ({ on: true, show: null, ...cfg?.holidays });
@@ -99,16 +144,19 @@ function instant(timeZone, year, month, day, hour, minute, second) {
 //   A holiday: its clock jumps to the coming one at the same time of day, and
 //     runs on from there, so the eve rolls into the day at midnight.
 //   A moment: the whole page jumps to it, sky and all, and runs on.
-export function holidayShift(choice, date, timeZone) {
+// place: where the sky is, for moments that go by the sun.
+export function holidayShift(choice, date, timeZone, place) {
   if (choice?.on === false) return null;
-  const [id, at] = String(choice?.show || "").split("@");
+  const [id, key] = String(choice?.show || "").split("@");
   const holiday = HOLIDAYS.find((h) => h.id === id);
   if (!holiday) return { page: 0, holiday: 0 };
   const t = wallClock(date, timeZone);
   let [month, day] = holiday.date(t.year);
   let year = t.year;
   if (month < t.month || (month === t.month && day < t.day)) [month, day] = holiday.date(++year);
-  const [hour, minute, second = 0] = at ? at.split(":").map(Number) : [t.hour, t.minute, t.second];
+  const moment = key && holiday.moments?.find((m) => m.key === key);
+  const at = !!moment;
+  const [hour, minute, second = 0] = moment ? moment.at(year, timeZone, place) : [t.hour, t.minute, t.second];
   const shift = instant(timeZone, year, month, day, hour, minute, second) + (at ? 0 : date.getTime() % 1000) - date.getTime();
   return at ? { page: shift, holiday: 0 } : { page: 0, holiday: shift };
 }

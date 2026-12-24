@@ -1,7 +1,7 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
-import { holidayChoice, holidayShift, newYear } from "../lib/holidays.js";
+import { emergence, groundhogDay, holidayChoice, holidayShift, newYear, sawShadow } from "../lib/holidays.js";
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
 // Steps from one end to the other. The title bar gives a title about 400 points
@@ -76,10 +76,25 @@ export function startParade() {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // The holidays as Settings has them: off, by the calendar, or one shown.
   let shift = { page: 0, holiday: 0 };
-  const load = async () => (shift = holidayShift(holidayChoice((await chrome.storage.local.get("cfg")).cfg), new Date(), timeZone));
+  let air = { place: undefined, forecast: null }; // the weather, if it is on, for the groundhog's forecast
+  const load = async () => {
+    const { cfg, weather } = await chrome.storage.local.get(["cfg", "weather"]);
+    const on = cfg?.weather?.on && cfg.weather.place;
+    air = { place: on ? cfg.weather.place : undefined, forecast: on ? weather?.forecast || null : null };
+    shift = holidayShift(holidayChoice(cfg), new Date(), timeZone, air.place);
+  };
   load();
-  chrome.storage.onChanged.addListener((changes) => changes.cfg && load());
+  chrome.storage.onChanged.addListener((changes) => (changes.cfg || changes.weather) && load());
   const holidayNow = () => shift && new Date(Date.now() + shift.page + shift.holiday);
-  const parade = createParade(Math.random, { trail: () => (newYear(holidayNow(), timeZone) ? "🎉" : null) });
+  // 🎉 on New Year's; on Groundhog Day, once the forecast is out, what it is.
+  const trail = () => {
+    const at = holidayNow();
+    if (newYear(at, timeZone)) return "🎉";
+    const gd = groundhogDay(at, timeZone);
+    if (!gd) return null;
+    const out = emergence(gd.year, timeZone, air.place);
+    return at.getTime() >= out + 7000 ? (sawShadow(air.forecast, out) ? "❄️" : "🌱") : null;
+  };
+  const parade = createParade(Math.random, { trail });
   setInterval(() => (document.title = `${name} ${parade.tick()}`), TICK_MS);
 }

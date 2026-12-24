@@ -376,6 +376,23 @@ for (let i = 0; i < 95; i++) {
 }
 gif("newyear", party, 640);
 
+// Groundhog Day: gathered round, the knock, its shadow, six more weeks.
+const { emergence } = await import("../extension/lib/holidays.js");
+const out_ = emergence(2027, "Europe/Paris");
+const wall = new Date(out_ - 40_000 + 3_600_000).toISOString().slice(0, 19); // Paris is an hour ahead in February
+const loaded = Date.now();
+await farm(`at=${wall}`, 0);
+await sleep(Math.max(0, 33_000 - (Date.now() - loaded))); // to 7 seconds before it comes out: gathered, and the rancher there
+const reveal = [];
+for (let i = 0; i < 100; i++) {
+  const file = path.join(dir, `groundhog-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 420, y: 520, width: 700, height: 260 } });
+  await sleep(Math.max(0, 190 - (Date.now() - at)));
+  reveal.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("groundhog", reveal, 700);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

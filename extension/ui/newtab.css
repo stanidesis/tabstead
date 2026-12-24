@@ -847,6 +847,188 @@ footer button:hover {
   50% { opacity: 1; }
 }
 
+/* Groundhog Day: gathering round the burrow, and what they make of it */
+.animal[data-state="hurry"] .l1 {
+  animation: step 0.3s ease-in-out infinite;
+}
+.animal[data-state="hurry"] .l2 {
+  animation: step 0.3s ease-in-out -0.15s infinite;
+}
+.animal[data-state="hurry"] .whole {
+  animation: bob 0.3s ease-in-out infinite;
+}
+.animal[data-state="watch"] .eye {
+  animation: blink 3.1s infinite;
+}
+.animal[data-state="droop"] .whole {
+  transform: translateY(1.5px);
+  transition: transform 0.5s;
+}
+.animal[data-state="droop"] .head {
+  transform: rotate(16deg) translateY(3px);
+  transition: transform 0.5s;
+}
+.animal[data-state="droop"] .eye {
+  animation: none;
+  transform: scaleY(0.5);
+}
+
+/* the rancher in his top hat, with a scroll to read the forecast from */
+.rancher .tophat,
+.rancher .scroll {
+  display: none;
+}
+.rancher.dressed .tophat {
+  display: inline;
+}
+.rancher.dressed .strawhat {
+  display: none;
+}
+.rancher[data-state="read"] .scroll {
+  display: inline;
+}
+.rancher[data-state="read"] .arm.front {
+  transform: rotate(62deg);
+}
+.rancher[data-state="knock"] .arm.front {
+  animation: knock 0.4s ease-in-out infinite;
+}
+.rancher[data-state="read"] .brow,
+.rancher[data-state="wait"] .brow,
+.rancher[data-state="knock"] .brow {
+  opacity: 0;
+}
+.rancher[data-state="wait"] .arm.front {
+  transform: rotate(168deg);
+}
+@keyframes knock {
+  0%, 100% { transform: rotate(118deg); }
+  50% { transform: rotate(146deg); }
+}
+
+/* the groundhog */
+.groundhog-pit {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.groundhog {
+  position: absolute;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+}
+.groundhog svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(28, 14, 36, 0.28));
+}
+.groundhog-pit .groundhog {
+  bottom: 0;
+  transform: translateY(105%);
+  transition: transform 0.4s ease-out;
+}
+.groundhog[data-pose="peek"] {
+  transform: translateY(66%);
+}
+.groundhog[data-pose="up"],
+.groundhog[data-pose="left"],
+.groundhog[data-pose="right"],
+.groundhog[data-pose="down-look"],
+.groundhog[data-pose="fright"] {
+  transform: translateY(30%);
+}
+.groundhog[data-pose="climb"] {
+  transform: translateY(0);
+}
+.groundhog-pit .groundhog[data-pose="in"] {
+  transition-duration: 0.18s;
+}
+.groundhog .eyes,
+.groundhog .head {
+  transition: transform 0.25s;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.groundhog[data-pose="left"] .eyes {
+  transform: translateX(-1.6px);
+}
+.groundhog[data-pose="right"] .eyes {
+  transform: translateX(1.6px);
+}
+.groundhog[data-pose="left"] .head {
+  transform: rotate(-8deg);
+}
+.groundhog[data-pose="right"] .head {
+  transform: rotate(8deg);
+}
+.groundhog[data-pose="down-look"] .eyes {
+  transform: translateY(1.4px);
+}
+.groundhog[data-pose="fright"] .eyes {
+  transform: scale(1.45);
+}
+.groundhog.walker {
+  top: 0;
+  will-change: transform;
+}
+.groundhog.walker[data-pose="walk"] .whole {
+  animation: bob 0.28s ease-in-out infinite;
+}
+.groundhog.walker[data-dir="left"] .eyes {
+  transform: translateX(-1.3px);
+}
+.groundhog.walker[data-dir="right"] .eyes {
+  transform: translateX(1.3px);
+}
+.groundhog.walker .says {
+  transform: translateX(-50%) scale(0.6);
+  opacity: 0;
+  background: var(--sun);
+  color: var(--aubergine);
+  font: 700 11px var(--font);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.groundhog.walker .says.show {
+  animation: say 1.7s ease-out;
+}
+.groundhog-shadow {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  background: linear-gradient(to right, rgba(28, 14, 36, 0.62) 10%, rgba(28, 14, 36, 0));
+}
+.groundhog-shadow[data-away="left"] {
+  background: linear-gradient(to left, rgba(28, 14, 36, 0.62) 10%, rgba(28, 14, 36, 0));
+}
+.groundhog-zzz {
+  position: absolute;
+  pointer-events: none;
+  font: 700 12px var(--font);
+  color: var(--sun);
+  text-shadow: 0 1px 3px rgba(28, 14, 36, 0.8);
+  animation: zzz 2.2s ease-out infinite;
+}
+.groundhog-pit[hidden],
+.groundhog[hidden],
+.groundhog-shadow[hidden],
+.groundhog-zzz[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .groundhog *,
+  .groundhog,
+  .groundhog-zzz {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* a firework lighting up the farm */
 .glow {
   position: absolute;

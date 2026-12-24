@@ -59,7 +59,7 @@ decided. Each holiday gets its own design section before it is built.
 | Christmas Eve / Day | Dec 24–25 | Barn lights from Dec 1; the tree decorated from Dec 15; the sleigh on the night of the 24th | Santa hats, lights, a decorated tree, a sleigh across the sky |
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
-sleigh, and fireworks.
+sleigh, and fireworks. Built so far: fireworks, the groundhog.
 
 ## New Year's Eve / Day (built)
 
@@ -89,4 +89,48 @@ Code: `lib/holidays.js` (the dates), `ui/newyear.js` (what happens when),
 - **Reduced motion.** Hats, pennants and confetti only, and after dark three
   bursts drawn still in the sky.
 - **Hidden tabs** set nothing off.
+
+## Groundhog Day (built)
+
+Code: `lib/holidays.js` (when it comes out, whether it sees its shadow),
+`ui/groundhog.js` (the burrow, the groundhog and the morning's timeline), and
+the gathering and the rancher's top hat and scroll in `ui/animals.js`.
+
+- **Feb 2, all day.** A burrow on the front field, right of the middle, with a
+  sign by it: "GROUNDHOG DAY", then the forecast.
+- **When it comes out.** 7:25 am, the traditional hour. If the sun isn't up by
+  then (1° above the horizon, where the sky has it), as soon as it is, and by
+  9:30 at the latest.
+- **Before dawn** it sleeps; a "z" rises from the hole.
+- **75 seconds before,** the animals hurry over and gather round: on the front
+  field either side of the burrow (leaving room for the rancher and the sign)
+  and on the field behind it. Those on the cards hop down.
+- **35 seconds before,** the rancher comes out in a top hat and walks to his
+  place beside the burrow. 4 seconds before, he knocks.
+- **It comes out.** It peeks, comes up, looks left, right and down.
+  - **Shadow:** a long shadow stretches away from the sun. It jumps and dives
+    back in. "six more weeks of winter!"; the animals droop.
+  - **No shadow:** it climbs out. "an early spring!"; the animals jump for joy
+    and crocuses come up by the burrow.
+  - The rancher reads it out from a scroll, then goes back in; the animals go
+    about their day.
+- **The weather decides.** Clear or partly cloudy at the hour it comes out
+  means a shadow; cloud, fog, rain, snow or storms mean none. The forecast
+  keeps today hour by hour (one more field in the request already made), so a
+  page opened later knows what the sky was like then. With the weather off the
+  sky is clear, so it is always six more weeks.
+- **The rest of the day.** After a winter forecast it stays in and peeks out
+  now and then. After a spring one it wanders about near its burrow, ducks in
+  when the rancher chases the animals, and goes in at sunset.
+- **Double-click the barn**: the rancher, in his top hat, reads the forecast
+  ("not yet!" before it is out), then goes after the animals.
+- **Open / Find title bar:** once the forecast is out, the animals carry ❄️ or
+  🌱.
+- **Settings:** "Groundhog Day" (the day, at the time it is now) and
+  "Groundhog Day: the forecast", which jumps to just before the animals gather.
+- **Reduced motion.** The burrow, the sign and the crocuses; the groundhog
+  asleep, peeking out (winter) or sitting by its burrow (spring). Nobody
+  gathers and the rancher stays in.
+- **Hidden tabs** set nothing off; a page shown later picks the morning up
+  where it has got to.
 
