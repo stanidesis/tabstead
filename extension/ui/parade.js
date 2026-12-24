@@ -1,7 +1,7 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
-import { newYear } from "../lib/holidays.js";
+import { holidayChoice, holidayShift, newYear } from "../lib/holidays.js";
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
 // Steps from one end to the other. The title bar gives a title about 400 points
@@ -74,6 +74,12 @@ export function startParade() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const name = document.title;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const parade = createParade(Math.random, { trail: () => (newYear(new Date(), timeZone) ? "🎉" : null) });
+  // The holidays as Settings has them: off, by the calendar, or one shown.
+  let shift = { page: 0, holiday: 0 };
+  const load = async () => (shift = holidayShift(holidayChoice((await chrome.storage.local.get("cfg")).cfg), new Date(), timeZone));
+  load();
+  chrome.storage.onChanged.addListener((changes) => changes.cfg && load());
+  const holidayNow = () => shift && new Date(Date.now() + shift.page + shift.holiday);
+  const parade = createParade(Math.random, { trail: () => (newYear(holidayNow(), timeZone) ? "🎉" : null) });
   setInterval(() => (document.title = `${name} ${parade.tick()}`), TICK_MS);
 }

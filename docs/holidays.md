@@ -21,6 +21,14 @@ decided. Each holiday gets its own design section before it is built.
   fails if a table is about to run out.
 - **Previewing.** `newtab.html?at=2026-12-31T23:59:30` (plus `&tz=` and
   `&weather=`) shows any holiday at any time. Tests and screenshots use this.
+- **Settings.** One switch turns all holidays off; they are on unless it is
+  turned off. Under it, "Show" picks one holiday to show whatever the date,
+  with ‹ and › to go round them all. A holiday shown this way takes the coming
+  one's date at the time it is now, and runs on from there. A holiday can also
+  offer moments worth jumping to (New Year's Eve has the countdown to
+  midnight); one of those moves the whole page's clock, sky and all. Both are
+  kept per browser. Each holiday, once built, is added to `HOLIDAYS` in
+  `extension/lib/holidays.js` with its date and any moments.
 - **Overlaps.** Holidays that land together share the farm, as long as their
   pieces don't clash (Hanukkah's menorah sits in the barn window under the
   Christmas lights). When two want the same spot, the one whose main day it is
@@ -82,6 +90,3 @@ Code: `lib/holidays.js` (the dates), `ui/newyear.js` (what happens when),
   bursts drawn still in the sky.
 - **Hidden tabs** set nothing off.
 
-## Still open
-
-- An off switch in Settings (proposed: one switch, on by default).

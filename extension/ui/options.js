@@ -1,4 +1,5 @@
 import { ago, debounce, h, send } from "./dom.js";
+import { holidayChoices } from "../lib/holidays.js";
 
 const $ = (id) => document.getElementById(id);
 let state = null;
@@ -264,6 +265,42 @@ $("weather-form").addEventListener("submit", async (e) => {
   }
 });
 renderWeather();
+
+// ---- holidays --------------------------------------------------------------
+
+// "" is by the calendar; the rest show one holiday (or a moment of one)
+// whatever the date, until put back.
+const HOLIDAY_SHOWS = [{ value: "", name: "Whatever today is" }, ...holidayChoices()];
+$("holiday-show").replaceChildren(...HOLIDAY_SHOWS.map((c) => h("option", { value: c.value }, c.name)));
+
+async function renderHolidays() {
+  const { on, show } = await send("holidaySettings");
+  $("holidays-on").checked = on;
+  $("holiday-options").hidden = !on;
+  $("holiday-show").value = HOLIDAY_SHOWS.some((c) => c.value === (show || "")) ? show || "" : "";
+  $("holiday-note").textContent = !show
+    ? "Each holiday shows on its own day."
+    : show.includes("@")
+      ? "Every new tab page jumps to that moment, sky and all, until you choose “Whatever today is”. Open ones change straight away."
+      : "New tab pages show this instead of today, at the time it is now, until you choose “Whatever today is”. Open ones change straight away.";
+}
+async function showHoliday(value) {
+  await send("setHolidaySettings", { patch: { show: value || null } });
+  renderHolidays();
+}
+$("holidays-on").addEventListener("change", async (e) => {
+  await send("setHolidaySettings", { patch: { on: e.target.checked } });
+  renderHolidays();
+});
+$("holiday-show").addEventListener("change", (e) => showHoliday(e.target.value));
+// ‹ and › go round all of them, "Whatever today is" included.
+const stepHoliday = (by) => {
+  const at = HOLIDAY_SHOWS.findIndex((c) => c.value === $("holiday-show").value);
+  showHoliday(HOLIDAY_SHOWS[(at + by + HOLIDAY_SHOWS.length) % HOLIDAY_SHOWS.length].value);
+};
+$("holiday-back").addEventListener("click", () => stepHoliday(-1));
+$("holiday-next").addEventListener("click", () => stepHoliday(1));
+renderHolidays();
 
 $("sleep-log").addEventListener("click", async () => {
   const log = await send("sleepLog");

@@ -89,7 +89,7 @@ export function fireworkGap(ny) {
   return 0;
 }
 
-// now(), timeZone: the page's clock. layer: the animals' layer, which wears
+// now(), timeZone: the clock the holidays go by (null when they are off). layer: the animals' layer, which wears
 // the party. fireworks: see fireworks.js. farm(), barn(): the animals and
 // where the barn's door is. redraw(): draw the scene again (a new year on the
 // pennants, confetti in the morning); barn() also gives where he stands to

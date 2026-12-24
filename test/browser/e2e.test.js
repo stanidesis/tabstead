@@ -1669,6 +1669,61 @@ test("new tab page", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  await t.test("Settings turns the holidays off, or shows one whatever the date, and ‹ › go round them", async () => {
+    const options = await b.context.newPage();
+    const farmPage = await b.context.newPage();
+    options.on("pageerror", (e) => errors.push(e.message));
+    farmPage.on("pageerror", (e) => errors.push(e.message));
+    await options.goto(`chrome-extension://${EXTENSION_ID}/ui/options.html`);
+    const looks = () =>
+      farmPage.evaluate(() => ({
+        party: document.getElementById("animals").classList.contains("party-time"),
+        pennants: document.querySelector("#scene .pennants")?.textContent.trim() || null,
+        confetti: !!document.querySelector("#scene .aftermath"),
+      }));
+    const becomes = (want, what) => until(async () => JSON.stringify(await looks()) === JSON.stringify(want), what);
+    const shown = () => options.evaluate(() => document.getElementById("holiday-show").value);
+
+    assert.equal(await options.isChecked("#holidays-on"), true, "on unless turned off");
+    assert.equal(await shown(), "", "by the calendar");
+
+    await farmPage.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-12-31T13:00&tz=America/New_York`);
+    await becomes({ party: true, pennants: "2027", confetti: false }, "New Year's Eve by the calendar");
+    await options.uncheck("#holidays-on");
+    await becomes({ party: false, pennants: null, confetti: false }, "the holidays off, on a page already open");
+    assert.ok(await options.isHidden("#holiday-show"));
+    await options.check("#holidays-on");
+    await becomes({ party: true, pennants: "2027", confetti: false }, "back on");
+
+    // In June: › goes through each one, then back to today.
+    await farmPage.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-06-10T13:00&tz=America/New_York`);
+    await becomes({ party: false, pennants: null, confetti: false }, "nothing in June");
+    await options.click("#holiday-next");
+    await until(async () => (await shown()) === "new-years-eve", "the eve chosen");
+    await becomes({ party: true, pennants: "2027", confetti: false }, "the eve in June");
+    assert.equal(await farmPage.evaluate(() => document.documentElement.dataset.sky), "day", "the eve at the time it is");
+    await options.click("#holiday-next");
+    await until(async () => (await shown()) === "new-years-eve@23:59:45", "the countdown chosen");
+    await until(async () => (await farmPage.evaluate(() => document.documentElement.dataset.sky)) === "night", "the page to jump to midnight");
+    await options.click("#holiday-next");
+    await until(async () => (await shown()) === "new-years-day", "the day chosen");
+    await becomes({ party: true, pennants: "2027", confetti: true }, "the morning after, in June");
+    await options.click("#holiday-next");
+    await until(async () => (await shown()) === "", "round to today");
+    await becomes({ party: false, pennants: null, confetti: false }, "June again");
+    await options.click("#holiday-back");
+    await until(async () => (await shown()) === "new-years-day", "‹ goes round the other way");
+
+    // A page opened now shows it too; then it is put back as it was.
+    await farmPage.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-06-10T13:00&tz=America/New_York`);
+    await becomes({ party: true, pennants: "2027", confetti: true }, "a new page shows the chosen one");
+    await options.selectOption("#holiday-show", "");
+    await becomes({ party: false, pennants: null, confetti: false }, "put back");
+    await farmPage.close();
+    await options.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("animals drop in, land and move about", async () => {
     await until(async () => page.evaluate(() => farm.animals.length >= 4 && farm.animals.every((a) => a.state !== "fall")), "the animals to land");
     const spots = await page.evaluate(() => farm.animals.map((a) => ({ kind: a.kind, x: a.x, y: a.y, perched: !!a.perch, ground: a.onGround })));

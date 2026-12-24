@@ -7,7 +7,7 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { newYear } from "../lib/holidays.js";
+import { holidayChoice, holidayShift, newYear } from "../lib/holidays.js";
 import { createFireworks } from "./fireworks.js";
 import { aftermath, pennants, startNewYear } from "./newyear.js";
 
@@ -43,11 +43,25 @@ const groundY = (x) => innerHeight - fieldDepth() - 16 * Math.sin((x / innerWidt
 const asked = new URLSearchParams(location.search);
 const timeZone = asked.get("tz") || Intl.DateTimeFormat().resolvedOptions().timeZone;
 const startedAt = Date.now();
-function now() {
+function clockNow() {
   if (!asked.get("at")) return new Date();
   // `at` is a clock time in the zone; it then runs on from there.
   const wall = new Date(asked.get("at") + "Z");
   return new Date(wall.getTime() - zoneOffset(timeZone, wall) * 60_000 + (Date.now() - startedAt));
+}
+// Settings can turn the holidays off, or show one whatever the date (see
+// holidayShift); a moment of one moves the whole page's clock.
+let holidays = { page: 0, holiday: 0 };
+let holidaysChosen = "";
+const now = () => new Date(clockNow().getTime() + (holidays?.page || 0));
+// The clock the holidays go by, null when they are off.
+const holidayNow = () => holidays && new Date(now().getTime() + holidays.holiday);
+async function loadHolidays() {
+  const choice = holidayChoice((await chrome.storage.local.get("cfg")).cfg);
+  if (JSON.stringify(choice) === holidaysChosen) return;
+  holidaysChosen = JSON.stringify(choice);
+  holidays = holidayShift(choice, clockNow(), timeZone);
+  drawScene();
 }
 
 let sky = skyAt(now(), timeZone);
@@ -136,7 +150,7 @@ function drawScene() {
   const [s0, s1, s2, s3, s4] = look.sky;
   document.body.style.background = `linear-gradient(180deg, ${s0} 0%, ${s1} 16%, ${s2} 50%, ${s3} 74%, ${s4} 100%) fixed`;
   document.documentElement.dataset.sky = sky.name;
-  const ny = newYear(now(), timeZone);
+  const ny = newYear(holidayNow(), timeZone);
 
   const u = Math.max(0.7, Math.min(1.35, vh / 800)); // everything scales with the window's height
   const clock = Date.now() / 1000;
@@ -695,7 +709,7 @@ function setAnimals() {
     count: Math.max(4, Math.min(8, Math.round(innerWidth / 240))),
     still: matchMedia("(prefers-reduced-motion: reduce)").matches,
     // At night, and the morning after New Year's Eve.
-    sleepy: () => sky.name === "night" || (newYear(now(), timeZone)?.part === "day" && newYear(now(), timeZone).hour < 12),
+    sleepy: () => sky.name === "night" || (newYear(holidayNow(), timeZone)?.part === "day" && newYear(holidayNow(), timeZone).hour < 12),
     feel: () => feelOf(weather?.forecast),
   });
   globalThis.farm = farm;
@@ -706,7 +720,7 @@ function setAnimals() {
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
-  const ny = newYear(now(), timeZone);
+  const ny = newYear(holidayNow(), timeZone);
   if (ny) farm.celebrate(barnAt.door, { chaseAfter: true, words: `happy ${ny.year}!`, at: hornSpot() });
   else farm.chase(barnAt.door);
 });
@@ -727,6 +741,7 @@ addEventListener("resize", () => {
 });
 setInterval(loadWeather, 10 * 60_000);
 chrome.storage.onChanged.addListener((changes) => (changes.weather || changes.cfg) && loadWeather());
+chrome.storage.onChanged.addListener((changes) => changes.cfg && loadHolidays());
 setInterval(drawScene, 60_000); // the sky moves on
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
@@ -735,7 +750,7 @@ document.addEventListener("visibilitychange", () => {
 });
 setAnimals();
 startNewYear({
-  now,
+  now: holidayNow,
   timeZone,
   layer: document.getElementById("animals"),
   fireworks,
@@ -745,6 +760,7 @@ startNewYear({
   still: stillPage,
   dark: () => sky.sun.altitude < -4,
 });
+loadHolidays();
 
 (async () => {
   windowId = (await chrome.windows.getCurrent()).id;

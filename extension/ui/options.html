@@ -156,6 +156,24 @@
     </section>
 
     <section>
+      <h2>Holidays on the new tab page</h2>
+      <p class="muted">
+        On holidays the farm dresses up: party hats and fireworks on New Year's Eve, and more to come. Applies to this browser only.
+      </p>
+      <label class="row"><input id="holidays-on" type="checkbox" /> Celebrate holidays</label>
+      <div id="holiday-options">
+        <label class="field" style="margin-top: 14px">Show
+          <span class="row" style="margin: 0; flex-wrap: nowrap">
+            <button id="holiday-back" class="btn" type="button" title="Previous holiday" aria-label="Previous holiday">‹</button>
+            <select id="holiday-show" style="flex: 1"></select>
+            <button id="holiday-next" class="btn" type="button" title="Next holiday" aria-label="Next holiday">›</button>
+          </span>
+        </label>
+        <p id="holiday-note" class="muted" style="margin: 4px 0 0"></p>
+      </div>
+    </section>
+
+    <section>
       <h2>Import from Workona</h2>
       <p class="muted">
         In Workona, export your data as JSON, then choose that file here. Sections, workspaces, their tabs, saved resources and archived

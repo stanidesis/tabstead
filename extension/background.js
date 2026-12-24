@@ -16,6 +16,7 @@ import * as closing from "./lib/closing.js";
 import { SETTINGS_ID, linkMenu, looksLikeUrl, pageKey, placeWindow, savableUrl } from "./lib/model.js";
 import { findCity, getWeather, getWeatherSettings, setWeatherSettings } from "./lib/weather.js";
 import { readWorkona } from "./lib/workona.js";
+import { holidayChoice } from "./lib/holidays.js";
 import { DEFAULT_ENGINES, engineChoices, readOpenSearch, readPage, siteLabel } from "./lib/engines.js";
 
 const RECENT_DAYS = 30; // how far back Open/Find looks for pages you closed
@@ -722,6 +723,10 @@ const api = {
   weatherSettings: () => getWeatherSettings(),
   setWeatherSettings: ({ patch }) => setWeatherSettings(patch),
   findCity: ({ name }) => findCity(name),
+
+  // Holidays on the new tab page: this browser only, on unless turned off.
+  holidaySettings: async () => holidayChoice(await store.getCfg()),
+  setHolidaySettings: ({ patch }) => store.setCfg((c) => ({ holidays: { ...holidayChoice(c), ...patch } })),
 
   async login(args) {
     await login(args);

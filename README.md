@@ -190,7 +190,7 @@ On some days the farm dresses up for the occasion. So far, New Year's:
 
 <img src="docs/screenshots/newyear.gif" alt="Midnight on New Year's Eve: the animals in party hats look up, fireworks go off over the farm, and the rancher comes out of the barn to blow a party horn" width="640" />
 
-Holidays go by your computer's clock. To see one early, put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
+Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 
 ### And the rest
 

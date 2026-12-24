@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { easter, newYear, nthWeekday, wallClock } from "../extension/lib/holidays.js";
+import { easter, holidayChoice, holidayChoices, holidayShift, newYear, nthWeekday, wallClock } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -659,6 +659,39 @@ test("holiday dates: weekday rules, Easter, and New Year's Eve and Day on your o
   assert.equal(newYear(new Date("2027-01-01T04:59:50Z"), "Europe/London").part, "day", "it is already the new year in London");
   assert.equal(newYear(new Date("2026-12-30T12:00:00Z"), "America/New_York"), null);
   assert.equal(newYear(new Date("2027-01-02T05:00:00Z"), "America/New_York"), null);
+});
+
+test("holidays in Settings: off, by the calendar, one shown whatever the date, or a moment of one", () => {
+  const tz = "America/New_York";
+  const june = new Date("2026-06-10T13:00:00-04:00");
+  const at = (choice, date = june) => {
+    const s = holidayShift(choice, date, tz);
+    return s && { page: new Date(date.getTime() + s.page), holiday: new Date(date.getTime() + s.page + s.holiday) };
+  };
+  assert.deepEqual(holidayChoice(undefined), { on: true, show: null }, "on unless turned off");
+  assert.deepEqual(holidayChoice({ holidays: { on: false } }), { on: false, show: null });
+  assert.equal(holidayShift({ on: false }, june, tz), null, "off");
+  assert.equal(newYear(null, tz), null);
+  assert.deepEqual(holidayShift({ on: true, show: null }, june, tz), { page: 0, holiday: 0 }, "by the calendar");
+  assert.deepEqual(holidayShift({ on: true, show: "gone-holiday" }, june, tz), { page: 0, holiday: 0 }, "one no longer offered");
+
+  // A holiday: the coming one, at the time it is now; the page's clock stays.
+  const eve = at({ show: "new-years-eve" });
+  assert.equal(eve.page.getTime(), june.getTime());
+  assert.deepEqual(newYear(eve.holiday, tz), { part: "eve", year: 2027, toMidnight: 11 * 3600, hour: 13 });
+  assert.deepEqual(newYear(at({ show: "new-years-day" }).holiday, tz), { part: "day", year: 2027, sinceMidnight: 13 * 3600, hour: 13 }, "next January, across the change of clocks");
+  assert.equal(wallClock(at({ show: "new-years-eve" }, new Date("2027-01-05T10:00:00-05:00")).holiday, tz).year, 2027, "past it, the next one");
+  assert.equal(newYear(at({ show: "new-years-eve" }, new Date("2026-12-31T08:00:00-05:00")).holiday, tz).toMidnight, 16 * 3600, "on the day, the day");
+
+  // A moment: the whole page goes there, and runs on through midnight.
+  const countdown = at({ show: "new-years-eve@23:59:45" });
+  assert.equal(countdown.page.getTime(), countdown.holiday.getTime());
+  assert.deepEqual(newYear(countdown.page, tz), { part: "eve", year: 2027, toMidnight: 15, hour: 23 });
+  assert.equal(newYear(new Date(countdown.page.getTime() + 20_000), tz).part, "day");
+
+  const offered = holidayChoices();
+  assert.deepEqual(offered.map((c) => c.value), ["new-years-eve", "new-years-eve@23:59:45", "new-years-day"]);
+  assert.ok(offered.every((c) => c.name.startsWith("New Year's")));
 });
 
 test("New Year's fireworks: now and then all day, more by evening, a hush, then the show", () => {
