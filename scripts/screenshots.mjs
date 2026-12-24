@@ -364,6 +364,18 @@ for (let i = 0; i < 80; i++) {
 }
 gif("animals", moving, 700);
 
+// New Year's Eve: the countdown, the volley at midnight, and the rancher's horn.
+await farm("at=2026-12-31T23:59:54", 5000);
+const party = [];
+for (let i = 0; i < 95; i++) {
+  const file = path.join(dir, `newyear-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 0, y: 0, width: 960, height: 600 } });
+  await sleep(Math.max(0, 110 - (Date.now() - at)));
+  party.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("newyear", party, 640);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

@@ -27,6 +27,8 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
+import { easter, newYear, nthWeekday, wallClock } from "../extension/lib/holidays.js";
+import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
 
@@ -631,4 +633,59 @@ test("Close duplicate tabs: one of each page stays, the one you are on if it is 
   // From another window: a tab you can see still stays; otherwise the one in your window.
   assert.deepEqual(ids(duplicateTabs(tabs, 2, [2])), [1, 3, 5, 7]);
   assert.deepEqual(duplicateTabs([t(1, "https://x.com/", 1, 0)], 1), []);
+});
+
+test("holiday dates: weekday rules, Easter, and New Year's Eve and Day on your own clock", () => {
+  // [year, month, weekday, n] → day, checked against published calendars.
+  for (const [rule, day] of [
+    [[2026, 11, 4, 4], 26], // Thanksgiving
+    [[2027, 11, 4, 4], 25],
+    [[2026, 5, 1, -1], 25], // Memorial Day
+    [[2027, 5, 1, -1], 31],
+    [[2026, 2, 1, 3], 16], // Presidents' Day
+    [[2026, 10, 1, 2], 12], // Columbus Day
+    [[2026, 5, 0, 2], 10], // Mother's Day
+    [[2026, 6, 0, 3], 21], // Father's Day
+  ]) assert.equal(nthWeekday(...rule), day, rule.join("-"));
+  for (const [year, month, day] of [[2024, 3, 31], [2025, 4, 20], [2026, 4, 5], [2027, 3, 28], [2038, 4, 25], [2100, 3, 28]]) assert.deepEqual(easter(year), { month, day }, String(year));
+
+  assert.deepEqual(wallClock(new Date("2027-01-01T04:30:00Z"), "America/New_York"), { year: 2026, month: 12, day: 31, hour: 23, minute: 30, second: 0, weekday: 4 });
+  const eve = newYear(new Date("2027-01-01T04:59:50Z"), "America/New_York");
+  assert.equal(eve.part, "eve");
+  assert.equal(eve.year, 2027);
+  assert.equal(Math.round(eve.toMidnight), 10);
+  const day = newYear(new Date("2027-01-01T05:00:30Z"), "America/New_York");
+  assert.deepEqual([day.part, day.year, Math.round(day.sinceMidnight)], ["day", 2027, 30]);
+  assert.equal(newYear(new Date("2027-01-01T04:59:50Z"), "Europe/London").part, "day", "it is already the new year in London");
+  assert.equal(newYear(new Date("2026-12-30T12:00:00Z"), "America/New_York"), null);
+  assert.equal(newYear(new Date("2027-01-02T05:00:00Z"), "America/New_York"), null);
+});
+
+test("New Year's fireworks: now and then all day, more by evening, a hush, then the show", () => {
+  const at = (iso) => fireworkGap(newYear(new Date(iso), "UTC"));
+  assert.equal(at("2026-12-30T22:00:00Z"), 0);
+  assert.equal(at("2026-12-31T10:00:00Z"), 240);
+  assert.equal(at("2026-12-31T19:00:00Z"), 120);
+  assert.equal(at("2026-12-31T22:00:00Z"), 60);
+  assert.equal(at("2026-12-31T23:45:00Z"), 20);
+  assert.equal(at("2026-12-31T23:59:55Z"), 0, "quiet for the countdown");
+  assert.ok(at("2027-01-01T00:00:01Z") < 1, "the show");
+  assert.ok(at("2027-01-01T00:15:00Z") > at("2027-01-01T00:05:00Z"), "it thins out");
+  assert.equal(at("2027-01-01T00:30:00Z"), 300);
+  assert.equal(at("2027-01-01T09:00:00Z"), 0, "the morning after");
+});
+
+test("the parade: on New Year's an animal can carry a 🎉 behind it", () => {
+  let seed = 7;
+  const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const parade = createParade(random, { trail: () => "🎉" });
+  const tracks = Array.from({ length: 20_000 }, () => parade.tick());
+  for (const track of tracks) {
+    const there = track.match(/\p{Extended_Pictographic}/gu) || [];
+    assert.equal([...track].length + there.length * 2, 47, "as long as ever");
+    // Each 🎉 is right behind an animal: on the side it came from.
+    assert.equal(there.filter((x) => x === "🎉").length * 2, there.length, track);
+    assert.equal(/🎉🎉|\p{Extended_Pictographic}{3}/u.test(track.replace(/[\u2002\u2800]/g, " ")), false, track);
+  }
+  assert.ok(tracks.some((t) => /🎉\p{Extended_Pictographic}/u.test(t)) && tracks.some((t) => /[^🎉\s\u2002\u2800]🎉/u.test(t)), "going both ways");
 });

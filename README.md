@@ -180,6 +180,18 @@ The animals feel it: hats and scarves below 30 °F or in snow, shivering in the 
 
 The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-commercial use, CC BY 4.0). It is sent the city name you look up, then that city's position rounded to about 10 km, about every half hour while new tab pages are in use. Nothing is sent while the weather is off. To try any weather, add a WMO code and a temperature in °C to the page's address: `newtab.html?weather=75&temp=-4`.
 
+### Holidays
+
+On some days the farm dresses up for the occasion. So far, New Year's:
+
+- **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
+- **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
+- **January 1st:** the morning after. Confetti and a few dropped hats in the grass, and animals that nap until noon.
+
+<img src="docs/screenshots/newyear.gif" alt="Midnight on New Year's Eve: the animals in party hats look up, fireworks go off over the farm, and the rancher comes out of the barn to blow a party horn" width="640" />
+
+Holidays go by your computer's clock. To see one early, put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
+
 ### And the rest
 
 | Feature | What it does |

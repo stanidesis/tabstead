@@ -7,6 +7,9 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
+import { newYear } from "../lib/holidays.js";
+import { createFireworks } from "./fireworks.js";
+import { aftermath, pennants, startNewYear } from "./newyear.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const scene = document.getElementById("scene");
@@ -133,6 +136,7 @@ function drawScene() {
   const [s0, s1, s2, s3, s4] = look.sky;
   document.body.style.background = `linear-gradient(180deg, ${s0} 0%, ${s1} 16%, ${s2} 50%, ${s3} 74%, ${s4} 100%) fixed`;
   document.documentElement.dataset.sky = sky.name;
+  const ny = newYear(now(), timeZone);
 
   const u = Math.max(0.7, Math.min(1.35, vh / 800)); // everything scales with the window's height
   const clock = Date.now() / 1000;
@@ -255,6 +259,7 @@ function drawScene() {
         <polygon points="20,24 60,-2 100,24" fill="shade(${c(snowy("#8a2f55", 0.95))})"/>
         <rect x="44" y="34" width="32" height="22" rx="4" fill="${windowGlow}"/>
         <g stroke="${c("#ffe9a6", 0.4)}" stroke-width="5" fill="none"><rect x="38" y="84" width="44" height="64"/><path d="M38,84 L82,148 M82,84 L38,148"/></g>
+        ${ny ? pennants(ny.year, c) : ""}
       </g>
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
     </g>`;
@@ -398,6 +403,7 @@ function drawScene() {
     ${flower(0.3, midY, 26, "#ffffff")}${flower(0.36, midY, 44, "#ffb7a8")}${flower(0.44, midY, 22, "#ffffff")}${flower(0.52, midY, 40, "#fff6cf")}${flower(0.08, midY, 36, "#ffb7a8")}${flower(0.57, midY, 20, "#ffb7a8")}
     ${tulip(0.215, midY, 40, "#e2522f")}${tulip(0.232, midY, 48, "#ffd35a")}${tulip(0.925, midY, 44, "#c86bd0")}${tulip(0.94, midY, 36, "#e2522f")}
     ${hill(groundY, "#4c8f34", "#6aa83a", "#f6faff")}
+    ${ny?.part === "day" ? aftermath(ny.year, [{ y: midY, depth: (x) => groundY(x) - midY(x) - 6 * u }, { y: groundY, depth: () => fieldDepth() }], u) : ""}
     ${standing[2]}
     ${bar(0.1, 0.42, 30, -1.5)}${bar(0.52, 0.9, 26, 1)}${bar(0.24, 0.76, 54, 0)}
     ${mushroom(w * 0.055, groundY, 24, 1)}${mushroom(w * 0.07, groundY, 30, 0.7)}
@@ -517,6 +523,50 @@ const stillPage = matchMedia("(prefers-reduced-motion: reduce)").matches;
     nextBolt();
   }, (9 + Math.random() * 16) * 1000);
 })();
+
+// ---- holidays ------------------------------------------------------------------
+// See docs/holidays.md.
+
+// Where the rancher stands to blow his horn: out from behind the barn, and
+// short of the workspace cards.
+function hornSpot() {
+  const cards = grid.getBoundingClientRect().left;
+  return Math.max(barnAt.door.x + 70, Math.min(barnAt.right + 28, cards - 26));
+}
+
+// How much is in the way of seeing fireworks: 0 … 1, over 0.6 for nothing
+// but the cloud lighting up.
+function muffled() {
+  const air = weather?.forecast;
+  if (!air) return 0;
+  if (air.kind === "fog" || (air.fall || 0) > 0.3) return 1;
+  if (air.cloud >= 0.9) return 0.7;
+  return Math.max(0, ((air.cloud - 0.5) / 0.4) * 0.5);
+}
+
+// After dark a burst lights up the farm a little in its colour.
+function lightUp({ x, y, colour, size }) {
+  if (sky.sun.altitude > -4 || stillPage || birdLayer.querySelectorAll(".glow").length > 4) return;
+  const wide = muffled() > 0.6;
+  const glow = h("div", { class: "glow" });
+  glow.style.background = `radial-gradient(${wide ? "ellipse 70% 45%" : `circle ${(size * 4).toFixed(0)}px`} at ${x.toFixed(0)}px ${y.toFixed(0)}px, color-mix(in srgb, ${colour} ${wide ? 22 : 30}%, transparent), transparent)`;
+  birdLayer.append(glow);
+  setTimeout(() => glow.remove(), 950);
+}
+
+const fireworks = createFireworks({
+  canvas: document.getElementById("fireworks"),
+  horizon: backY,
+  dark: () => sky.sun.altitude < -4,
+  muffled,
+  wind: windAcross,
+  onBurst(burst) {
+    lightUp(burst);
+    // Now and then one makes a few of them jump.
+    if (Math.random() < 0.3) farm?.startle(0.2);
+  },
+});
+globalThis.fireworks = fireworks;
 
 // ---- recent workspaces ---------------------------------------------------------
 
@@ -644,17 +694,21 @@ function setAnimals() {
     near: 1.15,
     count: Math.max(4, Math.min(8, Math.round(innerWidth / 240))),
     still: matchMedia("(prefers-reduced-motion: reduce)").matches,
-    sleepy: () => sky.name === "night",
+    // At night, and the morning after New Year's Eve.
+    sleepy: () => sky.name === "night" || (newYear(now(), timeZone)?.part === "day" && newYear(now(), timeZone).hour < 12),
     feel: () => feelOf(weather?.forecast),
   });
   globalThis.farm = farm;
 }
 
 // A secret: double-click the barn and the rancher comes out after the animals.
+// On New Year's Eve and Day he blows his party horn first.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
-  farm.chase(barnAt.door);
+  const ny = newYear(now(), timeZone);
+  if (ny) farm.celebrate(barnAt.door, { chaseAfter: true, words: `happy ${ny.year}!`, at: hornSpot() });
+  else farm.chase(barnAt.door);
 });
 
 toggle.addEventListener("click", () => {
@@ -680,6 +734,17 @@ document.addEventListener("visibilitychange", () => {
   loadWeather();
 });
 setAnimals();
+startNewYear({
+  now,
+  timeZone,
+  layer: document.getElementById("animals"),
+  fireworks,
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door, spot: hornSpot() },
+  redraw: () => drawScene(),
+  still: stillPage,
+  dark: () => sky.sun.altitude < -4,
+});
 
 (async () => {
   windowId = (await chrome.windows.getCurrent()).id;

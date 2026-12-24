@@ -624,6 +624,18 @@ footer button:hover {
 .bundled .fairwear {
   display: none;
 }
+
+/* New Year's party hats, worn instead of a woolly hat, a bow or a flower */
+.animal .party {
+  display: none;
+}
+.party-time .party {
+  display: inline;
+}
+.party-time .woolhat,
+.party-time .on-head {
+  display: none;
+}
 .animal .scarf-end,
 .animal .bead,
 .animal .puff {
@@ -793,6 +805,8 @@ footer button:hover {
 .rancher[data-state="back"] .sweat {
   opacity: 1;
 }
+.rancher[data-state="toot"] .brow,
+.rancher[data-state="stroll"] .brow,
 .rancher[data-state="tired"] .brow,
 .rancher[data-state="back"] .brow,
 .rancher[data-state="home"] .brow {
@@ -806,6 +820,56 @@ footer button:hover {
 .rancher[data-state="home"] .l2 {
   animation: step 0.7s ease-in-out -0.35s infinite;
 }
+/* New Year: he blows a party horn and waves */
+.rancher .horn {
+  display: none;
+}
+.rancher[data-state="toot"] .horn {
+  display: inline;
+}
+.rancher[data-state="toot"] .blown {
+  animation: blow 0.7s steps(1) infinite;
+}
+.rancher[data-state="toot"] .rolled {
+  animation: blow 0.7s steps(1) -0.35s infinite;
+}
+.rancher[data-state="stroll"] .l1 {
+  animation: step 0.5s ease-in-out infinite;
+}
+.rancher[data-state="stroll"] .l2 {
+  animation: step 0.5s ease-in-out -0.25s infinite;
+}
+.rancher[data-state="toot"] .arm.front {
+  animation: shake 0.45s ease-in-out infinite alternate;
+}
+@keyframes blow {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+/* a firework lighting up the farm */
+.glow {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: glow 0.9s ease-out forwards;
+}
+@keyframes glow {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+#fireworks {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
 @keyframes shake {
   from { transform: rotate(-22deg); }
   to { transform: rotate(26deg); }

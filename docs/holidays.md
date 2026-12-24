@@ -53,6 +53,35 @@ decided. Each holiday gets its own design section before it is built.
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks.
 
+## New Year's Eve / Day (built)
+
+Code: `lib/holidays.js` (the dates), `ui/newyear.js` (what happens when),
+`ui/fireworks.js`, and party hats and the horn in `ui/animals.js`.
+
+- **Dec 31, all day.** Party hats on every animal, their colours and tilt fixed
+  per animal like the woollens. In the cold the party hat replaces the woolly
+  hat; the scarf stays. Pennants across the barn spell the coming year.
+- **Fireworks through the day.** About one every 4 minutes until 6 pm, every
+  2 minutes until 9 pm, every minute after that, and every 20 seconds in the
+  last half hour. Nothing in the last 12 seconds.
+- **Countdown.** From 10 seconds before midnight the animals stop and look up.
+- **Midnight.** A volley of 14, most of the animals jump, and the rancher comes
+  out, walks clear of the barn, calls "happy 2027!" and blows a party horn, then
+  goes back in. The show runs 20 minutes, thinning out, then a stray now and
+  then until 1 am.
+- **Double-click the barn** on Dec 31 or Jan 1: he blows the horn, then goes
+  after the animals as usual.
+- **Jan 1.** Pennants show the new year. Confetti and three dropped hats lie
+  in the grass; until noon the animals nap as they do at night. 🎉 rides along
+  behind the animals in the Open / Find title bar on both days.
+- **Weather.** Clouds pass in front of the fireworks. Thick cloud dims them;
+  rain, snow or fog hide them, leaving the cloud lighting up in their colour.
+  By day they leave smoke that the wind carries off. After dark each burst
+  lights up the farm a little.
+- **Reduced motion.** Hats, pennants and confetti only, and after dark three
+  bursts drawn still in the sky.
+- **Hidden tabs** set nothing off.
+
 ## Still open
 
 - An off switch in Settings (proposed: one switch, on by default).

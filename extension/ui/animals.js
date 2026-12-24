@@ -110,11 +110,14 @@ function light(hex) {
 // A hat and scarf for the cold. Which ones goes by the skin, so an animal has
 // its own and keeps them. [main colour, trim]
 const WOOLS = [["#e2522f", "#fff4e2"], ["#2f7fb8", "#ffd35a"], ["#4f9a3d", "#fff4e2"], ["#8a2f78", "#ffb7d0"], ["#ffb23e", "#8a2f55"], ["#3a9c96", "#fff4e2"]];
-function woollens(kind, skin, hy) {
+function skinHash(kind, skin) {
   let n = 0;
   for (const ch of kind + skin) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
   n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) >>> 0; // neighbouring skins, different wool
-  n = (n ^ (n >>> 12)) >>> 0;
+  return (n ^ (n >>> 12)) >>> 0;
+}
+function woollens(kind, skin, hy) {
+  const n = skinHash(kind, skin);
   const [main, trim] = WOOLS[n % WOOLS.length];
   const style = (n >>> 8) % 3; // striped, plain with a patch, or with ear flaps
   const dome = `M41.6 ${hy - 6.5} q0.4 -12.5 8.4 -12.5 q8 0 8.4 12.5 z`;
@@ -128,8 +131,29 @@ function woollens(kind, skin, hy) {
     // Round the neck, with an end hanging down that flies in the wind.
     scarf: `<g class="winter"><g class="scarf-end"><path d="M42 ${hy + 9} q-4 5 -2.4 13.5 l6 0.6 q-0.6 -7 2 -12 z" ${part(main)}/><path d="M39.5 ${hy + 18.4} l6 0.7" stroke="${trim}" stroke-width="2"/></g>
       <path d="M41 ${hy + 7} q9 7 18 0" fill="none" stroke="${main}" stroke-width="5" stroke-linecap="round"/><path d="M44.2 ${hy + 6.8} l-1.4 4.2 M56 ${hy + 6.8} l1.2 4" stroke="${trim}" stroke-width="1.8"/></g>`,
-    hat: `<g class="winter">${flaps}<path d="${dome}" ${part(main)}/>${pattern}<rect x="40" y="${hy - 9.6}" width="20" height="5" rx="2.5" ${part(trim)}/><circle cx="50" cy="${hy - 20}" r="3.5" ${part(trim)}/></g>`,
+    hat: `<g class="winter woolhat">${flaps}<path d="${dome}" ${part(main)}/>${pattern}<rect x="40" y="${hy - 9.6}" width="20" height="5" rx="2.5" ${part(trim)}/><circle cx="50" cy="${hy - 20}" r="3.5" ${part(trim)}/></g>`,
   };
+}
+
+// A party hat for New Year's Eve and Day, worn instead of whatever else goes
+// on the head. Its colours, its pattern and how crooked it sits go by the
+// skin, like the woollens. [cone, stripes or dots, pom-pom]
+const PARTY = [["#2f7fb8", "#ffd35a", "#e2522f"], ["#e2522f", "#fff4e2", "#ffd35a"], ["#c86bd0", "#ffd35a", "#fff4e2"], ["#4f9a3d", "#ffb7d0", "#ffd35a"], ["#ffb23e", "#8a2f78", "#2f7fb8"], ["#3a9c96", "#fff4e2", "#e2522f"]];
+function partyHat(kind, skin, hy) {
+  const n = skinHash(kind, skin);
+  const [main, mark, pom] = PARTY[(n >>> 4) % PARTY.length];
+  const tilt = ((n >>> 10) % 25) - 12;
+  const base = hy - 8.5;
+  const tip = hy - 25;
+  const at = (f) => [5.5 * (1 - f), base + (tip - base) * f]; // half its width, and the height, f of the way up
+  const band = (f1, f2) => {
+    const [w1, y1] = at(f1);
+    const [w2, y2] = at(f2);
+    return `<path d="M${50 - w1} ${y1} L${50 + w1} ${y1} L${50 + w2} ${y2} L${50 - w2} ${y2} Z" fill="${mark}"/>`;
+  };
+  const pattern = (n >>> 14) % 2 ? band(0.2, 0.34) + band(0.52, 0.64) : [[0.22, -2], [0.3, 2.4], [0.55, 0.4]].map(([f, dx]) => `<circle cx="${50 + dx}" cy="${at(f)[1]}" r="1.25" fill="${mark}"/>`).join("");
+  return `<g class="party"><path d="M45 ${base} Q39.5 ${hy + 2} 50 ${hy + 10.8} Q60.5 ${hy + 2} 55 ${base}" fill="none" stroke="${INK}" stroke-width="0.6" opacity="0.55"/>
+    <g transform="rotate(${tilt} 50 ${base})"><path d="M44.5 ${base} L50 ${tip} L55.5 ${base} Z" ${part(main, 0.7)}/>${pattern}<path d="M44.2 ${base} h11.6" stroke="${mark}" stroke-width="1.6" stroke-linecap="round"/><circle cx="50" cy="${tip}" r="2.6" ${part(pom, 0.6)}/></g></g>`;
 }
 
 // Shown only while the animal does the thing (see newtab.css): what flies off
@@ -221,7 +245,7 @@ export function draw(kind, skin = "0-plain-nothing") {
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${eye(46)}${eye(54)}
-        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"}">${worn}</g>${wool.hat}
+        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${worn}</g>${wool.hat}${partyHat(kind, skin, hy)}
         <g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>
       </g>
     </g>
@@ -251,6 +275,11 @@ function drawRancher() {
         <ellipse cx="25" cy="10" rx="15.5" ry="3.6" ${part("#b97b40")}/>
         <path d="M16 10 q-0.5 -10.5 9 -10.5 q9.5 0 9 10.5 z" ${part("#d19455")}/>
         <path d="M16.2 7.6 q8.8 2.6 17.6 0" fill="none" stroke="#6b2647" stroke-width="2.2"/>
+        <g class="horn">
+          <g class="rolled"><path d="M32.5 22.4 q4.5 -0.6 4.5 2.6 a2.3 2.3 0 1 1 -3.2 -2.1" fill="none" stroke="#ffd35a" stroke-width="2.4" stroke-linecap="round"/></g>
+          <g class="blown"><path d="M32.5 22.4 h13" stroke="#ffd35a" stroke-width="2.6" stroke-linecap="round"/><path d="M36 22.4 h2.2 M41 22.4 h2.2" stroke="#e2522f" stroke-width="2.6"/><path d="M45.5 22.4 l3 -2.6 M45.5 22.4 h3.6 M45.5 22.4 l3 2.6" stroke="#e2522f" stroke-width="1" stroke-linecap="round"/></g>
+          <path d="M29.5 22.4 l3.6 -1.5 v3 z" ${part("#4f9a3d", 0.5)}/>
+        </g>
       </g>
     </g>
   </svg>`);
@@ -467,17 +496,27 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     return true;
   }
 
-  // Thunder: most of them jump, those asleep too.
-  function startle() {
+  // Thunder: most of them jump, those asleep too. A firework far off makes
+  // fewer of them jump: `share` is how many, about.
+  function startle(share = 0.7) {
     if (still) return;
     for (const a of animals) {
-      if (["fall", "held", "flee", "creep", "leave"].includes(a.state) || a.creepTo != null || Math.random() < 0.3) continue;
+      if (["fall", "held", "flee", "creep", "leave"].includes(a.state) || a.creepTo != null || Math.random() >= share) continue;
       a.perch = null;
       a.onGround = false;
       a.vx = 0;
       a.vy = -rand(170, 270);
       setState(a, "fall");
       say(a, "!");
+    }
+  }
+
+  // Everyone standing stops and looks up at the sky for a while.
+  function lookUp(seconds) {
+    for (const a of animals) {
+      if (!["walk", "graze", "nap", "look", "stand"].includes(a.state)) continue;
+      setState(a, "look", seconds);
+      a.skyward = a.clock + seconds;
     }
   }
 
@@ -641,7 +680,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   let rancher = null;
   const fled = []; // the animals that ran off, to come back later
   let returns = []; // timers for their coming back
-  const hunting = () => !!rancher && (rancher.state === "out" || rancher.state === "chase");
+  const hunting = () => !!rancher && (rancher.state === "chase" || (rancher.state === "out" && rancher.plan === "chase"));
 
   // The rancher pushes animals away like the wrong end of a magnet: one that
   // he is coming for bolts for the nearest edge of the page that isn't past
@@ -688,10 +727,19 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
 
   // door: where the barn's door is on the page ({ x, y } of its foot) and how
   // big the rancher is standing in it (scale). False if he is already out.
-  function chase(door) {
+  const chase = (door) => comeOut(door, "chase");
+
+  // New Year: he comes out, blows a party horn and waves, then goes back in,
+  // or (chaseAfter) goes after the animals as usual. `words`: what he calls
+  // out. `at`: where on the far field to stand, so he can be seen.
+  const celebrate = (door, { chaseAfter = false, words = "happy new year!", at } = {}) => comeOut(door, chaseAfter ? "toot-chase" : "toot", words, at);
+
+  function comeOut(door, plan, words, at) {
     if (rancher || still) return false;
-    returns.forEach(clearTimeout);
-    returns = [];
+    if (plan !== "toot") {
+      returns.forEach(clearTimeout);
+      returns = [];
+    }
     const el = document.createElement("div");
     el.className = "animal rancher";
     el.innerHTML = drawRancher();
@@ -700,10 +748,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     el.append(bubble);
     layer.append(el);
     const reach = clamp(door.x + 70, 40, innerWidth - 40); // where he gets to the field: the furthest one, the barn's
-    rancher = { el, bubble, door, reach, x: door.x, y: door.y, scale: door.scale, plane: 0, depth: planes[0].scale, dir: 1, clock: 0, until: Infinity, state: "out", shout: 1.2 };
+    rancher = { el, bubble, door, reach, plan, words, spot: at, x: door.x, y: door.y, scale: door.scale, plane: 0, depth: planes[0].scale, dir: 1, clock: 0, until: Infinity, state: "out", shout: 1.2 };
     el.dataset.dir = "right";
     rancherState("out", 1.5);
-    rancherSay("hey!");
+    if (plan === "chase") rancherSay("hey!");
     return true;
   }
 
@@ -728,7 +776,39 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     r.clock += dt;
     if (r.state === "out") {
       onPath(clamp(1 - (r.until - r.clock) / 1.5, 0, 1));
-      if (r.clock >= r.until) rancherState("chase");
+      if (r.clock >= r.until && r.plan === "chase") rancherState("chase");
+      else if (r.clock >= r.until) {
+        // Out from behind the barn, where he can be seen.
+        r.walkTo = clamp(r.spot ?? r.reach + 110 * r.depth, 40, innerWidth - 40);
+        r.then = "toot";
+        rancherState("stroll");
+      }
+    } else if (r.state === "stroll") {
+      const dir = Math.sign(r.walkTo - r.x) || 1;
+      r.dir = dir;
+      r.el.dataset.dir = dir > 0 ? "right" : "left";
+      r.x += dir * RANCHER.speed * 0.45 * r.depth * dt;
+      r.y = planes[0].y(r.x);
+      if ((r.walkTo - r.x) * dir <= 0) {
+        r.x = r.walkTo;
+        if (r.then === "toot") {
+          rancherState("toot", 3.4);
+          rancherSay(r.words);
+          startle(0.25);
+        } else {
+          r.el.dataset.dir = r.door.x > r.reach ? "right" : "left";
+          rancherState("home", 2.4);
+        }
+      }
+    } else if (r.state === "toot") {
+      if (r.clock >= r.until && r.plan === "toot-chase") {
+        rancherState("chase");
+        rancherSay("hey!");
+      } else if (r.clock >= r.until) {
+        r.walkTo = r.reach;
+        r.then = "home";
+        rancherState("stroll");
+      }
     } else if (r.state === "chase") {
       const left = animals.filter((a) => a.state !== "held");
       if (!left.length) {
@@ -784,8 +864,9 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         return;
       }
     }
-    // He comes out of the barn's door, so in front of the barn; after that he is on a field like the rest.
-    const z = r.state === "cross" ? TOP : r.state === "out" || r.state === "back" ? zOf(r.plane) + 1 : zOf(r.plane);
+    // He comes out of the barn's door, so in front of the barn; after that he
+    // is on a field like the rest. With his horn he stays in front of it.
+    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
@@ -832,7 +913,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       else if (!a.perch) a.y = gy(a);
       place(a);
       if (!animals.includes(a)) continue; // it ran off
-      if (a.state === "look" || a.state === "held") {
+      if (a.state === "look" && a.skyward > a.clock) {
+        a.el.style.setProperty("--px", "0px");
+        a.el.style.setProperty("--py", "-1.2px");
+      } else if (a.state === "look" || a.state === "held") {
         // Eyes follow the pointer.
         const dx = pointer.x - a.x;
         const dy = pointer.y - (a.y - 34 * a.scale);
@@ -868,7 +952,9 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     fled,
     breed,
     chase,
+    celebrate,
     startle,
+    lookUp,
     get rancher() {
       return rancher;
     },

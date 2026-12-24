@@ -1,6 +1,8 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
+import { newYear } from "../lib/holidays.js";
+
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
 // Steps from one end to the other. The title bar gives a title about 400 points
 // of the window's 760 and cuts the middle out of a longer one: after
@@ -14,21 +16,26 @@ const STEP = "\u2002"; // ordinary spaces in a title are run together; these are
 const END = "\u2800"; // looks empty but isn't a space, so the end of the track isn't trimmed off
 
 // `random`: like Math.random. tick() moves everything on and returns the track.
-export function createParade(random = Math.random) {
+// trail(): what an animal coming on now carries along behind it, or nothing
+// (🎉 on New Year's Eve and Day). It takes up as much room as an animal.
+export function createParade(random = Math.random, { trail = () => null } = {}) {
   const between = (from, to) => from + Math.floor(random() * (to - from + 1));
   let bag = []; // everyone has a turn before anyone comes again
-  let walking = []; // { animal, at, way: 1 | -1, pace, wait }
+  let walking = []; // { animal, trail, wide, at, way: 1 | -1, pace, wait }
   let next = between(2, 6); // ticks until another may come
 
-  const free = (at, but) => walking.every((w) => w === but || Math.abs(w.at - at) >= WIDE + 1);
+  // Whether something `wide` steps long fits at `at`, a step clear of everyone else.
+  const free = (at, wide, but) => walking.every((w) => w === but || at + wide + 1 <= w.at || w.at + w.wide + 1 <= at);
 
   function enter() {
+    const carried = trail() || null;
+    const wide = carried ? 2 * WIDE : WIDE;
     const way = random() < 0.5 ? 1 : -1;
-    const at = way === 1 ? 0 : TRACK - WIDE;
-    if (!free(at)) return;
+    const at = way === 1 ? 0 : TRACK - wide;
+    if (!free(at, wide)) return;
     if (!bag.length) bag = ANIMALS.filter((a) => walking.every((w) => w.animal !== a));
     const [animal] = bag.splice(between(0, bag.length - 1), 1);
-    walking.push({ animal, at, way, pace: between(1, 4), wait: 1 });
+    walking.push({ animal, trail: carried, wide, at, way, pace: between(1, 4), wait: 1 });
   }
 
   function move(w) {
@@ -38,14 +45,14 @@ export function createParade(random = Math.random) {
     if (whim < 0.03) return void (w.wait = between(6, 22)); // stands about
     if (whim < 0.05) w.way = -w.way; // changes its mind
     else if (whim < 0.08) w.pace = between(1, 4);
-    if (free(w.at + w.way, w)) w.at += w.way;
+    if (free(w.at + w.way, w.wide, w)) w.at += w.way;
     else if (random() < 0.4) w.way = -w.way; // somebody is in the way
   }
 
   return {
     tick() {
       walking.forEach(move);
-      walking = walking.filter((w) => w.at >= 0 && w.at <= TRACK - WIDE); // off either end
+      walking = walking.filter((w) => w.at >= 0 && w.at <= TRACK - w.wide); // off either end
       if (--next <= 0) {
         if (walking.length < MOST) enter();
         next = between(8, 45);
@@ -53,8 +60,10 @@ export function createParade(random = Math.random) {
       let track = "";
       let at = 0;
       for (const w of [...walking].sort((a, b) => a.at - b.at)) {
-        track += STEP.repeat(w.at - at) + w.animal;
-        at = w.at + WIDE;
+        // What it carries comes behind it.
+        const looks = !w.trail ? w.animal : w.way > 0 ? w.trail + w.animal : w.animal + w.trail;
+        track += STEP.repeat(w.at - at) + looks;
+        at = w.at + w.wide;
       }
       return track + STEP.repeat(TRACK - at) + END;
     },
@@ -64,6 +73,7 @@ export function createParade(random = Math.random) {
 export function startParade() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const name = document.title;
-  const parade = createParade();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const parade = createParade(Math.random, { trail: () => (newYear(new Date(), timeZone) ? "🎉" : null) });
   setInterval(() => (document.title = `${name} ${parade.tick()}`), TICK_MS);
 }
