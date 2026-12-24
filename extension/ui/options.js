@@ -270,14 +270,17 @@ renderWeather();
 
 // "" is by the calendar; the rest show one holiday (or a moment of one)
 // whatever the date, until put back.
-const HOLIDAY_SHOWS = [{ value: "", name: "Whatever today is" }, ...holidayChoices()];
+const HOLIDAY_SHOWS = [{ value: "", name: "Whatever today is", about: "" }, ...holidayChoices()];
 $("holiday-show").replaceChildren(...HOLIDAY_SHOWS.map((c) => h("option", { value: c.value }, c.name)));
 
 async function renderHolidays() {
   const { on, show } = await send("holidaySettings");
   $("holidays-on").checked = on;
   $("holiday-options").hidden = !on;
-  $("holiday-show").value = HOLIDAY_SHOWS.some((c) => c.value === (show || "")) ? show || "" : "";
+  const shown = HOLIDAY_SHOWS.find((c) => c.value === (show || "")) || HOLIDAY_SHOWS[0];
+  $("holiday-show").value = shown.value;
+  $("holiday-about").textContent = shown.about;
+  $("holiday-about").hidden = !shown.about;
   $("holiday-note").textContent = !show
     ? "Each holiday shows on its own day."
     : show.includes("@")

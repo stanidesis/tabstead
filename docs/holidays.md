@@ -27,8 +27,10 @@ decided. Each holiday gets its own design section before it is built.
   one's date at the time it is now, and runs on from there. A holiday can also
   offer moments worth jumping to (New Year's Eve has the countdown to
   midnight); one of those moves the whole page's clock, sky and all. Both are
-  kept per browser. Each holiday, once built, is added to `HOLIDAYS` in
-  `extension/lib/holidays.js` with its date and any moments.
+  kept per browser. Under the choice, Settings says what to expect from it.
+  Each holiday, once built, is added to `HOLIDAYS` in
+  `extension/lib/holidays.js` with its date, any moments, and for each an
+  `about`: a sentence or two on what happens, for Settings.
 - **Overlaps.** Holidays that land together share the farm, as long as their
   pieces don't clash (Hanukkah's menorah sits in the barn window under the
   Christmas lights). When two want the same spot, the one whose main day it is

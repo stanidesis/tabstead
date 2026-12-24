@@ -154,37 +154,61 @@ export function dusk(year, month, day, timeZone, place = placeFor(timeZone)) {
 //   { on: true, show: "new-years-eve@23:59:45" }   that day, from that moment
 // Each one built is listed here, in calendar order from New Year's Eve, with
 // the moments worth jumping to: at(year, timeZone, place) is the time of day.
+// about: what to expect, for Settings.
 export const HOLIDAYS = [
-  { id: "new-years-eve", name: "New Year's Eve", date: () => [12, 31], moments: [{ key: "23:59:45", name: "the countdown to midnight", at: () => [23, 59, 45] }] },
-  { id: "new-years-day", name: "New Year's Day", date: () => [1, 1] },
+  {
+    id: "new-years-eve",
+    name: "New Year's Eve",
+    about: "Party hats on the animals and the coming year in pennants across the barn. A firework now and then, more as the evening goes on, and at midnight a big show and the rancher's party horn.",
+    date: () => [12, 31],
+    moments: [
+      {
+        key: "23:59:45",
+        name: "the countdown to midnight",
+        about: "Fifteen seconds to midnight: the animals stop and look up, the fireworks go off and they jump, and the rancher comes out to blow his party horn.",
+        at: () => [23, 59, 45],
+      },
+    ],
+  },
+  {
+    id: "new-years-day",
+    name: "New Year's Day",
+    about: "The morning after: confetti and dropped party hats in the grass, and animals that nap until noon. Double-click the barn for the party horn.",
+    date: () => [1, 1],
+  },
   {
     id: "groundhog-day",
     name: "Groundhog Day",
+    about: "A burrow on the front field. In the morning the animals gather round, the rancher knocks in his top hat, and the groundhog comes up: if it sees its shadow, six more weeks of winter; if not, an early spring. The weather at that hour decides.",
     date: () => [2, 2],
     // As the animals begin to gather.
-    moments: [{ key: "forecast", name: "the forecast", at: (year, timeZone, place) => clockAt(emergence(year, timeZone, place) - GATHER_SECONDS * 1000 - 5000, timeZone) }],
+    moments: [{ key: "forecast", name: "the forecast", about: "A minute and a half before the groundhog comes up: the animals hurry over and gather round the burrow, the rancher comes out and knocks, and you find out whether it sees its shadow.", at: (year, timeZone, place) => clockAt(emergence(year, timeZone, place) - GATHER_SECONDS * 1000 - 5000, timeZone) }],
   },
   {
     id: "lunar-new-years-eve",
     name: "Lunar New Year's Eve",
+    about: "Red lanterns on the barn, red strips and 福 on its door, and red collars on the year's animals, from now until the Lantern Festival. At midnight the rancher sets off firecrackers and red and gold fireworks go up.",
     date: (year) => lunarNewYearDate(year) && plusDays(lunarNewYearDate(year), -1, year),
-    moments: [{ key: "midnight", name: "midnight", at: () => [23, 59, 45] }],
+    moments: [{ key: "midnight", name: "midnight", about: "Fifteen seconds to midnight: the rancher lights a string of firecrackers by the barn, the animals jump at every bang, and red and gold fireworks go up.", at: () => [23, 59, 45] }],
   },
   {
     id: "lunar-new-year",
     name: "Lunar New Year",
+    about: "Red paper from the firecrackers in the grass until noon. Every ten minutes while it is light, the rancher leads a parade across the field behind a lantern with the year's animal on it, that animal just ahead of him.",
     date: lunarNewYearDate,
     // A little before one comes by.
-    moments: [{ key: "parade", name: "the parade", at: () => [10, 9, 40] }],
+    moments: [{ key: "parade", name: "the parade", about: "Twenty seconds before a parade: the rancher comes out with his lantern on a pole and leads the animals across the field, the year's animal just ahead of him, and they cheer at the end.", at: () => [10, 9, 40] }],
   },
   {
     id: "lantern-festival",
     name: "the Lantern Festival",
+    about: "The last of the sixteen days: lanterns along the fence, and from dusk, sky lanterns rising from the fields and drifting off, unless it's raining, snowing, foggy or very windy.",
     date: (year) => lunarNewYearDate(year) && plusDays(lunarNewYearDate(year), 14, year),
     moments: [
       {
         key: "dusk",
         name: "dusk",
+        about: "Just before dusk on the fifteenth day: the lanterns on the barn and along the fence light up, and sky lanterns start to rise from the fields.",
         at: (year, timeZone, place) => {
           const [month, day] = plusDays(lunarNewYearDate(year), 14, year);
           return clockAt(dusk(year, month, day, timeZone, place) - 30_000, timeZone);
@@ -202,9 +226,12 @@ const clockAt = (ms, timeZone) => {
   return [t.hour, t.minute, t.second];
 };
 
-// What Settings offers, in order: { value, name }.
+// What Settings offers, in order: { value, name, about }.
 export function holidayChoices() {
-  return HOLIDAYS.flatMap((h) => [{ value: h.id, name: h.name }, ...(h.moments || []).map((m) => ({ value: `${h.id}@${m.key}`, name: `${h.name}: ${m.name}` }))]);
+  return HOLIDAYS.flatMap((h) => [
+    { value: h.id, name: h.name, about: h.about },
+    ...(h.moments || []).map((m) => ({ value: `${h.id}@${m.key}`, name: `${h.name}: ${m.name}`, about: m.about })),
+  ]);
 }
 
 export const holidayChoice = (cfg) => ({ on: true, show: null, ...cfg?.holidays });

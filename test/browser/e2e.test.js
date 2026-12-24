@@ -1686,6 +1686,8 @@ test("new tab page", async (t) => {
 
     assert.equal(await options.isChecked("#holidays-on"), true, "on unless turned off");
     assert.equal(await shown(), "", "by the calendar");
+    const about = () => options.evaluate(() => { const el = document.getElementById("holiday-about"); return el.hidden ? "" : el.textContent; });
+    assert.equal(await about(), "", "nothing to describe by the calendar");
 
     await farmPage.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-12-31T13:00&tz=America/New_York`);
     await becomes({ party: true, pennants: "2027", confetti: false }, "New Year's Eve by the calendar");
@@ -1710,6 +1712,7 @@ test("new tab page", async (t) => {
     await becomes({ party: true, pennants: "2027", confetti: true }, "the morning after, in June");
     await options.click("#holiday-next");
     await until(async () => (await shown()) === "groundhog-day", "Groundhog Day chosen");
+    await until(async () => (await about()).startsWith("A burrow on the front field."), "what to expect, under the choice");
     await becomes({ party: false, pennants: null, confetti: false }, "no party on Groundhog Day");
     await until(async () => (await farmPage.evaluate(() => document.querySelector("#scene .burrow")?.textContent.replace(/\s+/g, " ").trim())) === "6 MORE WEEKS OF WINTER", "its forecast, out since the morning");
     await options.click("#holiday-next");
@@ -1722,6 +1725,7 @@ test("new tab page", async (t) => {
     await until(async () => farmPage.evaluate(() => !!document.querySelector("#scene .lunar-decor")), "the barn dressed for it");
     await options.click("#holiday-next");
     await until(async () => (await shown()) === "", "round to today");
+    assert.equal(await about(), "", "and nothing to describe");
     await becomes({ party: false, pennants: null, confetti: false }, "June again");
     await until(async () => farmPage.evaluate(() => !document.querySelector("#scene .burrow, #scene .lunar-decor")), "all put away");
     await options.click("#holiday-back");

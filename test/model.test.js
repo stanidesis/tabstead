@@ -695,6 +695,8 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
+  // Each says what to expect, in Settings.
+  for (const c of offered) assert.match(c.about || "", /^[A-Z].{30,}\.$/, `${c.value} described`);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {
