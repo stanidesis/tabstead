@@ -49,8 +49,8 @@ decided. Each holiday gets its own design section before it is built.
 | Lunar New Year | Table | New Year's Eve until the Lantern Festival (day 15) | Lanterns; the year's animal leads a parade when the farm has it |
 | Valentine's Day | Feb 14 | The day | Hearts when animals meet, red and pink wear |
 | Presidents' Day | 3rd Monday of Feb | The day; the unveiling at noon | Stovepipes, tricorns and wigs; a mountain with four animals' faces |
-| Leap Day | Feb 29 | The day | The animals play leapfrog |
-| St. Patrick's Day | Mar 17 | The day | Clover, green wear, a rainbow with a pot of gold |
+| Leap Day | Feb 29 | Skipped | Not being built (it was to be leapfrog) |
+| St. Patrick's Day | Mar 17 | The day; the dance at 3:17 pm | Clover, green wear, a pot of gold nobody gets, a step dance |
 | April Fools' Day | Apr 1 | The day | Animals swap sounds; the animals chase the rancher |
 | Easter | Computed | Saturday evening the rabbit arrives; eggs on Sunday | A rabbit hides eggs; clicked eggs hatch chicks |
 | Mother's Day | 2nd Sunday of May | The day | Animals followed by their young; flowers |
@@ -66,7 +66,7 @@ decided. Each holiday gets its own design section before it is built.
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
-second duck, a mountain.
+second duck, a mountain, a rainbow.
 
 ## New Year's Eve / Day (built)
 
@@ -273,3 +273,49 @@ animals on the mountain.
 - **Reduced motion.** No cloth and no rancher: the mountain with its faces
   all day, the hats, the sale, the flag still.
 - **Hidden tabs** set nothing off; the cloth still comes off at noon.
+
+## St. Patrick's Day (built)
+
+Code: `lib/holidays.js` (the date, noon, 3:17, where the four-leaf clover
+is), `ui/patrick.js` (the rainbow and pot, the clover and the day's clock),
+and what they wear, the pinching, the dance, the fiddle and the dive in
+`ui/animals.js`.
+
+No leprechaun and no beer: the rancher in a green bowler is as close as it
+gets. The farm stays silent; the music is drawn.
+
+- **March 17th, all day.** Every animal wears green, fixed per animal like
+  the woollens: half of them a bowler with a buckle, a quarter shamrocks on
+  springs, a quarter a big bow tie. They replace a bow, flower or bell of its
+  own and a woolly hat (those in a bow tie keep the woolly hat); scarves stay.
+- **The one who forgot.** Until noon one animal wears no green. The others
+  come over now and then and pinch it ("pinch!", "ow!"), not twice within 14
+  seconds and the same one not twice within 40. It doesn't wander off the page. At
+  noon it hops and shows off the biggest green hat on the farm ("ta-da!"),
+  and wears it for the rest of the day.
+- **The pot of gold** stands at the foot of a rainbow, in one of a dozen
+  places on the two nearer fields, where the workspace cards don't hide it. It moves every ten minutes, and whenever an
+  animal gets up to it (or is held over it), or you click it: gone in a
+  second, and back somewhere with nobody near 5 to 13 seconds later.
+- **The rainbow** is there while it is light, whatever the weather. In real
+  rain it is brighter, with a second one outside it, colours reversed; in fog
+  it is faint. At night there is only the pot, glowing.
+- **3:17 pm (3/17): the dance.** 28 seconds before, the animals line up on
+  the nearest field, with a second row behind when there are too many. The
+  rancher comes out in his green bowler with a fiddle and stands at the left
+  end. They step dance for 48 seconds, legs only, all in time and all turning
+  at once every eighth step, then everyone bows.
+- **Clover** grows on all three fields, through the snow too. One, on the
+  nearest field, has four leaves, in a new place each year. Click it and it
+  lights up and the animals jump ("lucky!").
+- **The pond** is dyed green, like the river in Chicago. So is the duck, a
+  little.
+- **Double-click the barn**: the rancher runs for the pot ("the gold!"), it
+  goes as he dives, and he gets up with a handful of clover ("every time…"),
+  then goes after the animals.
+- **Open / Find title bar:** 🍀 rides behind the animals.
+- **Settings:** "St. Patrick's Day" and "St. Patrick's Day: the dance", which
+  jumps to half a minute before 3:17.
+- **Reduced motion.** The rainbow and pot stay in one place, everyone is in
+  green with one in the big hat, and there is no pinching, dance or rancher.
+- **Hidden tabs** set nothing off.

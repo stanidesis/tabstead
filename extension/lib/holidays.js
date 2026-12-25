@@ -110,6 +110,29 @@ export function rushmoreFaces(kinds, year, species) {
   return order.sort((a, b) => (count[b] || 0) - (count[a] || 0)).slice(0, 4); // the sort keeps ties in order
 }
 
+// St. Patrick's Day: all of March 17th. `year`, and `seconds` since midnight.
+export function patricksDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 3 || t.day !== 17) return null;
+  return { year: t.year, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+
+// On St. Patrick's Day the one who forgot to wear green makes up for it at
+// noon, and they dance at 3:17 pm (3/17).
+export const LUCKY_NOON = 12 * 3600;
+export const JIG_AT = 15 * 3600 + 17 * 60;
+
+// Where in the grass of the nearest field the four-leaf clover is hidden:
+// how far across the page, and whether low down or up by the crest. The same
+// all year, and somewhere else the next.
+export function fourLeaf(year) {
+  let seed = year * 7907 + 317;
+  const next = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  next();
+  return { x: 0.1 + next() * 0.74, low: next() < 0.5 };
+}
+
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
 // Day and the Lantern Festival. On its other days Valentine's Day or
 // Presidents' Day, whose main day it is, wins the barn and the rancher.
@@ -290,6 +313,14 @@ export const HOLIDAYS = [
         },
       },
     ],
+  },
+  {
+    id: "st-patricks-day",
+    name: "St. Patrick's Day",
+    about: "Green on every animal but one, which gets pinched until noon, when it turns up in the biggest hat on the farm. A rainbow comes down on a pot of gold that is gone as soon as anyone gets near, the pond is dyed green, and there is a four-leaf clover to find in the grass. Double-click the barn and the rancher goes for the gold.",
+    date: () => [3, 17],
+    // As they begin to line up.
+    moments: [{ key: "dance", name: "the dance", about: "Half a minute to 3:17: the animals line up, the rancher comes out with his fiddle, and they step dance, hooves going like mad and the rest of them perfectly still, then take a bow.", at: () => [15, 16, 30] }],
   },
 ];
 

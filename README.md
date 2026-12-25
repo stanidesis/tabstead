@@ -182,7 +182,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day and Presidents' Day.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day and St. Patrick's Day.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -205,6 +205,10 @@ On **Valentine's Day** the animals wear red and pink bows and the barn has paper
 On **Presidents' Day** the animals wear stovepipe hats, tricorns and the odd powdered wig, there is a sale on at the barn (everything must go), the flag flies over it and bunting hangs along the fence. Out on the skyline a mountain stands under a cloth. At noon the rancher comes out in his stovepipe to watch, the cloth drops, and there are four of the farm's own animals carved in the rock. He claps; they look up.
 
 <img src="docs/screenshots/presidents.gif" alt="Presidents' Day at noon: the rancher in a stovepipe hat watches as a cloth slides off a mountain to show four animal faces carved in the rock, then claps, while animals in stovepipes and tricorns look up" width="900" />
+
+On **St. Patrick's Day** the animals wear green, all but one who forgot. The others go over and pinch it, until at noon it turns up in the biggest hat on the farm. Clover grows in the grass, the pond is dyed green, and a rainbow comes down on a pot of gold that is gone as soon as anyone gets near. Double-click the barn and the rancher dives for it. At 3:17 pm (3/17) he brings out his fiddle and they step dance. One four-leaf clover is hidden in the grass, somewhere new each year; click it if you find it.
+
+<img src="docs/screenshots/patrick.gif" alt="St. Patrick's Day: the rancher in a green bowler plays the fiddle while a row of animals in green hats and bow ties step dance in front of a rainbow, one of them in an enormous green top hat, then all take a bow" width="900" />
 
 Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 

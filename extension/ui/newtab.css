@@ -1164,6 +1164,199 @@ footer button:hover {
   }
 }
 
+/* St. Patrick's Day: green on all but one (instead of a woolly hat, a bow, a
+   flower or a bell), a pinch, the dance and the fiddle, the rancher diving for
+   the gold, and the rainbow and its pot coming and going */
+.animal .lucky,
+.animal .hugehat,
+.rancher .greenhat,
+.rancher .fiddle,
+.rancher .handful {
+  display: none;
+}
+.lucky-time .animal:not(.forgot, .topper) .lucky,
+.lucky-time .animal.topper .hugehat,
+.rancher.in-green .greenhat,
+.rancher.fiddling .fiddle,
+.rancher[data-state="handful"] .handful {
+  display: inline;
+}
+.lucky-time .animal:not(.forgot) .on-head,
+.lucky-time .animal:not(.forgot) .head:has(.bowler, .boppers) .woolhat,
+.lucky-time .animal.topper .woolhat,
+.lucky-time .animal:not(.forgot, .topper) .head:has(.lucky.tie) .on-neck,
+.rancher.in-green .strawhat,
+.rancher.fiddling .arm.back {
+  display: none;
+}
+.animal[data-state="sneak"] .l1 {
+  animation: step 0.4s ease-in-out infinite;
+}
+.animal[data-state="sneak"] .l2 {
+  animation: step 0.4s ease-in-out -0.2s infinite;
+}
+.animal[data-state="sneak"] .whole {
+  transform: scaleY(0.94);
+}
+.animal[data-state="pinch"] .whole {
+  animation: pinch 1.5s ease-in-out;
+}
+@keyframes pinch {
+  0%, 100% { transform: none; }
+  38%, 46% { transform: translateX(7px) rotate(9deg); }
+  60% { transform: translateX(-1px); }
+}
+/* bodies perfectly still, hooves going like mad */
+.animal[data-state="dance"] .l1 {
+  animation: jig-tap 0.64s linear var(--steps, 0ms) infinite;
+}
+.animal[data-state="dance"] .l2 {
+  animation: jig-kick 0.64s linear var(--steps, 0ms) infinite;
+}
+.animal[data-state="dance"] .tail,
+.animal[data-state="dance"] .tongue {
+  animation: none;
+}
+@keyframes jig-tap {
+  0%, 25%, 50%, 75%, 100% { transform: none; }
+  12% { transform: rotate(-26deg) translateY(-2px); }
+  37% { transform: rotate(24deg) translateY(-2px); }
+  62% { transform: rotate(-58deg) translateY(-1px); }
+  87% { transform: rotate(18deg) translateY(-2px); }
+}
+@keyframes jig-kick {
+  0%, 25%, 50%, 75%, 100% { transform: none; }
+  12% { transform: rotate(-66deg) translateY(-1px); }
+  37% { transform: rotate(-22deg) translateY(-3px); }
+  62% { transform: rotate(26deg) translateY(-2px); }
+  87% { transform: rotate(-34deg) translateY(-2px); }
+}
+.animal[data-state="bow"]:not(.rancher) .head {
+  transform: rotate(34deg) translateY(3px);
+}
+.animal[data-state="bow"] .eye {
+  animation: none;
+  transform: scaleY(0.2);
+}
+.rancher.fiddling .arm.front {
+  animation: none !important;
+  transform: rotate(56deg) !important;
+}
+.rancher[data-state="fiddle"] .bowing {
+  animation: bowing 0.32s ease-in-out infinite alternate;
+}
+.rancher[data-state="fiddle"] .l1 {
+  transform-origin: 50% 0;
+  animation: toe-tap 0.32s ease-in-out infinite alternate;
+}
+.rancher[data-state="fiddle"] .head {
+  transform-origin: 50% 100%;
+  animation: nod 0.64s ease-in-out infinite alternate;
+}
+.rancher[data-state="bow"] .whole {
+  transform: rotate(24deg);
+  transition: transform 0.45s;
+}
+@keyframes bowing {
+  from { transform: translate(-1.6px, 3.4px); }
+  to { transform: translate(1.8px, -3.8px); }
+}
+@keyframes toe-tap {
+  from { transform: none; }
+  to { transform: rotate(-13deg); }
+}
+@keyframes nod {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(6deg); }
+}
+.rancher.dashing[data-state="stroll"] .l1 {
+  animation-duration: 0.26s;
+}
+.rancher.dashing[data-state="stroll"] .l2 {
+  animation-duration: 0.26s;
+}
+.rancher[data-state="dive"] .whole {
+  transform: translateY(-9px) rotate(82deg);
+  transition: transform 0.3s ease-out;
+}
+.rancher[data-state="sprawl"] .whole {
+  transform: translateY(-7px) rotate(90deg);
+}
+.rancher[data-state="handful"] .whole {
+  animation: get-up 0.4s ease-out;
+}
+@keyframes get-up {
+  from { transform: translateY(-7px) rotate(90deg); }
+  to { transform: none; }
+}
+.rancher[data-state="handful"] .arm.front {
+  transform: rotate(62deg);
+}
+.rancher[data-state="ready"] .brow,
+.rancher[data-state="fiddle"] .brow,
+.rancher[data-state="bow"] .brow,
+.rancher[data-state="dive"] .brow {
+  opacity: 0;
+}
+.note {
+  position: absolute;
+  font: 700 17px var(--font);
+  color: #fffbe0;
+  text-shadow: 0 1px 3px rgba(28, 14, 36, 0.65);
+  pointer-events: none;
+  animation: note-rise 2.2s ease-out forwards;
+}
+@keyframes note-rise {
+  0% { opacity: 0; transform: translate(0, 4px) scale(0.5); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift, 10px), -62px) rotate(14deg) scale(1.1); }
+}
+.rainbow.coming {
+  animation: rainbow-in 2.4s ease-out both;
+}
+.rainbow.going {
+  animation: rainbow-in 1.1s ease-in reverse both;
+}
+@keyframes rainbow-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.gold-pot.coming {
+  animation: pot-in 0.7s ease-out both;
+}
+.gold-pot.going {
+  animation: pot-out 0.5s ease-in both;
+}
+@keyframes pot-in {
+  0% { transform: scale(0); }
+  70% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes pot-out {
+  0% { transform: none; }
+  30% { transform: scale(1.15, 0.85); }
+  100% { transform: translateY(-34px) scale(0) rotate(50deg); }
+}
+.gold-pot .glint {
+  transform-box: fill-box;
+  opacity: 0;
+  animation: glint 2.7s ease-in-out infinite;
+}
+@keyframes glint {
+  0%, 60%, 100% { opacity: 0; }
+  30% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rainbow.coming,
+  .gold-pot.coming,
+  .gold-pot .glint {
+    animation: none;
+  }
+  .gold-pot .glint {
+    opacity: 1;
+  }
+}
+
 /* sky lanterns on the night of the Lantern Festival */
 .sky-lantern {
   position: absolute;

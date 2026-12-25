@@ -450,6 +450,20 @@ for (let i = 0; i < 55; i++) {
 }
 gif("presidents", unveil, 620);
 
+// St. Patrick's Day at 3:17: lined up under the rainbow, and off they go.
+await farm("at=2027-03-17T15:16:42", 0);
+await page.waitForFunction(() => farm.rancher?.state === "fiddle", null, { timeout: 45_000 });
+const jig = [];
+for (let i = 0; i < 90; i++) {
+  if (i === 72) await page.evaluate(() => (farm.rancher.until = farm.rancher.clock)); // the bow, before its time
+  const file = path.join(dir, `patrick-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 0, y: 400, width: 1280, height: 360 } });
+  await sleep(Math.max(0, 100 - (Date.now() - at)));
+  jig.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("patrick", jig, 900);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

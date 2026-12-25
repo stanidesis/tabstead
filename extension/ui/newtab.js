@@ -7,7 +7,8 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
+import { groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
+import { clover, fourLeafAt, fourLeafClover, potOfGold, rainbow, startPatrick } from "./patrick.js";
 import { barnSale, bunting, clothAt, priceTag, rushmore, saleSign, startPresidents } from "./presidents.js";
 import { barnHearts, pondPair, scarecrowRose, startValentine } from "./valentine.js";
 import { barnDecor, lantern, redPaper, startLunar } from "./lunar.js";
@@ -140,9 +141,16 @@ const OVERCAST = [
 let barnAt = null;
 let groundhog = null; // Groundhog Day, see groundhog.js
 let valentine = null; // Valentine's Day, see valentine.js
+let patrick = null; // St. Patrick's Day, see patrick.js
 let carved = null; // Presidents' Day: { year, faces } once the faces on the mountain are settled
 // Where the groundhog's burrow is: on the front field, right of the middle.
 const burrowX = () => innerWidth * 0.6;
+// Where a pot of gold stands on the page, and how big: see POT_SPOTS in patrick.js.
+function potAt({ field, x }) {
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  const px = x * innerWidth;
+  return { x: px, y: [farY, midY, groundY][field](px) + 5 * u, k: u * [0.62, 0.76, 0.9][field] };
+}
 
 function drawScene() {
   const w = innerWidth;
@@ -163,6 +171,7 @@ function drawScene() {
   const lny = lunarNewYear(holidayNow(), timeZone);
   const val = valentinesDay(holidayNow(), timeZone);
   const pd = presidentsDay(holidayNow(), timeZone);
+  const pat = patricksDay(holidayNow(), timeZone);
   // Both at once: Lunar New Year keeps the barn on its own days, else it is
   // Valentine's Day's or Presidents' Day's.
   const lunarBarn = !!lny && (!(val || pd) || lunarMainDay(lny));
@@ -333,15 +342,15 @@ function drawScene() {
         ${rose ? scarecrowRose(c) : ""}
       </g>`;
   // A pond in the dip of the middle hill, with rushes and a duck on it (two
-  // on Valentine's Day).
-  const duck = `<path d="M-15,0 q-3,-12 9,-11 q5,0 8,-5 q1,-9 9,-9 q8,1 7,9 l7,3 l-8,2 q-1,9 -9,11 q-13,3 -23,0 z" fill="shade(${c("#fffaf0")})"/>
+  // on Valentine's Day), dyed green, the duck a little too, on St. Patrick's Day.
+  const duck = `<path d="M-15,0 q-3,-12 9,-11 q5,0 8,-5 q1,-9 9,-9 q8,1 7,9 l7,3 l-8,2 q-1,9 -9,11 q-13,3 -23,0 z" fill="shade(${c(pat ? "#d3f0c4" : "#fffaf0")})"/>
           <path d="M18,-13 l7,3 l-8,2 z" fill="shade(${c("#ffb23e", 0.3)})"/>
           <circle cx="12.5" cy="-18" r="1.4" fill="${INK}"/>`;
   const pond = (px, size) => {
     const py = midY(px) + Math.max(34 * u, (groundY(px) - midY(px)) * 0.5);
     return `<g transform="translate(${n(px)} ${n(py)}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
-        <ellipse rx="96" ry="19" fill="shade(${c("#6fbfe6")})"/>
-        <path d="M-66,-5 q22,-9 50,-8 M18,9 q24,5 52,-3" fill="none" stroke="${c("#c9ecfb")}" stroke-width="4" opacity="0.9"/>
+        <ellipse rx="96" ry="19" fill="shade(${c(pat ? "#2fb457" : "#6fbfe6")})"/>
+        <path d="M-66,-5 q22,-9 50,-8 M18,9 q24,5 52,-3" fill="none" stroke="${c(pat ? "#a6efad" : "#c9ecfb")}" stroke-width="4" opacity="0.9"/>
         <ellipse cx="44" cy="-3" rx="15" ry="5" fill="shade(${c("#4f9a3d")})"/>
         <g>
           <path d="M-84,4 q-3,-24 2,-44 M-72,8 q2,-22 -2,-36 M-94,2 q-6,-14 -4,-28" fill="none" stroke="${c("#4c8f34")}" stroke-width="3.5"/>
@@ -409,6 +418,25 @@ function drawScene() {
     mountain = rushmore({ x: mx, y: backY(mx) + 12 * u, k: wide / 262, stone, faces: covered ? null : carved.faces, cloth });
   }
 
+  // St. Patrick's Day: the rainbow, down behind the hill its pot of gold is
+  // on (at night there is only the pot), and the clover.
+  const gold = pat && patrick?.pot;
+  const potOn = gold && potAt(gold.spot);
+  const raining = (air?.fall || 0) > 0 && ["drizzle", "rain", "storm"].includes(air.kind);
+  const daylight = Math.max(0, Math.min(1, (sun.altitude + 1) / 7));
+  const bow = (field) =>
+    gold && gold.spot.field === field ? rainbow({ x: potOn.x, y: potOn.y, w, u, strength: daylight * (raining ? 0.85 : air?.kind === "fog" ? 0.3 : 0.66), double: raining, pot: gold }) : "";
+  const potOf = (field) => (gold && gold.spot.field === field ? potOfGold({ ...potOn, c, lit: sun.altitude < 0, pot: gold }) : "");
+  const green = (hex, keep) => c(snowy(hex, 0.35), keep);
+  const pondY = midY(w * 0.77) + Math.max(34 * u, (groundY(w * 0.77) - midY(w * 0.77)) * 0.5);
+  const grown = (field) =>
+    !pat ? "" : clover({
+      field, w, u, c: green,
+      top: [farY, midY, groundY][field],
+      deep: [(x) => midY(x) - farY(x), (x) => groundY(x) - midY(x), fieldDepth][field],
+      skip: (x, y) => field === 1 && Math.hypot((x - w * 0.77) / (100 * u), (y - pondY) / (26 * u)) < 1,
+    });
+
   // Trees stand to the right of the workspace cards, where they can be seen.
   const clear = Math.min(w - 60 * u, (w + 880) / 2 + 40 * u);
   const room = w - clear;
@@ -434,12 +462,12 @@ function drawScene() {
      ${barn}
      ${farGap > 64 * u ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
      ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}`,
-    `${fence}
+    `${fence}${potOf(1)}
      ${bale(0.105, 0.74, pd && priceTag(c, "$5", -6))}${bale(0.172, 0.56, pd && priceTag(c, "$3", 5))}
      ${rock(w * 0.025, midY, 0.9)}${rock(w * 0.565, midY, 0.7)}
      ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}
      ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}`,
-    `${scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
+    `${potOf(2)}${scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
      ${rock(w * 0.965, groundY, 1)}
      ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}`,
   ];
@@ -452,14 +480,19 @@ function drawScene() {
     ${clouds}
     ${mountain}
     ${skyline}
+    ${bow(0)}
     ${hill(farY, "#8fcf6a", "#bfe98f", "#cbd9ec")}
+    ${grown(0)}
     ${standing[0]}
     ${lny?.day === 1 && lny.hour < 12 && lny.seconds > 20 ? redPaper(lny.year, hornSpot(), farY, u) : ""}
+    ${bow(1)}
     ${hill(midY, "#6aa83a", "#8cc152", "#dfe9f6")}
+    ${grown(1)}
     ${standing[1]}
     ${pond(w * 0.77, 0.9)}
     ${flower(0.3, midY, 26, "#ffffff")}${flower(0.36, midY, 44, "#ffb7a8")}${flower(0.44, midY, 22, "#ffffff")}${flower(0.52, midY, 40, "#fff6cf")}${flower(0.08, midY, 36, "#ffb7a8")}${flower(0.57, midY, 20, "#ffb7a8")}
     ${tulip(0.215, midY, 40, "#e2522f")}${tulip(0.232, midY, 48, "#ffd35a")}${tulip(0.925, midY, 44, "#c86bd0")}${tulip(0.94, midY, 36, "#e2522f")}
+    ${bow(2)}
     ${hill(groundY, "#4c8f34", "#6aa83a", "#f6faff")}
     ${ny?.part === "day" ? aftermath(ny.year, [{ y: midY, depth: (x) => groundY(x) - midY(x) - 6 * u }, { y: groundY, depth: () => fieldDepth() }], u) : ""}
     ${groundhog?.phase ? burrow({ x: burrowX(), y: groundY(burrowX()), phase: groundhog.phase, c, snowy: !!air?.snowLying }) : ""}
@@ -467,6 +500,7 @@ function drawScene() {
     ${bar(0.1, 0.42, 30, -1.5)}${bar(0.52, 0.9, 26, 1)}${bar(0.24, 0.76, 54, 0)}
     ${mushroom(w * 0.055, groundY, 24, 1)}${mushroom(w * 0.07, groundY, 30, 0.7)}
     ${tulip(0.46, groundY, 24, "#ffb7a8")}${tulip(0.855, groundY, 26, "#ffd35a")}
+    ${pat ? grown(2) + fourLeafClover({ ...fourLeafAt(pat.year, { w, top: groundY }), u, c: green, found: patrick?.found === pat.year }) : ""}
     ${fireflies}`);
   props.forEach((el, i) => {
     el.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -777,14 +811,16 @@ function setAnimals() {
 // On New Year's Eve and Day he blows his party horn first; on Groundhog Day
 // he reads out the forecast in his top hat; at Lunar New Year he sets off
 // firecrackers; on Valentine's Day he takes the scarecrow a flower; on
-// Presidents' Day he salutes the mountain in his stovepipe hat.
+// Presidents' Day he salutes the mountain in his stovepipe hat; on St.
+// Patrick's Day he goes for the pot of gold.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
   const ny = newYear(holidayNow(), timeZone);
   const lny = lunarNewYear(holidayNow(), timeZone);
   const pd = presidentsDay(holidayNow(), timeZone);
-  if (valentinesDay(holidayNow(), timeZone) && !lunarMainDay(lny)) {
+  if (patricksDay(holidayNow(), timeZone)) patrick?.seekGold(barnAt.door);
+  else if (valentinesDay(holidayNow(), timeZone) && !lunarMainDay(lny)) {
     farm.court(barnAt.door, { chaseAfter: true, at: scarecrowSpot(), given: () => valentine?.given() });
   } else if (pd && !lunarMainDay(lny)) {
     // He salutes the mountain, then after them.
@@ -867,6 +903,24 @@ startPresidents({
   farm: () => farm,
   barn: () => barnAt && { door: barnAt.door },
   spot: mountainSpot,
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+patrick = startPatrick({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door },
+  at: potAt,
+  covered: (spot) => {
+    const { x, y, k } = potAt(spot);
+    return [...grid.querySelectorAll(".card")].some((el) => {
+      const card = el.getBoundingClientRect();
+      return card.right > x - 30 * k && card.left < x + 30 * k && card.bottom > y - 45 * k && card.top < y;
+    });
+  },
+  lucky: (year) => fourLeafAt(year, { w: innerWidth, top: groundY }),
   redraw: () => drawScene(),
   still: stillPage,
 });

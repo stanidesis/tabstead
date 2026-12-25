@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { dusk, easter, emergence, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, presidentsDay, rushmoreFaces, sawShadow, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, wallClock, zodiac } from "../extension/lib/holidays.js";
+import { dusk, easter, emergence, fourLeaf, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, patricksDay, presidentsDay, rushmoreFaces, sawShadow, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, wallClock, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -694,6 +694,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "new-years-eve", "new-years-eve@23:59:45", "new-years-day", "groundhog-day", "groundhog-day@forecast", "valentines-day", "valentines-day@noon",
     "presidents-day", "presidents-day@noon",
     "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
+    "st-patricks-day", "st-patricks-day@dance",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -757,6 +758,34 @@ test("Presidents' Day: the third Monday in February, the unveiling at noon, and 
   const lny = lunarNewYear(new Date("2027-02-15T12:00:00+08:00"), "Asia/Shanghai");
   assert.equal(lny.day, 10);
   assert.equal(lunarMainDay(lny), false);
+});
+
+test("St. Patrick's Day: all of March 17th, the dance at 3:17, and a four-leaf clover in a new place every year", () => {
+  const tz = "America/Denver";
+  const at = (iso, zone = tz) => patricksDay(new Date(iso), zone);
+  assert.equal(at("2027-03-16T23:59:59-06:00"), null);
+  assert.deepEqual(at("2027-03-17T00:00:00-06:00"), { year: 2027, hour: 0, seconds: 0 });
+  assert.equal(at("2027-03-17T15:17:00-06:00").seconds, JIG_AT);
+  assert.equal(at("2027-03-18T00:00:00-06:00"), null);
+  assert.ok(at("2027-03-16T16:00:00Z", "Asia/Tokyo"), "by the page's own clock");
+  assert.equal(patricksDay(null, tz), null, "holidays off");
+
+  // The moment: half a minute before they dance.
+  const june = new Date("2026-06-10T15:00:00Z");
+  const page = new Date(june.getTime() + holidayShift({ on: true, show: "st-patricks-day@dance" }, june, tz).page);
+  assert.equal(patricksDay(page, tz).seconds, JIG_AT - 30);
+
+  const years = Array.from({ length: 99 }, (_, i) => 2027 + i);
+  for (const year of years) {
+    const { x } = fourLeaf(year);
+    assert.ok(x >= 0.1 && x <= 0.84, `${year}: clear of the mushrooms and the scarecrow`);
+    assert.deepEqual(fourLeaf(year), fourLeaf(year), "where it was all day");
+    assert.ok(Math.abs(x - fourLeaf(year + 1).x) > 0.004 || fourLeaf(year).low !== fourLeaf(year + 1).low, `${year}: somewhere else the next`);
+    // Nothing else is on that day, so it shares the farm with nobody.
+    const noon = new Date(`${year}-03-17T18:00:00Z`);
+    if (year <= LUNAR_TO) assert.equal(lunarNewYear(noon, tz), null);
+    assert.ok(easter(year).month === 4 || easter(year).day > 18, `${year}: before Easter Saturday`);
+  }
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {
