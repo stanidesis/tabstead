@@ -2,12 +2,13 @@
 
 import { debounce, h, send } from "./dom.js";
 import { createFinder } from "./finder.js";
-import { startAnimals } from "./animals.js";
+import { SPECIES_NAMES, startAnimals } from "./animals.js";
 import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, valentinesDay } from "../lib/holidays.js";
+import { groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
+import { barnSale, bunting, clothAt, priceTag, rushmore, saleSign, startPresidents } from "./presidents.js";
 import { barnHearts, pondPair, scarecrowRose, startValentine } from "./valentine.js";
 import { barnDecor, lantern, redPaper, startLunar } from "./lunar.js";
 import { burrow, startGroundhog, WORDS } from "./groundhog.js";
@@ -139,6 +140,7 @@ const OVERCAST = [
 let barnAt = null;
 let groundhog = null; // Groundhog Day, see groundhog.js
 let valentine = null; // Valentine's Day, see valentine.js
+let carved = null; // Presidents' Day: { year, faces } once the faces on the mountain are settled
 // Where the groundhog's burrow is: on the front field, right of the middle.
 const burrowX = () => innerWidth * 0.6;
 
@@ -160,8 +162,10 @@ function drawScene() {
   const ny = newYear(holidayNow(), timeZone);
   const lny = lunarNewYear(holidayNow(), timeZone);
   const val = valentinesDay(holidayNow(), timeZone);
-  // Both at once: Lunar New Year keeps the barn on its own days, else it is Valentine's Day's.
-  const lunarBarn = !!lny && (!val || lunarMainDay(lny));
+  const pd = presidentsDay(holidayNow(), timeZone);
+  // Both at once: Lunar New Year keeps the barn on its own days, else it is
+  // Valentine's Day's or Presidents' Day's.
+  const lunarBarn = !!lny && (!(val || pd) || lunarMainDay(lny));
 
   const u = Math.max(0.7, Math.min(1.35, vh / 800)); // everything scales with the window's height
   const clock = Date.now() / 1000;
@@ -287,12 +291,13 @@ function drawScene() {
         ${ny ? pennants(ny.year, c) : ""}
         ${lunarBarn ? barnDecor({ c, lit: sun.altitude < 2 }) : ""}
         ${val && !lunarBarn ? barnHearts({ c, lit: sun.altitude < 2 }) : ""}
+        ${pd && !lunarBarn ? barnSale({ c }) : ""}
       </g>
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
     </g>`;
   // A roll of hay lying on its side: the round end towards you, with the
   // spiral it was rolled in, and the bands round it.
-  const bale = (x, size) => {
+  const bale = (x, size, tag) => {
     const px = x * w;
     return `<g transform="translate(${n(px)} ${n(midY(px) + 5 * u)}) rotate(${n(lean(midY, px))}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
         <path d="M-30,-84 H26 A30,42 0 0 1 26,0 H-30 Z" fill="shade(${c("#eaa932")})"/>
@@ -300,6 +305,7 @@ function drawScene() {
         <ellipse cx="-30" cy="-42" rx="30" ry="42" fill="shade(${c("#ffd35a")})"/>
         <path d="M-30,-42 m0,-6 a5,7 0 1 1 -1,13 a11,15 0 1 1 3,-28 a17,24 0 1 1 -6,44 a22,31 0 0 1 -12,-22" fill="none" stroke="${c("#c9861f")}" stroke-width="4"/>
         <path d="M-66,0 l-9,-9 M-58,2 l-5,-13 M52,1 l9,-10 M60,2 l12,-6" fill="none" stroke="${c("#c9861f")}" stroke-width="4"/>
+        ${tag || ""}
       </g>`;
   };
   const bush = (px, fn, size, berries) => {
@@ -377,13 +383,31 @@ function drawScene() {
     return `<path d="${d}" fill="none" stroke="${c("#fff6cf")}" stroke-width="${n(4 * u)}" stroke-linecap="round"/>`;
   };
   let posts = "";
+  const postXs = [];
   for (let x = fenceFrom; x <= fenceTo; x += 44 * u) {
+    postXs.push(x);
     posts += `<rect x="${n(x - 4.5 * u)}" y="${n(midY(x) - 27 * u)}" width="${n(9 * u)}" height="${n(33 * u)}" rx="${n(3.5 * u)}" fill="shade(${c("#fff6cf")})"/>`;
   }
   // On the Lantern Festival, lanterns hang from the top rail between the posts.
   let hung = "";
   if (lny?.day === 15) for (let x = fenceFrom + 22 * u; x < fenceTo; x += 44 * u) hung += lantern(x, midY(x) - 20 * u, 5 * u, { c, lit: sun.altitude < 2, drop: 2 * u });
-  const fence = rail(10) + rail(20) + posts + hung;
+  // On Presidents' Day, bunting.
+  const draped = pd && !lunarBarn ? bunting({ posts: postXs, y: (x) => midY(x) - 21 * u, u, c }) : "";
+  const fence = rail(10) + rail(20) + draped + posts + hung;
+
+  // Presidents' Day: the mountain on the skyline, right of the workspace
+  // cards, and whose faces are on it, settled once it is first seen.
+  let mountain = "";
+  if (pd) {
+    const cloth = clothAt(pd, stillPage);
+    const covered = !!cloth && cloth.since === undefined;
+    if (!covered && carved?.year !== pd.year) carved = { year: pd.year, faces: rushmoreFaces(farm?.kinds() || [], pd.year, SPECIES_NAMES) };
+    const from = (w + 880) / 2;
+    const wide = Math.max(215 * u, Math.min(300 * u, (w - from) * 0.92));
+    const mx = Math.min((from + w) / 2, w - wide / 2 + 8 * u);
+    const stone = (hex, keep = 0) => mix(c(snowy(hex, 0.4), keep), look.sky[3], 0.3);
+    mountain = rushmore({ x: mx, y: backY(mx) + 12 * u, k: wide / 262, stone, faces: covered ? null : carved.faces, cloth });
+  }
 
   // Trees stand to the right of the workspace cards, where they can be seen.
   const clear = Math.min(w - 60 * u, (w + 880) / 2 + 40 * u);
@@ -411,9 +435,10 @@ function drawScene() {
      ${farGap > 64 * u ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
      ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}`,
     `${fence}
-     ${bale(0.105, 0.74)}${bale(0.172, 0.56)}
+     ${bale(0.105, 0.74, pd && priceTag(c, "$5", -6))}${bale(0.172, 0.56, pd && priceTag(c, "$3", 5))}
      ${rock(w * 0.025, midY, 0.9)}${rock(w * 0.565, midY, 0.7)}
-     ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}`,
+     ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}
+     ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}`,
     `${scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
      ${rock(w * 0.965, groundY, 1)}
      ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}`,
@@ -425,6 +450,7 @@ function drawScene() {
     ${moonMark}
     ${sunMark}
     ${clouds}
+    ${mountain}
     ${skyline}
     ${hill(farY, "#8fcf6a", "#bfe98f", "#cbd9ec")}
     ${standing[0]}
@@ -571,6 +597,13 @@ function hornSpot() {
 function scarecrowSpot() {
   const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
   return innerWidth * 0.895 - 60 * u;
+}
+
+// Where the rancher stands to watch the mountain unveiled: on the far field,
+// just right of the workspace cards, under it.
+function mountainSpot() {
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  return Math.min(innerWidth - 40, (innerWidth + 880) / 2 + 20 * u);
 }
 
 // How much is in the way of seeing fireworks: 0 … 1, over 0.6 for nothing
@@ -743,14 +776,19 @@ function setAnimals() {
 // A secret: double-click the barn and the rancher comes out after the animals.
 // On New Year's Eve and Day he blows his party horn first; on Groundhog Day
 // he reads out the forecast in his top hat; at Lunar New Year he sets off
-// firecrackers; on Valentine's Day he takes the scarecrow a flower.
+// firecrackers; on Valentine's Day he takes the scarecrow a flower; on
+// Presidents' Day he salutes the mountain in his stovepipe hat.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
   const ny = newYear(holidayNow(), timeZone);
   const lny = lunarNewYear(holidayNow(), timeZone);
+  const pd = presidentsDay(holidayNow(), timeZone);
   if (valentinesDay(holidayNow(), timeZone) && !lunarMainDay(lny)) {
     farm.court(barnAt.door, { chaseAfter: true, at: scarecrowSpot(), given: () => valentine?.given() });
+  } else if (pd && !lunarMainDay(lny)) {
+    // He salutes the mountain, then after them.
+    farm.celebrate(barnAt.door, { chaseAfter: true, act: "salute", hat: "top", words: pd.seconds < UNVEIL_NOON ? "wait till noon!" : "magnificent!", at: hornSpot(), facing: innerWidth });
   } else if (lny) {
     // Firecrackers, then after them.
     farm.celebrate(barnAt.door, { chaseAfter: true, act: "crackers", words: lny.day === 15 ? "happy lantern festival!" : "happy new year!", at: hornSpot() });
@@ -769,6 +807,7 @@ document.getElementById("open-settings").addEventListener("click", () => chrome.
 
 // ---- start ---------------------------------------------------------------------
 
+setAnimals(); // before the first drawing: the mountain on Presidents' Day carves who is on the farm
 drawWeather();
 loadWeather();
 addEventListener("resize", () => {
@@ -784,7 +823,6 @@ document.addEventListener("visibilitychange", () => {
   drawScene();
   loadWeather();
 });
-setAnimals();
 startNewYear({
   now: holidayNow,
   timeZone,
@@ -819,6 +857,16 @@ valentine = startValentine({
   farm: () => farm,
   barn: () => barnAt && { door: barnAt.door },
   scarecrow: scarecrowSpot,
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+startPresidents({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door },
+  spot: mountainSpot,
   redraw: () => drawScene(),
   still: stillPage,
 });

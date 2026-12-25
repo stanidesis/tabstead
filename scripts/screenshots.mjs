@@ -434,6 +434,22 @@ for (let i = 0; i < 85; i++) {
 }
 gif("valentine", noon, 900);
 
+// Presidents' Day at noon: the rancher in his stovepipe watching the
+// mountain, the cloth sliding off it, the faces, and him clapping.
+const unveiling = Date.now();
+await farm("at=2027-02-15T11:59:30", 0); // he comes out at 24 seconds to noon
+await page.waitForFunction(() => farm.rancher?.state === "watch", null, { timeout: 30_000 });
+await sleep(Math.max(0, 26_500 - (Date.now() - unveiling))); // to a few seconds before noon
+const unveil = [];
+for (let i = 0; i < 55; i++) {
+  const file = path.join(dir, `presidents-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 660, y: 290, width: 620, height: 290 } });
+  await sleep(Math.max(0, 200 - (Date.now() - at)));
+  unveil.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("presidents", unveil, 620);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

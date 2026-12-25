@@ -79,9 +79,40 @@ export function valentinesDay(date, timeZone) {
 // At noon on Valentine's Day the rancher takes the scarecrow a flower.
 export const VALENTINE_NOON = 12 * 3600;
 
+// Presidents' Day: all of the third Monday in February. `year`, and `seconds`
+// since midnight.
+export function presidentsDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 2 || t.day !== nthWeekday(t.year, 2, 1, 3)) return null;
+  return { year: t.year, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+
+// At noon on Presidents' Day the cloth comes off the mountain, and falls for
+// this long (seconds).
+export const UNVEIL_NOON = 12 * 3600;
+export const UNVEIL_SECONDS = 2.4;
+
+// Whose faces are carved on the mountain, left to right: the four kinds of
+// animal there are most of on the farm (`kinds`, one entry for each animal),
+// ties and any missing made up in an order that is the same all year and
+// different the next. `species`: every kind there is.
+export function rushmoreFaces(kinds, year, species) {
+  let seed = year * 7919 + 17;
+  const next = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const order = [...species];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const count = {};
+  for (const k of kinds) if (species.includes(k)) count[k] = (count[k] || 0) + 1;
+  return order.sort((a, b) => (count[b] || 0) - (count[a] || 0)).slice(0, 4); // the sort keeps ties in order
+}
+
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
-// Day and the Lantern Festival. On its other days Valentine's Day, whose
-// main day it is, wins the barn and the rancher.
+// Day and the Lantern Festival. On its other days Valentine's Day or
+// Presidents' Day, whose main day it is, wins the barn and the rancher.
 export const lunarMainDay = (lny) => !!lny && [0, 1, 15].includes(lny.day);
 
 // When the groundhog comes out (epoch ms): at 7:25 in the morning, the
@@ -211,6 +242,20 @@ export const HOLIDAYS = [
         name: "the rancher's valentine",
         about: "Ten seconds to noon: the rancher comes out with a red flower, walks over to the scarecrow and holds it out, and a heart pops up above them.",
         at: () => [11, 59, 50],
+      },
+    ],
+  },
+  {
+    id: "presidents-day",
+    name: "Presidents' Day",
+    about: "Stovepipe hats, tricorns and the odd powdered wig on the animals, a sale on at the barn with the flag flying over it, and bunting on the fence. Out on the skyline a mountain stands under a cloth, and at noon it comes off: the faces of four of the farm's animals, carved in the rock.",
+    date: (year) => [2, nthWeekday(year, 2, 1, 3)],
+    moments: [
+      {
+        key: "noon",
+        name: "the unveiling",
+        about: "Half a minute to noon: the rancher comes out in his stovepipe hat and walks over to watch, the cloth drops from the mountain, he claps and the animals look up in wonder.",
+        at: () => [11, 59, 30],
       },
     ],
   },

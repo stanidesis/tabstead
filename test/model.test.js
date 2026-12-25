@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { dusk, easter, emergence, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, sawShadow, valentinesDay, VALENTINE_NOON, wallClock, zodiac } from "../extension/lib/holidays.js";
+import { dusk, easter, emergence, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, presidentsDay, rushmoreFaces, sawShadow, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, wallClock, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -692,6 +692,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
   const offered = holidayChoices();
   assert.deepEqual(offered.map((c) => c.value), [
     "new-years-eve", "new-years-eve@23:59:45", "new-years-day", "groundhog-day", "groundhog-day@forecast", "valentines-day", "valentines-day@noon",
+    "presidents-day", "presidents-day@noon",
     "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
@@ -722,6 +723,40 @@ test("Valentine's Day: all of February 14th, the noon moment, and who has the ba
   assert.equal(lunarMainDay(lny), false);
   assert.equal(lunarMainDay(lunarNewYear(new Date("2027-02-06T12:00:00+08:00"), "Asia/Shanghai")), true, "New Year's Day is its own");
   assert.equal(lunarMainDay(null), false);
+});
+
+test("Presidents' Day: the third Monday in February, the unveiling at noon, and whose faces go on the mountain", () => {
+  const tz = "America/Denver";
+  const at = (iso, zone = tz) => presidentsDay(new Date(iso), zone);
+  // The third Monday: as early as the 15th, as late as the 21st.
+  for (const [year, day] of [[2027, 15], [2028, 21], [2029, 19], [2030, 18], [2031, 17], [2032, 16], [2033, 21]]) {
+    assert.ok(at(`${year}-02-${day}T12:00:00-07:00`), `${year}-02-${day}`);
+    assert.equal(at(`${year}-02-${day - 1}T12:00:00-07:00`), null);
+    assert.equal(at(`${year}-02-${day + 1}T12:00:00-07:00`), null);
+  }
+  assert.equal(at("2027-02-15T12:00:30-07:00").seconds, UNVEIL_NOON + 30);
+  assert.equal(presidentsDay(null, tz), null, "holidays off");
+
+  const shift = holidayShift({ on: true, show: "presidents-day@noon" }, new Date("2026-06-10T15:00:00Z"), tz);
+  assert.equal(new Date(Date.parse("2026-06-10T15:00:00Z") + shift.page).toISOString(), "2027-02-15T18:59:30.000Z");
+
+  // The faces: the kinds there are most of, the rest made up in the year's order.
+  const species = ["sheep", "cow", "bull", "horse", "dog", "pig", "goat"];
+  const year = rushmoreFaces([], 2027, species);
+  assert.equal(year.length, 4);
+  assert.equal(new Set(year).size, 4);
+  assert.deepEqual(rushmoreFaces([], 2027, species), year, "the same all year");
+  assert.notDeepEqual([2028, 2029, 2030].map((y) => rushmoreFaces([], y, species).join()), [year.join(), year.join(), year.join()], "not the same every year");
+  const farm = rushmoreFaces(["pig", "pig", "pig", "goat", "goat", "dog", "cow", "cow", "cow", "cow"], 2027, species);
+  assert.deepEqual(farm.slice(0, 2), ["cow", "pig"], "most first");
+  assert.deepEqual(farm.slice(2).sort(), ["dog", "goat"]);
+  assert.ok(rushmoreFaces(["pig"], 2027, species).includes("pig"));
+  assert.ok(rushmoreFaces(["llama", "pig"], 2027, species).every((k) => species.includes(k)), "only kinds it can carve");
+
+  // 2027: the 15th is the 10th day of Lunar New Year, so the barn is Presidents' Day's.
+  const lny = lunarNewYear(new Date("2027-02-15T12:00:00+08:00"), "Asia/Shanghai");
+  assert.equal(lny.day, 10);
+  assert.equal(lunarMainDay(lny), false);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

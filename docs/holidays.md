@@ -35,8 +35,10 @@ decided. Each holiday gets its own design section before it is built.
   pieces don't clash (Hanukkah's menorah sits in the barn window under the
   Christmas lights). When two want the same spot, the one whose main day it is
   wins. Lunar New Year's main days are its Eve, its Day and the Lantern
-  Festival; on any of its other days Valentine's Day has the barn, the
-  rancher's double-click and the title bar, and the animals wear both.
+  Festival; on any of its other days Valentine's Day or Presidents' Day has
+  the barn, the fence, the rancher's double-click and the title bar, and the
+  animals wear both. (Presidents' Day lands on one of Lunar New Year's main
+  days only in 2060, 2087, 2094 and 2121.)
 
 ## The list
 
@@ -46,7 +48,7 @@ decided. Each holiday gets its own design section before it is built.
 | Groundhog Day | Feb 2 | The day | A groundhog checks for its shadow, and the real weather decides |
 | Lunar New Year | Table | New Year's Eve until the Lantern Festival (day 15) | Lanterns; the year's animal leads a parade when the farm has it |
 | Valentine's Day | Feb 14 | The day | Hearts when animals meet, red and pink wear |
-| Presidents' Day | 3rd Monday of Feb | The day | Stovepipe and tricorn hats |
+| Presidents' Day | 3rd Monday of Feb | The day; the unveiling at noon | Stovepipes, tricorns and wigs; a mountain with four animals' faces |
 | Leap Day | Feb 29 | The day | The animals play leapfrog |
 | St. Patrick's Day | Mar 17 | The day | Clover, green wear, a rainbow with a pot of gold |
 | April Fools' Day | Apr 1 | The day | Animals swap sounds; the animals chase the rancher |
@@ -64,7 +66,7 @@ decided. Each holiday gets its own design section before it is built.
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
-second duck.
+second duck, a mountain.
 
 ## New Year's Eve / Day (built)
 
@@ -227,3 +229,47 @@ sweethearts and the rancher's flower in `ui/animals.js`.
   beak under their heart, the rose after noon, and two pairs of animals
   standing nose to nose under a still heart.
 - **Hidden tabs** set nothing off.
+
+## Presidents' Day (built)
+
+Code: `lib/holidays.js` (the date, noon, whose faces), `ui/presidents.js`
+(the mountain and its cloth, the sale, the flag, the bunting and the day's
+clock), and the hats and the rancher's clapping and salute in
+`ui/animals.js`.
+
+The homage to Mount Rushmore carves no presidents: it is the farm's own
+animals on the mountain.
+
+- **The third Monday in February, all day.** Every animal wears a stovepipe
+  hat or a tricorn, and about one in four a powdered wig instead, fixed per
+  animal like the woollens; a goat, having the beard for it, always wears the
+  stovepipe. They replace a bow or flower of its own and a woolly hat.
+- **The sale.** A banner across the barn and silo, "PRESIDENTS' DAY SALE", a
+  sign by the hay, "EVERYTHING MUST GO!", and price tags on the bales ($5 and
+  $3). The flag flies from a pole on the barn's roof, and there is red, white
+  and blue bunting along the fence.
+- **The mountain.** A granite cliff rises out of the skyline hills, right of
+  the workspace cards, misty like them. All morning a cloth is roped over its
+  face, with a rosette on it.
+- **Noon: the unveiling.** 24 seconds before, the rancher comes out in his
+  stovepipe and walks over the far field to stand below the mountain,
+  watching it. At noon the cloth
+  slides down and off (2.4 seconds), he claps and calls "ta-da!", and the
+  animals stop and look up, some of them saying "ooh" or "wow". On a page
+  opened after noon the faces are already there.
+- **The faces.** Four, left to right: the kinds of animal there are most of
+  on the farm, counting those still to drop in, settled when the mountain is
+  first seen bare. Ties, and the rest when there are fewer than four kinds,
+  go in an order fixed for the year and different the next. Each is carved
+  with its own ears, horns, muzzle or snout, a beard on the goat and a ring
+  in the bull's nose, and eyes as on the real mountain: hollows with a nub
+  of rock left in them to catch the light.
+- **Double-click the barn**: the rancher comes out in his stovepipe and
+  salutes the mountain ("wait till noon!" before, "magnificent!" after), then
+  goes after the animals.
+- **Open / Find title bar:** 🎩 rides behind the animals.
+- **Settings:** "Presidents' Day" and "Presidents' Day: the unveiling", which
+  jumps to half a minute before noon.
+- **Reduced motion.** No cloth and no rancher: the mountain with its faces
+  all day, the hats, the sale, the flag still.
+- **Hidden tabs** set nothing off; the cloth still comes off at noon.

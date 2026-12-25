@@ -178,6 +178,23 @@ function valentineBow(kind, skin, hy) {
   return `<g class="valentine" transform="translate(${x} ${y}) rotate(${turn})"><path d="M-0.8 0.6 l-2.4 5.2 M0.8 0.6 l2.4 5.2" stroke="${bow}" stroke-width="1.5" stroke-linecap="round"/><path d="M0 0 l-6.4 -4 q-1.8 4 0 8 z M0 0 l6.4 -4 q1.8 4 0 8 z" ${part(bow, 0.6)}/><circle r="1.9" ${part(knot, 0.5)}/></g>`;
 }
 
+// Presidents' Day: a stovepipe hat, a tricorn or now and then a powdered wig,
+// worn instead of a woolly hat, a bow or a flower. Which goes by the skin,
+// like the woollens, except that a goat, having the beard for it, always
+// wears the stovepipe.
+function presidentHat(kind, skin, hy) {
+  const n = skinHash(kind, skin);
+  const roll = (n >>> 22) % 8;
+  const which = kind === "goat" ? "stovepipe" : roll < 2 ? "wig" : roll < 5 ? "stovepipe" : "tricorn";
+  const y = hy - 8;
+  const hat = {
+    stovepipe: `<ellipse cx="50" cy="${y - 1}" rx="9.5" ry="2.2" ${part("#2e2433")}/><path d="M43.6 ${y - 1.5} l0.8 -15 q5.6 -1.6 11.2 0 l0.8 15 q-6.4 1.8 -12.8 0 z" ${part("#2e2433")}/><path d="M43.9 ${y - 5.6} q6.1 1.6 12.2 0 l0.12 2.6 q-6.2 1.7 -12.44 0 z" fill="#5b4a63"/>`,
+    tricorn: `<path d="M37.5 ${y - 5} Q50 ${y + 3.5} 62.5 ${y - 5} Q61.5 ${y - 11.5} 56 ${y - 11.5} Q50 ${y - 17} 44 ${y - 11.5} Q38.5 ${y - 11.5} 37.5 ${y - 5} Z" ${part("#2e2433")}/><path d="M37.5 ${y - 5} Q50 ${y + 3.5} 62.5 ${y - 5}" fill="none" stroke="#e3b341" stroke-width="1.3" stroke-linecap="round"/><circle cx="42.6" cy="${y - 6.6}" r="1.8" ${part("#fbf6ec", 0.5)}/>`,
+    wig: `<path d="M39.6 ${hy - 1} q-1.2 -13 10.4 -13.4 q11.6 0.4 10.4 13.4 q-2.6 -6.4 -10.4 -6.8 q-7.8 0.4 -10.4 6.8 z" ${part("#f4f1ea", 0.6)}/><g ${part("#f4f1ea", 0.6)}><circle cx="39" cy="${hy - 0.5}" r="2.7"/><circle cx="39.2" cy="${hy + 4.2}" r="2.5"/><circle cx="61" cy="${hy - 0.5}" r="2.7"/><circle cx="60.8" cy="${hy + 4.2}" r="2.5"/></g><path d="M44 ${hy - 10.4} q3 -1.6 6 0 q3 -1.6 6 0" fill="none" stroke="#d9d2c4" stroke-width="0.9" stroke-linecap="round"/>`,
+  }[which];
+  return `<g class="president ${which}">${hat}</g>`;
+}
+
 // Shown only while the animal does the thing (see newtab.css): what flies off
 // as it shakes itself, sweat, and breath in cold air.
 const SPRAY = [[-30, -20], [-21, -33], [-7, -40], [9, -41], [23, -33], [32, -18], [-35, -5], [36, -3]]
@@ -267,7 +284,7 @@ export function draw(kind, skin = "0-plain-nothing") {
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${eye(46)}${eye(54)}
-        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${worn}</g>${wool.hat}${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}
+        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${worn}</g>${wool.hat}${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}
         <g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>
       </g>
     </g>
@@ -1175,9 +1192,31 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   // (chaseAfter) goes after the animals as usual. `words`: what he calls out.
   // `at`: where on the far field to stand, so he can be seen. `act`: "toot"
   // (New Year: he blows a party horn and waves) or "read" (Groundhog Day: he
-  // reads out the forecast from a scroll). `hat`: "top" for a top hat.
-  const celebrate = (door, { chaseAfter = false, words = "happy new year!", at, act = "toot", hat } = {}) =>
-    comeOut(door, chaseAfter ? `${act}-chase` : act, words, at, hat);
+  // reads out the forecast from a scroll), "salute" (Presidents' Day: he
+  // salutes the mountain, which is towards `facing`) or "unveil" (Presidents'
+  // Day: he watches the mountain until applaud(), then claps). `hat`: "top"
+  // for a top hat.
+  const celebrate = (door, { chaseAfter = false, words = "happy new year!", at, act = "toot", hat, facing } = {}) =>
+    comeOut(door, chaseAfter ? `${act}-chase` : act, words, at, hat, facing);
+
+  // Presidents' Day: the cloth is off. He claps, now or as soon as he is in
+  // his place.
+  function applaud() {
+    if (rancher?.act !== "unveil") return false;
+    if (rancher.state === "watch") clap();
+    else rancher.cue = true;
+    return true;
+  }
+  function clap() {
+    rancherState("clap", 3.8);
+    rancherSay(rancher.words);
+  }
+  // Everyone standing looks up for a while, and some of them say so.
+  function admire(seconds) {
+    if (still) return;
+    lookUp(seconds);
+    for (const a of animals) if (a.state === "look" && Math.random() < 0.45) setTimeout(() => a.state === "look" && say(a, pick(["ooh", "wow", `${a.species.says}!`])), rand(300, 2200));
+  }
 
   // Groundhog Day: he comes out in his top hat and goes to stand at `at` on
   // the nearest field, facing `facing`, and waits there to knock() and then
@@ -1289,11 +1328,20 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       const dir = Math.sign(r.walkTo - r.x) || 1;
       r.dir = dir;
       r.el.dataset.dir = dir > 0 ? "right" : "left";
-      r.x += dir * RANCHER.speed * (r.then === "wait" || r.then === "offer" ? 0.7 : 0.45) * r.depth * dt;
+      r.x += dir * RANCHER.speed * (["wait", "offer", "unveil"].includes(r.then) ? 0.7 : 0.45) * r.depth * dt;
       r.y = planes[r.plane].y(r.x);
       if ((r.walkTo - r.x) * dir <= 0) {
         r.x = r.walkTo;
-        if (r.then === "toot" || r.then === "read" || r.then === "crackers") {
+        if (r.then === "salute" || r.then === "unveil") {
+          // Towards the mountain.
+          r.dir = Math.sign((r.facing ?? r.x) - r.x) || 1;
+          r.el.dataset.dir = r.dir > 0 ? "right" : "left";
+          if (r.then === "salute") {
+            rancherState("salute", 2.8);
+            rancherSay(r.words);
+          } else if (r.cue) clap();
+          else rancherState("watch", 25); // if it doesn't come off, he claps anyway
+        } else if (r.then === "toot" || r.then === "read" || r.then === "crackers") {
           rancherState(r.then, { toot: 3.4, read: 4.2, crackers: 3.8 }[r.then]);
           rancherSay(r.words);
           if (r.then === "toot") startle(0.25);
@@ -1313,6 +1361,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
           rancherState("home", 2.4);
         }
       }
+    } else if (r.state === "watch") {
+      if (r.clock >= r.until) clap();
     } else if (r.state === "wait" || r.state === "knock") {
       if (r.clock >= r.until) r.state === "knock" ? rancherState("wait", 120) : cross(0, "back");
     } else if (r.state === "lead") {
@@ -1331,7 +1381,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         disperse();
         cross(0, "back");
       }
-    } else if (r.state === "toot" || r.state === "read" || r.state === "crackers" || r.state === "offer") {
+    } else if (["toot", "read", "crackers", "offer", "salute", "clap"].includes(r.state)) {
       if (r.state === "offer" && r.clock >= r.until) {
         // The scarecrow keeps the flower.
         r.el.classList.remove("courting");
@@ -1409,7 +1459,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
     // He comes out of the barn's door, so in front of the barn; after that he
     // is on a field like the rest. With his horn he stays in front of it.
-    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
+    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
@@ -1487,10 +1537,17 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
 
   // One of each to start with, as far as the count goes, then at random.
   const order = [...SPECIES_NAMES].sort(() => Math.random() - 0.5);
+  const coming = []; // those still to drop in
   for (let i = 0; i < count; i++) {
     const kind = order[i % order.length];
     if (still) spawn(kind, { x: ((i + 0.5) / count) * innerWidth, onGround: true, plane: FRONT - (i % planes.length) });
-    else setTimeout(() => running && spawn(kind, { y: -70 }), 250 + i * rand(450, 1100));
+    else {
+      coming.push(kind);
+      setTimeout(() => {
+        coming.splice(coming.indexOf(kind), 1);
+        if (running) spawn(kind, { y: -70 });
+      }, 250 + i * rand(450, 1100));
+    }
   }
   requestAnimationFrame((t) => {
     last = t;
@@ -1517,6 +1574,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     },
     startle,
     lookUp,
+    admire,
+    applaud,
+    // The kind of every animal on the farm, and of those about to drop in.
+    kinds: () => [...animals.map((a) => a.kind), ...coming],
     setLove,
     heart,
     get rancher() {

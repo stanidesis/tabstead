@@ -1105,6 +1105,65 @@ footer button:hover {
   }
 }
 
+/* Presidents' Day: stovepipes, tricorns and wigs (instead of a woolly hat, a
+   bow or a flower), the rancher watching the unveiling, clapping and
+   saluting, the cloth coming off the mountain, and the flag */
+.animal .president {
+  display: none;
+}
+.presidents-time .president {
+  display: inline;
+}
+.presidents-time .woolhat,
+.presidents-time .on-head {
+  display: none;
+}
+.rancher[data-state="watch"] .arm.front {
+  transform: rotate(168deg);
+}
+.rancher[data-state="clap"] .arm.front {
+  animation: clap 0.32s ease-in-out infinite alternate;
+}
+.rancher[data-state="clap"] .whole {
+  animation: bob 0.64s ease-in-out infinite;
+}
+.rancher[data-state="salute"] .arm.front {
+  transform: rotate(-16deg);
+}
+.rancher[data-state="watch"] .brow,
+.rancher[data-state="clap"] .brow,
+.rancher[data-state="salute"] .brow {
+  opacity: 0;
+}
+@keyframes clap {
+  from { transform: rotate(58deg); }
+  to { transform: rotate(98deg); }
+}
+.unveil-cloth.drop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: cloth-drop 2.4s cubic-bezier(0.45, 0.05, 0.75, 0.6) forwards;
+}
+@keyframes cloth-drop {
+  0% { transform: none; opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translateY(46%) scaleY(0.18) scaleX(1.04); opacity: 0; }
+}
+.barn-flag .cloth {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: flag-wave 2.6s ease-in-out infinite alternate;
+}
+@keyframes flag-wave {
+  from { transform: skewY(-5deg) scaleX(0.94); }
+  to { transform: skewY(4deg) scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barn-flag .cloth {
+    animation: none;
+  }
+}
+
 /* sky lanterns on the night of the Lantern Festival */
 .sky-lantern {
   position: absolute;

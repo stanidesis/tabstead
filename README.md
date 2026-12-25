@@ -182,7 +182,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year and Valentine's Day.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day and Presidents' Day.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -201,6 +201,10 @@ For **Lunar New Year**, from the Eve to the Lantern Festival, red lanterns hang 
 On **Valentine's Day** the animals wear red and pink bows and the barn has paper hearts on it. Two animals that meet nuzzle under a heart. Some are sweethearts: they go looking for each other, then walk off together. A second duck turns up on the pond. At noon the rancher takes the scarecrow a rose, and it holds it for the rest of the day.
 
 <img src="docs/screenshots/valentine.gif" alt="Valentine's Day: the rancher holds out a rose to the scarecrow and a heart pops up, while a cow in a bow finds a sheep, they nuzzle under a heart and walk off together" width="900" />
+
+On **Presidents' Day** the animals wear stovepipe hats, tricorns and the odd powdered wig, there is a sale on at the barn (everything must go), the flag flies over it and bunting hangs along the fence. Out on the skyline a mountain stands under a cloth. At noon the rancher comes out in his stovepipe to watch, the cloth drops, and there are four of the farm's own animals carved in the rock. He claps; they look up.
+
+<img src="docs/screenshots/presidents.gif" alt="Presidents' Day at noon: the rancher in a stovepipe hat watches as a cloth slides off a mountain to show four animal faces carved in the rock, then claps, while animals in stovepipes and tricorns look up" width="900" />
 
 Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 
