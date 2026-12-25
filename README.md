@@ -182,7 +182,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day and Lunar New Year.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year and Valentine's Day.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -197,6 +197,10 @@ On **February 2nd** there is a burrow on the front field. At 7:25 in the morning
 For **Lunar New Year**, from the Eve to the Lantern Festival, red lanterns hang from the barn with red strips by the door and 福 on it, upside down, and the year's animals wear a red collar. At midnight on the Eve the rancher lights a string of firecrackers that makes the animals jump, and red and gold fireworks go up. On New Year's Day every ten minutes he leads a parade across the field behind a lantern with the year's animal on it. The farm's own animal of the year walks just ahead of him and the rest follow. On the fifteenth day lanterns hang along the fence, and from dusk sky lanterns rise from the fields. The dates come from a table worked out from the moon, checked against the Hong Kong Observatory.
 
 <img src="docs/screenshots/lunar.gif" alt="Lunar New Year's Day: the rancher carries a lantern on a pole with a goat painted on it across the field, the sheep in a red collar just ahead of him and the other animals following in a line" width="900" />
+
+On **Valentine's Day** the animals wear red and pink bows and the barn has paper hearts on it. Two animals that meet nuzzle under a heart. Some are sweethearts: they go looking for each other, then walk off together. A second duck turns up on the pond. At noon the rancher takes the scarecrow a rose, and it holds it for the rest of the day.
+
+<img src="docs/screenshots/valentine.gif" alt="Valentine's Day: the rancher holds out a rose to the scarecrow and a heart pops up, while a cow in a bow finds a sheep, they nuzzle under a heart and walk off together" width="900" />
 
 Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 

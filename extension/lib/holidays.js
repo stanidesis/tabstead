@@ -68,6 +68,22 @@ export function groundhogDay(date, timeZone) {
   return { year: t.year, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
 }
 
+// Valentine's Day: all of February 14th. `year`, and `seconds` since midnight.
+export function valentinesDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 2 || t.day !== 14) return null;
+  return { year: t.year, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+
+// At noon on Valentine's Day the rancher takes the scarecrow a flower.
+export const VALENTINE_NOON = 12 * 3600;
+
+// Lunar New Year's own days, when it has the barn to itself: the Eve, the
+// Day and the Lantern Festival. On its other days Valentine's Day, whose
+// main day it is, wins the barn and the rancher.
+export const lunarMainDay = (lny) => !!lny && [0, 1, 15].includes(lny.day);
+
 // When the groundhog comes out (epoch ms): at 7:25 in the morning, the
 // traditional hour, or if the sun isn't up by then, as soon as it is (by
 // half past nine at the latest, for the far north). place: { lat, lon }, the
@@ -183,6 +199,20 @@ export const HOLIDAYS = [
     date: () => [2, 2],
     // As the animals begin to gather.
     moments: [{ key: "forecast", name: "the forecast", about: "A minute and a half before the groundhog comes up: the animals hurry over and gather round the burrow, the rancher comes out and knocks, and you find out whether it sees its shadow.", at: (year, timeZone, place) => clockAt(emergence(year, timeZone, place) - GATHER_SECONDS * 1000 - 5000, timeZone) }],
+  },
+  {
+    id: "valentines-day",
+    name: "Valentine's Day",
+    about: "Red bows on the animals and paper hearts on the barn. Animals that meet nuzzle under a heart, sweethearts seek each other out and walk together, two ducks share the pond, and at noon the rancher takes the scarecrow a flower.",
+    date: () => [2, 14],
+    moments: [
+      {
+        key: "noon",
+        name: "the rancher's valentine",
+        about: "Ten seconds to noon: the rancher comes out with a red flower, walks over to the scarecrow and holds it out, and a heart pops up above them.",
+        at: () => [11, 59, 50],
+      },
+    ],
   },
   {
     id: "lunar-new-years-eve",

@@ -972,6 +972,139 @@ footer button:hover {
   to { transform: rotate(4deg); }
 }
 
+/* Valentine's Day: a bow on every animal (instead of a bow or flower of its
+   own), nuzzling, sweethearts walking together, and the hearts that go up */
+.animal .valentine,
+.rancher .rose {
+  display: none;
+}
+.valentine-time .valentine {
+  display: inline;
+}
+.valentine-time .on-head {
+  display: none;
+}
+.animal[data-state="nuzzle"] .whole {
+  transform: rotate(2deg);
+  transition: transform 0.35s;
+}
+.animal[data-state="nuzzle"] .head {
+  transform: rotate(6deg) translate(0.5px, 1px);
+}
+.animal[data-state="nuzzle"] .eye {
+  animation: none;
+  transform: scaleY(0.15);
+}
+.animal[data-state="pair"] .l1 {
+  animation: step 0.5s ease-in-out infinite;
+}
+.animal[data-state="pair"] .l2 {
+  animation: step 0.5s ease-in-out -0.25s infinite;
+}
+.animal[data-state="pair"] .whole {
+  animation: bob 0.5s ease-in-out infinite;
+}
+.animal[data-state="seek"] .l1 {
+  animation: step 0.34s ease-in-out infinite;
+}
+.animal[data-state="seek"] .l2 {
+  animation: step 0.34s ease-in-out -0.17s infinite;
+}
+.animal[data-state="seek"] .whole {
+  animation: bob 0.34s ease-in-out infinite;
+}
+.love {
+  position: absolute;
+  width: 16px;
+  height: 14px;
+  margin: -14px 0 0 -8px;
+  pointer-events: none;
+  animation: love-rise 2.4s ease-out forwards;
+}
+.love.big {
+  width: 24px;
+  height: 21px;
+  margin: -21px 0 0 -12px;
+}
+.love svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: #e2334f;
+  filter: drop-shadow(0 0 4px rgba(255, 120, 160, 0.55)) drop-shadow(0 1px 1px rgba(28, 14, 36, 0.3));
+}
+.love.big svg {
+  fill: #ff4f7b;
+}
+.love.held {
+  animation: none;
+}
+@keyframes love-rise {
+  0% { opacity: 0; transform: translateY(4px) scale(0.3); }
+  18% { opacity: 1; transform: translateY(-4px) scale(1.15); }
+  30% { transform: translateY(-8px) scale(1); }
+  100% { opacity: 0; transform: translateY(-46px) scale(0.9); }
+}
+.rancher.courting .rose.up,
+.rancher.courting[data-state="offer"] .rose.out {
+  display: inline;
+}
+.rancher.courting[data-state="offer"] .rose.up {
+  display: none;
+}
+.rancher.courting .arm.front {
+  animation: none !important;
+  transform: none !important;
+}
+.rancher.courting[data-state="offer"] .arm.front {
+  transform: rotate(62deg) !important;
+}
+.rancher[data-state="offer"] .brow,
+.rancher.courting[data-state="stroll"] .brow {
+  opacity: 0;
+}
+
+/* two ducks on the pond: now and then they swim up to each other, bow, and a heart goes up */
+.duck-pair .duck-a,
+.duck-pair .duck-b,
+.duck-pair .duck-heart {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.duck-pair .duck-a,
+.duck-pair .duck-b {
+  animation: duck-court 26s ease-in-out infinite;
+}
+.duck-pair .duck-heart {
+  opacity: 0;
+  animation: duck-heart 26s ease-out infinite;
+}
+@keyframes duck-court {
+  0%, 100% { transform: translateX(-14px) rotate(0deg); }
+  30% { transform: translateX(-9px) rotate(0deg); }
+  47% { transform: translateX(4px) rotate(0deg); }
+  51%, 64% { transform: translateX(5px) rotate(7deg); }
+  70% { transform: translateX(3px) rotate(0deg); }
+}
+@keyframes duck-heart {
+  0%, 51% { opacity: 0; transform: translateY(4px) scale(0.3); }
+  55% { opacity: 1; transform: translateY(0) scale(1.1); }
+  60% { opacity: 1; transform: translateY(-3px) scale(1); }
+  68%, 100% { opacity: 0; transform: translateY(-12px) scale(0.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duck-pair .duck-a,
+  .duck-pair .duck-b {
+    animation: none;
+    transform: translateX(5px) rotate(7deg);
+  }
+  .duck-pair .duck-heart {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 /* sky lanterns on the night of the Lantern Festival */
 .sky-lantern {
   position: absolute;

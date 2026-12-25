@@ -408,6 +408,32 @@ for (let i = 0; i < 110; i++) {
 }
 gif("lunar", march, 900);
 
+// Valentine's Day at noon: the rancher takes the scarecrow a flower, while
+// a pair of sweethearts find each other on the same field.
+await farm("at=2027-02-14T11:59:50", 0);
+await page.waitForFunction(() => farm.rancher?.state === "stroll" && farm.rancher.x > 640, null, { timeout: 30_000 });
+await page.evaluate(() => {
+  const [a, b] = farm.animals.filter((x) => x.grown >= 1 && x.state !== "held" && x.kind !== "horse");
+  for (const x of farm.animals) x.sweet = null;
+  [a.sweet, b.sweet] = [b, a];
+  const set = (x, at, dir, state, seconds) => {
+    Object.assign(x, { plane: 2, x: at, dir, state, loveAt: 0, until: x.clock + seconds, perch: null, onGround: true, vx: 0, vy: 0 });
+    x.el.dataset.dir = dir > 0 ? "right" : "left";
+    x.el.dataset.state = state;
+  };
+  set(a, 560, 1, "seek", 14); // behind him, as he goes on to the scarecrow
+  set(b, 860, 1, "graze", 20);
+});
+const noon = [];
+for (let i = 0; i < 85; i++) {
+  const file = path.join(dir, `valentine-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 380, y: 500, width: 900, height: 280 } });
+  await sleep(Math.max(0, 200 - (Date.now() - at)));
+  noon.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("valentine", noon, 900);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

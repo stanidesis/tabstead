@@ -34,7 +34,9 @@ decided. Each holiday gets its own design section before it is built.
 - **Overlaps.** Holidays that land together share the farm, as long as their
   pieces don't clash (Hanukkah's menorah sits in the barn window under the
   Christmas lights). When two want the same spot, the one whose main day it is
-  wins.
+  wins. Lunar New Year's main days are its Eve, its Day and the Lantern
+  Festival; on any of its other days Valentine's Day has the barn, the
+  rancher's double-click and the title bar, and the animals wear both.
 
 ## The list
 
@@ -61,7 +63,8 @@ decided. Each holiday gets its own design section before it is built.
 | Christmas Eve / Day | Dec 24–25 | Barn lights from Dec 1; the tree decorated from Dec 15; the sleigh on the night of the 24th | Santa hats, lights, a decorated tree, a sleigh across the sky |
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
-sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns.
+sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
+second duck.
 
 ## New Year's Eve / Day (built)
 
@@ -185,4 +188,42 @@ in `ui/animals.js`.
 - **Reduced motion.** The lanterns, strips, 福, collars and red paper; no
   firecrackers or parade, and on the Lantern Festival a few sky lanterns held
   still.
+- **Hidden tabs** set nothing off.
+
+## Valentine's Day (built)
+
+Code: `lib/holidays.js` (the date, noon), `ui/valentine.js` (the barn's
+hearts, the pond's two ducks and the day's clock), and the bows, meeting,
+sweethearts and the rancher's flower in `ui/animals.js`.
+
+- **Feb 14, all day.** Every animal wears a red or pink bow, on top of its
+  head or by an ear. Which colour and where are fixed per animal, like the
+  woollens. It replaces a bow or flower of its own and goes over a woolly hat.
+  A string of paper hearts, red and pink by turns, hangs under the barn's
+  eaves, with a big red heart on the door. After dark they glow softly.
+- **Meeting.** Two grown animals on the same field (or the same box), one
+  walking up to the other and neither walking away, stop nose to nose. They
+  close their eyes and lean in, a heart floats up between them, and they turn
+  and go on their way. 7 times in 10 they do; otherwise they just pass. The
+  same two wait two minutes before they can again, and any one of them
+  twenty seconds.
+- **Sweethearts.** About one pair for every four grown animals, chosen as they
+  arrive; when one leaves, the other may find someone new. Now and then one
+  goes looking for the other, hopping over to its field if need be. The
+  other sees it coming and turns to wait. They nuzzle under a bigger heart,
+  then walk off together, side by side, for 7 to 11 seconds, with a small
+  heart every few seconds.
+- **The pond.** A second duck. Every 26 seconds the two swim up to each other
+  until their beaks touch, bow, and a pink heart goes up.
+- **Noon.** The rancher comes out with a red rose held high, walks down to
+  the front field and over to the scarecrow, holds it out, says "be mine?",
+  and a heart pops up over them. The scarecrow keeps the rose for the rest
+  of the day; on a page opened after 12:02 it already has it.
+- **Double-click the barn**: the same, then he goes after the animals.
+- **Open / Find title bar:** 💕 rides behind the animals.
+- **Settings:** "Valentine's Day" and "Valentine's Day: the rancher's
+  valentine", which jumps to ten seconds before noon.
+- **Reduced motion.** The bows, the hearts on the barn, the ducks beak to
+  beak under their heart, the rose after noon, and two pairs of animals
+  standing nose to nose under a still heart.
 - **Hidden tabs** set nothing off.

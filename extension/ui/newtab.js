@@ -7,7 +7,8 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { groundhogDay, holidayChoice, holidayShift, lunarNewYear, newYear } from "../lib/holidays.js";
+import { groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, valentinesDay } from "../lib/holidays.js";
+import { barnHearts, pondPair, scarecrowRose, startValentine } from "./valentine.js";
 import { barnDecor, lantern, redPaper, startLunar } from "./lunar.js";
 import { burrow, startGroundhog, WORDS } from "./groundhog.js";
 import { createFireworks } from "./fireworks.js";
@@ -137,6 +138,7 @@ const OVERCAST = [
 
 let barnAt = null;
 let groundhog = null; // Groundhog Day, see groundhog.js
+let valentine = null; // Valentine's Day, see valentine.js
 // Where the groundhog's burrow is: on the front field, right of the middle.
 const burrowX = () => innerWidth * 0.6;
 
@@ -157,6 +159,9 @@ function drawScene() {
   document.documentElement.dataset.sky = sky.name;
   const ny = newYear(holidayNow(), timeZone);
   const lny = lunarNewYear(holidayNow(), timeZone);
+  const val = valentinesDay(holidayNow(), timeZone);
+  // Both at once: Lunar New Year keeps the barn on its own days, else it is Valentine's Day's.
+  const lunarBarn = !!lny && (!val || lunarMainDay(lny));
 
   const u = Math.max(0.7, Math.min(1.35, vh / 800)); // everything scales with the window's height
   const clock = Date.now() / 1000;
@@ -280,7 +285,8 @@ function drawScene() {
         <rect x="44" y="34" width="32" height="22" rx="4" fill="${windowGlow}"/>
         <g stroke="${c("#ffe9a6", 0.4)}" stroke-width="5" fill="none"><rect x="38" y="84" width="44" height="64"/><path d="M38,84 L82,148 M82,84 L38,148"/></g>
         ${ny ? pennants(ny.year, c) : ""}
-        ${lny ? barnDecor({ c, lit: sun.altitude < 2 }) : ""}
+        ${lunarBarn ? barnDecor({ c, lit: sun.altitude < 2 }) : ""}
+        ${val && !lunarBarn ? barnHearts({ c, lit: sun.altitude < 2 }) : ""}
       </g>
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
     </g>`;
@@ -309,7 +315,7 @@ function drawScene() {
         <path d="M-24,0 q-6,-20 12,-25 q20,-8 30,7 q12,8 5,18 z" fill="shade(${c("#b9b2c6")})"/>
         <path d="M-12,-17 q8,-5 16,-3" fill="none" stroke="${c("#e4deee")}" stroke-width="4"/>
       </g>`;
-  const scarecrow = (px, fn, size) =>
+  const scarecrow = (px, fn, size, rose) =>
     `<g transform="translate(${n(px)} ${n(fn(px) + 4 * u)}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
         <path d="M0,0 V-78 M-34,-56 H34" fill="none" stroke="${c("#8a5a3a")}" stroke-width="5.5"/>
         <path d="M-27,-66 h54 v16 h-13 v30 q-14,7 -28,0 v-30 h-13 z" fill="shade(${c("#d8432a")})"/>
@@ -318,8 +324,13 @@ function drawScene() {
         <circle cx="0" cy="-82" r="14" fill="shade(${c("#ffe9a6")})"/>
         <path d="M-5,-84 v-3 M5,-84 v-3 M-5,-77 q5,4 10,0" fill="none" stroke="${LINE}" stroke-width="2.4"/>
         <path d="M-22,-91 h44 l-8,-4 q-2,-17 -14,-17 q-12,0 -14,17 z" fill="shade(${c("#8a5a3a")})"/>
+        ${rose ? scarecrowRose(c) : ""}
       </g>`;
-  // A pond in the dip of the middle hill, with rushes and a duck on it.
+  // A pond in the dip of the middle hill, with rushes and a duck on it (two
+  // on Valentine's Day).
+  const duck = `<path d="M-15,0 q-3,-12 9,-11 q5,0 8,-5 q1,-9 9,-9 q8,1 7,9 l7,3 l-8,2 q-1,9 -9,11 q-13,3 -23,0 z" fill="shade(${c("#fffaf0")})"/>
+          <path d="M18,-13 l7,3 l-8,2 z" fill="shade(${c("#ffb23e", 0.3)})"/>
+          <circle cx="12.5" cy="-18" r="1.4" fill="${INK}"/>`;
   const pond = (px, size) => {
     const py = midY(px) + Math.max(34 * u, (groundY(px) - midY(px)) * 0.5);
     return `<g transform="translate(${n(px)} ${n(py)}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
@@ -331,11 +342,7 @@ function drawScene() {
           <rect x="-86" y="-52" width="9" height="20" rx="4.5" fill="shade(${c("#8a5a3a")})"/>
           <rect x="-79" y="-40" width="8" height="17" rx="4" fill="shade(${c("#8a5a3a")})"/>
         </g>
-        <g transform="translate(-12 -4)">
-          <path d="M-15,0 q-3,-12 9,-11 q5,0 8,-5 q1,-9 9,-9 q8,1 7,9 l7,3 l-8,2 q-1,9 -9,11 q-13,3 -23,0 z" fill="shade(${c("#fffaf0")})"/>
-          <path d="M18,-13 l7,3 l-8,2 z" fill="shade(${c("#ffb23e", 0.3)})"/>
-          <circle cx="12.5" cy="-18" r="1.4" fill="${INK}"/>
-        </g>
+        ${val ? pondPair(duck, clock) : `<g transform="translate(-12 -4)">${duck}</g>`}
       </g>`;
   };
   const mushroom = (px, fn, dy, size) =>
@@ -407,7 +414,7 @@ function drawScene() {
      ${bale(0.105, 0.74)}${bale(0.172, 0.56)}
      ${rock(w * 0.025, midY, 0.9)}${rock(w * 0.565, midY, 0.7)}
      ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}`,
-    `${scarecrow(w * 0.895, groundY, 0.95)}
+    `${scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
      ${rock(w * 0.965, groundY, 1)}
      ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}`,
   ];
@@ -558,6 +565,12 @@ const stillPage = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function hornSpot() {
   const cards = grid.getBoundingClientRect().left;
   return Math.max(barnAt.door.x + 70, Math.min(barnAt.right + 28, cards - 26));
+}
+
+// Where the rancher stands to give the scarecrow its flower: just left of it.
+function scarecrowSpot() {
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  return innerWidth * 0.895 - 60 * u;
 }
 
 // How much is in the way of seeing fireworks: 0 … 1, over 0.6 for nothing
@@ -730,13 +743,15 @@ function setAnimals() {
 // A secret: double-click the barn and the rancher comes out after the animals.
 // On New Year's Eve and Day he blows his party horn first; on Groundhog Day
 // he reads out the forecast in his top hat; at Lunar New Year he sets off
-// firecrackers.
+// firecrackers; on Valentine's Day he takes the scarecrow a flower.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
   const ny = newYear(holidayNow(), timeZone);
   const lny = lunarNewYear(holidayNow(), timeZone);
-  if (lny) {
+  if (valentinesDay(holidayNow(), timeZone) && !lunarMainDay(lny)) {
+    farm.court(barnAt.door, { chaseAfter: true, at: scarecrowSpot(), given: () => valentine?.given() });
+  } else if (lny) {
     // Firecrackers, then after them.
     farm.celebrate(barnAt.door, { chaseAfter: true, act: "crackers", words: lny.day === 15 ? "happy lantern festival!" : "happy new year!", at: hornSpot() });
   } else if (groundhogDay(holidayNow(), timeZone)) {
@@ -794,6 +809,16 @@ startLunar({
   fields: [midY, groundY],
   weather: () => weather?.forecast || null,
   wind: windAcross,
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+valentine = startValentine({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door },
+  scarecrow: scarecrowSpot,
   redraw: () => drawScene(),
   still: stillPage,
 });

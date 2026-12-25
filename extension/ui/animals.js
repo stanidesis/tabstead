@@ -12,6 +12,9 @@
 // They can be called to gather round a spot (gather()), to watch something
 // there and cheer or droop at what they see (react()), until let go.
 //
+// On Valentine's Day (setLove()) two that meet nuzzle under a heart, and
+// some are sweethearts, who go looking for each other and walk together.
+//
 // They feel the weather, if the page says what it is (feel()): in the cold
 // they wear hats and scarves and shiver, in the rain they shake themselves
 // dry, in the heat they sweat, and thunder makes them jump.
@@ -164,6 +167,17 @@ function partyHat(kind, skin, hy) {
 const lunarCollar = (hy) =>
   `<g class="lunar"><path d="M41.5 ${hy + 7.2} q8.5 6.6 17 0" fill="none" stroke="#c8102e" stroke-width="3.4" stroke-linecap="round"/><circle cx="50" cy="${hy + 12.2}" r="2.9" ${part("#ffd35a", 0.6)}/><rect x="49" y="${hy + 11.2}" width="2" height="2" fill="#b8741a"/></g>`;
 
+// Valentine's Day: a bow, red or pink, on top of the head or by an ear. Which
+// colour and where goes by the skin, like the woollens, and it is worn over
+// a woolly hat. [bow, knot]
+const BOWS = [["#e2334f", "#ffb7c8"], ["#ff8fb8", "#e2334f"], ["#d6336c", "#ffd0dc"], ["#ff6f91", "#fff4e2"]];
+function valentineBow(kind, skin, hy) {
+  const n = skinHash(kind, skin);
+  const [bow, knot] = BOWS[(n >>> 6) % BOWS.length];
+  const [x, y, turn] = [[50, hy - 11, 0], [41.5, hy - 8.5, -24], [58.5, hy - 8.5, 24]][(n >>> 18) % 3];
+  return `<g class="valentine" transform="translate(${x} ${y}) rotate(${turn})"><path d="M-0.8 0.6 l-2.4 5.2 M0.8 0.6 l2.4 5.2" stroke="${bow}" stroke-width="1.5" stroke-linecap="round"/><path d="M0 0 l-6.4 -4 q-1.8 4 0 8 z M0 0 l6.4 -4 q1.8 4 0 8 z" ${part(bow, 0.6)}/><circle r="1.9" ${part(knot, 0.5)}/></g>`;
+}
+
 // Shown only while the animal does the thing (see newtab.css): what flies off
 // as it shakes itself, sweat, and breath in cold air.
 const SPRAY = [[-30, -20], [-21, -33], [-7, -40], [9, -41], [23, -33], [32, -18], [-35, -5], [36, -3]]
@@ -253,7 +267,7 @@ export function draw(kind, skin = "0-plain-nothing") {
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${eye(46)}${eye(54)}
-        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${worn}</g>${wool.hat}${partyHat(kind, skin, hy)}${lunarCollar(hy)}
+        <g class="${wear === "tag" ? "" : "fairwear"}">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${worn}</g>${wool.hat}${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}
         <g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>
       </g>
     </g>
@@ -292,6 +306,16 @@ function drawRancher() {
           const d = ((11 - i) * 0.27).toFixed(2);
           return `<g style="--d:${d}s"><rect class="ck" x="${x - 1.6}" y="${y}" width="3.2" height="3.5" rx="0.7" fill="#d8202a" stroke="#ffd35a" stroke-width="0.45"/><path class="pop" d="M${x} ${y - 4.5} l1.6 4.6 l4.6 1.6 l-4.6 1.6 l-1.6 4.6 l-1.6 -4.6 l-4.6 -1.6 l4.6 -1.6 z" fill="#fff4c2"/></g>`;
         }).join("")}
+      </g>
+      <g class="rose up">
+        <path d="M33.2 10 V-1.5" stroke="#4f9a3d" stroke-width="1.3" stroke-linecap="round"/><path d="M33.2 4.5 q3.4 -3.2 5.6 -1.2 q-3 2.6 -5.6 1.2 z" fill="#4f9a3d"/>
+        <circle cx="33.2" cy="-4" r="3.8" ${part("#d81e3c", 0.6)}/><path d="M31.5 -4.4 q1.7 -1.9 3.4 0 q-1 1.8 -2.5 0.6" fill="none" stroke="#9e1230" stroke-width="0.7"/>
+        <circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/>
+      </g>
+      <g class="rose out">
+        <path d="M47 20.5 L55.5 12.5" stroke="#4f9a3d" stroke-width="1.3" stroke-linecap="round"/><path d="M51 16.6 q4.4 0.2 5 3 q-3.8 0.4 -5 -3 z" fill="#4f9a3d"/>
+        <circle cx="57.5" cy="10.2" r="4.8" ${part("#d81e3c", 0.6)}/><path d="M55.4 9.7 q2.1 -2.4 4.2 0 q-1.2 2.2 -3.1 0.8" fill="none" stroke="#9e1230" stroke-width="0.8"/>
+        <circle cx="47" cy="20.5" r="2.2" ${part("#f2c79b", 0.6)}/>
       </g>
       <g class="scroll">
         <path d="M41.5 21 h11 v15 q-5.5 1.6 -11 0 z" ${part("#fff1d0", 0.6)}/>
@@ -368,6 +392,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   let running = true;
   let last = performance.now();
   let frame = 0;
+  let ids = 0;
 
   const perches = () =>
     [...document.querySelectorAll("[data-perch]")]
@@ -406,6 +431,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     bubble.className = "says";
     el.append(bubble);
     const a = {
+      id: ++ids,
       kind,
       skin,
       species,
@@ -446,6 +472,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
 
   function remove(a) {
     if (a.slot) a.slot.who = null;
+    if (a.sweet?.sweet === a) a.sweet.sweet = null;
     a.el.remove();
     animals.splice(animals.indexOf(a), 1);
   }
@@ -584,7 +611,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       x,
       slots: slots.filter((s) => s.x > 30 && s.x < innerWidth - 30 && (s.plane !== FRONT || clear.every(([from, to]) => s.x + 30 * near < from || s.x - 30 * near > to))),
     };
-    for (const a of animals) if (["walk", "graze", "nap", "look", "stand", "shiver", "shake", "swelter"].includes(a.state)) decide(a);
+    for (const a of animals) if (["walk", "graze", "nap", "look", "stand", "shiver", "shake", "swelter", "nuzzle", "pair", "seek"].includes(a.state)) decide(a);
   }
 
   // A procession: the places are in a line behind the rancher on the nearest
@@ -594,7 +621,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     const slots = [{ plane: FRONT, honour: true, get x() { return r.x + 40 * r.depth; } }];
     for (let i = 1; i <= MAX_ANIMALS; i++) slots.push({ plane: FRONT, get x() { return r.x - i * gap; } });
     gathering = { x: null, moving: true, way: 1, slots, honour: r.honour || [] };
-    for (const a of animals) if (["walk", "graze", "nap", "look", "stand", "shiver", "shake", "swelter", "creep"].includes(a.state)) decide(a);
+    for (const a of animals) if (["walk", "graze", "nap", "look", "stand", "shiver", "shake", "swelter", "creep", "nuzzle", "pair", "seek"].includes(a.state)) decide(a);
   }
 
   // The nearest free place: on its own field if there is one, else any.
@@ -677,9 +704,201 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
   }
 
+  // ---- Valentine's Day --------------------------------------------------------
+
+  let love = false;
+  const met = new Map(); // "id-id" → when that pair may nuzzle again (ms)
+  const pairOf = (a, b) => (a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`);
+  const PAIR_WAIT = 120_000; // the same two, again
+  const OWN_WAIT = 20_000; // the same one, with anybody
+
+  // A heart that floats up from (x, y) and fades; `big` for sweethearts.
+  // held: one that stays where it is (with nothing moving).
+  function heart(x, y, { big = false, held = false } = {}) {
+    const el = document.createElement("div");
+    el.className = `love${big ? " big" : ""}${held ? " held" : ""}`;
+    el.innerHTML = `<svg viewBox="0 0 20 18" aria-hidden="true"><path d="M10 17.2 C2.6 12.2 0 8.6 0 5.2 C0 2.2 2.4 0 5.2 0 C7.3 0 8.9 1.2 10 3 C11.1 1.2 12.7 0 14.8 0 C17.6 0 20 2.2 20 5.2 C20 8.6 17.4 12.2 10 17.2 Z"/><path d="M4.2 4.4 q1 -1.8 3 -1.6" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity="0.6"/></svg>`;
+    el.style.left = `${x.toFixed(0)}px`;
+    el.style.top = `${y.toFixed(0)}px`;
+    el.style.zIndex = TOP + 1;
+    layer.append(el);
+    if (!held) setTimeout(() => el.remove(), 2600);
+    return el;
+  }
+  // Over the middle of the two, a little above their heads.
+  const between = (a, b) => [(a.x + b.x) / 2, Math.min(a.y - 46 * a.scale, b.y - 46 * b.scale)];
+
+  // Both on the same box, or both on the same field.
+  const together = (a, b) => (a.perch ? a.perch === b.perch : !b.perch && a.onGround && b.onGround && a.plane === b.plane);
+
+  // Nose to nose: they face each other, close in, lean in, and a heart goes up.
+  function nuzzle(a, b, sweet) {
+    const way = Math.sign(b.x - a.x) || 1;
+    const gap = 28 * (a.scale + b.scale); // cheek to cheek
+    const mid = clamp((a.x + b.x) / 2, gap, innerWidth - gap);
+    const now = performance.now();
+    for (const [x, dir, to] of [[a, way, mid - (way * gap) / 2], [b, -way, mid + (way * gap) / 2]]) {
+      face(x, dir);
+      x.nuzzleTo = to;
+      x.loveAt = now + OWN_WAIT;
+      setState(x, "nuzzle", sweet ? 2.8 : 2.2);
+    }
+    a.with = b;
+    b.with = a;
+    met.set(pairOf(a, b), now + PAIR_WAIT);
+    setTimeout(() => {
+      if (a.state !== "nuzzle" || b.state !== "nuzzle") return;
+      const [x, y] = between(a, b);
+      heart(x, y, { big: sweet });
+    }, 450);
+  }
+
+  // Done nuzzling: sweethearts on a field go off together; the rest turn
+  // and go on their way.
+  function afterNuzzle(a) {
+    const b = a.with;
+    a.with = null;
+    const both = b?.with === a && b.state === "nuzzle";
+    if (both && love && a.sweet === b && !a.perch && !b.perch) {
+      const way = (a.x + b.x) / 2 < innerWidth / 2 ? 1 : -1; // the way there is more room
+      const [lead, follow] = (b.x - a.x) * way > 0 ? [b, a] : [a, b];
+      const seconds = rand(7, 11);
+      for (const x of [lead, follow]) {
+        face(x, way);
+        setState(x, "pair", seconds);
+      }
+      lead.with = follow;
+      follow.with = lead;
+      lead.leads = true;
+      follow.leads = false;
+      lead.nextHeart = lead.clock + rand(2, 3.5);
+      return;
+    }
+    if (both) {
+      b.with = null;
+      face(b, -b.dir);
+      setState(b, "walk", rand(2, 5));
+    }
+    face(a, -a.dir);
+    setState(a, "walk", rand(2, 5));
+  }
+
+  function endPair(a) {
+    for (const x of [a, a.with]) {
+      if (!x || x.state !== "pair") continue;
+      x.with = null;
+      x.landed = x.clock;
+      setState(x, "walk", rand(2, 5));
+    }
+  }
+
+  // Two meet when one walks up to the other (and neither is walking away).
+  function meetings() {
+    if (!love || still || gathering || hunting()) return;
+    const now = performance.now();
+    const free = animals.filter((a) => (a.loveAt ?? 0) <= now && a.grown >= 1 && ["walk", "seek", "look", "graze"].includes(a.state));
+    for (let i = 0; i < free.length; i++) {
+      for (let j = i + 1; j < free.length; j++) {
+        const [a, b] = [free[i], free[j]];
+        if (a.state === "nuzzle" || b.state === "nuzzle" || !together(a, b)) continue;
+        const dx = b.x - a.x;
+        if (Math.abs(dx) > 31 * (a.scale + b.scale)) continue;
+        const way = Math.sign(dx) || 1;
+        const going = (x) => x.state === "walk" || x.state === "seek";
+        const towards = (x, dir) => !going(x) || x.dir === dir;
+        if (!((going(a) && a.dir === way) || (going(b) && b.dir === -way)) || !towards(a, way) || !towards(b, -way)) continue;
+        const sweet = a.sweet === b;
+        if (!sweet && (met.get(pairOf(a, b)) ?? 0) > now) continue;
+        // Not every time: now and then they just pass.
+        if (!sweet && Math.random() > 0.7) {
+          met.set(pairOf(a, b), now + 30_000);
+          continue;
+        }
+        nuzzle(a, b, sweet);
+      }
+    }
+  }
+
+  // About one pair of sweethearts for every four grown animals.
+  function matchmake() {
+    for (const a of animals) if (a.sweet && !animals.includes(a.sweet)) a.sweet = null;
+    const grown = animals.filter((a) => a.grown >= 1 && !["flee", "leave", "creep"].includes(a.state));
+    let pairs = grown.filter((a) => a.sweet).length / 2;
+    const single = grown.filter((a) => !a.sweet).sort(() => Math.random() - 0.5);
+    while (pairs < Math.round(grown.length / 4) && single.length >= 2) {
+      const a = single.pop();
+      const b = single.pop();
+      a.sweet = b;
+      b.sweet = a;
+      pairs++;
+    }
+  }
+
+  // A sweetheart goes looking for the other: true if it set off.
+  function seek(a) {
+    const b = a.sweet;
+    if (!love || !b || !animals.includes(b) || a.perch || !a.onGround || b.perch || !b.onGround || hunting()) return false;
+    if ((a.loveAt ?? 0) > performance.now() || ["fall", "held", "flee", "leave", "nuzzle", "pair", "hurry", "watch", "creep"].includes(b.state)) return false;
+    if (b.plane !== a.plane) {
+      // Over to the next field towards it.
+      const to = a.plane + Math.sign(b.plane - a.plane);
+      const rise = gy(a) - planes[to].y(a.x);
+      a.plane = to;
+      a.vy = rise > 0 ? -Math.sqrt(2 * GRAVITY * (rise + 26)) : -rand(220, 300);
+      a.vx = (Math.sign(b.x - a.x) || a.dir) * a.species.speed * a.depth;
+      a.onGround = false;
+      setState(a, "fall");
+      return true;
+    }
+    if (Math.abs(b.x - a.x) < 31 * (a.scale + b.scale)) return false;
+    setState(a, "seek", 14);
+    return true;
+  }
+
+  // Valentine's Day, or not.
+  function setLove(on) {
+    if (on === love) return;
+    love = on;
+    if (!on) {
+      for (const a of animals) {
+        a.sweet = a.with = null;
+        if (["nuzzle", "pair", "seek"].includes(a.state)) setState(a, "walk", rand(1, 3));
+      }
+      layer.querySelectorAll(".love").forEach((el) => el.remove());
+    } else matchmake();
+    posePairs();
+  }
+
+  // With nothing moving, two pairs stand face to face under a heart.
+  function posePairs() {
+    if (!still) return;
+    layer.querySelectorAll(".love.held").forEach((el) => el.remove());
+    if (!love) {
+      for (const a of animals) if (a.state === "nuzzle") setState(a, "stand");
+      return;
+    }
+    const by = [...animals].sort((p, q) => p.x - q.x);
+    for (const [a, b] of [[by[0], by[1]], [by.at(-2), by.at(-1)]]) {
+      if (!a || !b || a === b) continue;
+      b.plane = a.plane;
+      const scale = (x) => x.species.scale * x.grown * planes[a.plane].scale;
+      const gap = 28 * (scale(a) + scale(b));
+      const mid = clamp((a.x + b.x) / 2, gap + 20, innerWidth - gap - 20);
+      a.x = mid - gap / 2;
+      b.x = mid + gap / 2;
+      face(a, 1);
+      face(b, -1);
+      setState(a, "nuzzle");
+      setState(b, "nuzzle");
+      const y = Math.min(gy(a) - 46 * scale(a), gy(b) - 46 * scale(b));
+      heart(mid, y, { big: true, held: true });
+    }
+  }
+
   function decide(a) {
     if (gatherTo(a)) return;
     if (minds(a)) return;
+    if (a.sweet && Math.random() < 0.3 && seek(a)) return;
     if (sleepy() && Math.random() < 0.4) return setState(a, "nap", rand(9, 22)); // it's night
     const roll = Math.random();
     if (roll < 0.24) return setState(a, "graze", rand(2.5, 6));
@@ -745,6 +964,9 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
 
     scare(a);
 
+    // Closing in, nose to nose.
+    if (a.state === "nuzzle" && a.nuzzleTo != null) a.x += clamp(a.nuzzleTo - a.x, -40 * dt, 40 * dt);
+
     // Standing on something: stay on it as it moves, fall if it goes away.
     if (a.perch) {
       const p = list.find((q) => q.el === a.perch);
@@ -805,6 +1027,54 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         if (a.clock >= a.until) setState(a, "look", rand(0.6, 1.3));
         return;
       }
+      if (a.state === "seek") {
+        const b = a.sweet;
+        if (!love || !b || !animals.includes(b) || b.plane !== a.plane || b.perch || !b.onGround) setState(a, "walk", rand(1, 3));
+        else {
+          const dx = b.x - a.x;
+          face(a, Math.sign(dx) || a.dir);
+          a.x += a.dir * Math.max(a.species.speed * 1.5, 30) * a.depth * dt;
+          // It sees the other coming, and waits.
+          if (Math.abs(dx) < 150 * a.depth && ["walk", "graze"].includes(b.state)) {
+            face(b, -a.dir);
+            setState(b, "look", 4.5);
+          }
+          if (Math.abs(dx) <= 31 * (a.scale + b.scale)) {
+            if (["look", "graze", "walk", "seek"].includes(b.state) && !hunting() && !gathering) nuzzle(a, b, true);
+            else setState(a, "walk", rand(1, 3));
+          }
+        }
+        a.y = gy(a);
+        if (a.state === "seek" && a.clock < a.until) return;
+      }
+      if (a.state === "pair") {
+        const b = a.with;
+        a.y = gy(a);
+        if (!b || b.with !== a || b.state !== "pair" || b.plane !== a.plane) {
+          a.with = null;
+          return setState(a, "walk", rand(1.5, 4));
+        }
+        const v = Math.min(a.species.speed, b.species.speed) * a.depth;
+        if (a.leads) {
+          a.x += a.dir * v * dt;
+          const half = (W * a.scale) / 2 + 30;
+          if (a.x < half || a.x > innerWidth - half) {
+            a.x = clamp(a.x, half, innerWidth - half);
+            face(a, -a.dir);
+          }
+          if (a.clock >= a.nextHeart) {
+            a.nextHeart = a.clock + rand(2.5, 4);
+            const [x, y] = between(a, b);
+            heart(x, y);
+          }
+        } else {
+          // Beside it, a little behind.
+          const dx = b.x - b.dir * 24 * ((a.scale + b.scale) / 2) - a.x;
+          face(a, Math.abs(dx) > 3 ? Math.sign(dx) : b.dir);
+          a.x += Math.sign(dx) * Math.min(Math.abs(dx), v * 1.7 * dt);
+        }
+        if (a.clock < a.until) return;
+      }
       if (a.state === "hurry") {
         const dx = a.slot && gathering ? a.slot.x - a.x : 0;
         a.x += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(a.species.speed * 2.2, 48) * a.depth * dt);
@@ -839,6 +1109,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
 
     if (a.clock >= a.until) {
+      if (a.state === "nuzzle") return afterNuzzle(a);
+      if (a.state === "pair") return endPair(a);
       if (a.state === "land") return gathering ? decide(a) : setState(a, "walk", rand(1.5, 5));
       if (a.creepTo != null) return setState(a, "creep", rand(0.9, 1.8));
       decide(a);
@@ -937,6 +1209,17 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     return true;
   }
 
+  // Valentine's Day: he comes out with a red flower, down to the nearest
+  // field and along it to `at` (by the scarecrow), holds it out to the right
+  // and says `words`, and a heart pops up. Then back in, or (chaseAfter)
+  // after the animals. given(): once the scarecrow has the flower.
+  function court(door, { at, words = "be mine?", chaseAfter = false, given }) {
+    if (!comeOut(door, chaseAfter ? "court-chase" : "court", words, at)) return false;
+    rancher.el.classList.add("courting");
+    rancher.given = given;
+    return true;
+  }
+
   // One of a kind drops in, if there is room.
   const bring = (kind) => (animals.length < MAX_ANIMALS ? spawn(kind, { y: -70 }) : null);
 
@@ -986,6 +1269,11 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       onPath(clamp(1 - (r.until - r.clock) / 1.5, 0, 1));
       if (r.clock >= r.until && r.plan === "chase") rancherState("chase");
       else if (r.clock >= r.until && r.plan === "lead") cross(FRONT, "lead");
+      else if (r.clock >= r.until && r.act === "court") {
+        r.walkTo = clamp(r.spot, 40, innerWidth - 40);
+        r.then = "offer";
+        cross(FRONT, "stroll");
+      }
       else if (r.clock >= r.until && r.plan === "attend") {
         // Down to the nearest field, and along it to his place.
         r.walkTo = clamp(r.spot, 40, innerWidth - 40);
@@ -1001,7 +1289,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       const dir = Math.sign(r.walkTo - r.x) || 1;
       r.dir = dir;
       r.el.dataset.dir = dir > 0 ? "right" : "left";
-      r.x += dir * RANCHER.speed * (r.then === "wait" ? 0.7 : 0.45) * r.depth * dt;
+      r.x += dir * RANCHER.speed * (r.then === "wait" || r.then === "offer" ? 0.7 : 0.45) * r.depth * dt;
       r.y = planes[r.plane].y(r.x);
       if ((r.walkTo - r.x) * dir <= 0) {
         r.x = r.walkTo;
@@ -1010,6 +1298,12 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
           rancherSay(r.words);
           if (r.then === "toot") startle(0.25);
           r.pops = r.then === "crackers" ? [0.5, 1.6, 2.7] : [];
+        } else if (r.then === "offer") {
+          r.dir = 1;
+          r.el.dataset.dir = "right";
+          rancherState("offer", 3.6);
+          rancherSay(r.words);
+          setTimeout(() => rancher === r && r.state === "offer" && heart(r.x + 34 * r.scale, r.y - 86 * r.scale, { big: true }), 700);
         } else if (r.then === "wait") {
           r.dir = Math.sign((r.facing ?? r.x) - r.x) || 1;
           r.el.dataset.dir = r.dir > 0 ? "right" : "left";
@@ -1037,7 +1331,12 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         disperse();
         cross(0, "back");
       }
-    } else if (r.state === "toot" || r.state === "read" || r.state === "crackers") {
+    } else if (r.state === "toot" || r.state === "read" || r.state === "crackers" || r.state === "offer") {
+      if (r.state === "offer" && r.clock >= r.until) {
+        // The scarecrow keeps the flower.
+        r.el.classList.remove("courting");
+        r.given?.();
+      }
       // The firecrackers go off one after another, and every few the animals jump.
       while (r.pops?.length && r.until - r.clock <= 3.8 - r.pops[0]) {
         r.pops.shift();
@@ -1110,7 +1409,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
     // He comes out of the barn's door, so in front of the barn; after that he
     // is on a field like the rest. With his horn he stays in front of it.
-    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
+    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
@@ -1176,6 +1475,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       }
     }
     if (rancher) stepRancher(dt);
+    if (love && !still) {
+      if (frame % 4 === 0) meetings();
+      if (frame % 300 === 0) matchmake();
+    }
     requestAnimationFrame(tick);
   }
 
@@ -1201,6 +1504,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     chase,
     celebrate,
     lead,
+    court,
     bring,
     attend,
     knock,
@@ -1213,6 +1517,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     },
     startle,
     lookUp,
+    setLove,
+    heart,
     get rancher() {
       return rancher;
     },

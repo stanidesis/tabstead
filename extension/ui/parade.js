@@ -1,7 +1,7 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
-import { emergence, groundhogDay, holidayChoice, holidayShift, lunarNewYear, newYear, sawShadow } from "../lib/holidays.js";
+import { emergence, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, sawShadow, valentinesDay } from "../lib/holidays.js";
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
 // Steps from one end to the other. The title bar gives a title about 400 points
@@ -89,11 +89,14 @@ export function startParade() {
   load();
   chrome.storage.onChanged.addListener((changes) => (changes.cfg || changes.weather) && load());
   const holidayNow = () => shift && new Date(Date.now() + shift.page + shift.holiday);
-  // 🎉 on New Year's; on Groundhog Day, once the forecast is out, what it is.
+  // 🎉 on New Year's, 🧧 at Lunar New Year, 💕 on Valentine's Day; on
+  // Groundhog Day, once the forecast is out, what it is.
   const trail = () => {
     const at = holidayNow();
     if (newYear(at, timeZone)) return "🎉";
-    if (lunarNewYear(at, timeZone)) return "🧧";
+    const lny = lunarNewYear(at, timeZone);
+    if (valentinesDay(at, timeZone) && !lunarMainDay(lny)) return "💕";
+    if (lny) return "🧧";
     const gd = groundhogDay(at, timeZone);
     if (!gd) return null;
     const out = emergence(gd.year, timeZone, air.place);
