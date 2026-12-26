@@ -1,7 +1,7 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
-import { emergence, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, foolsDay, newYear, patricksDay, presidentsDay, sawShadow, valentinesDay } from "../lib/holidays.js";
+import { easterDay, emergence, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, foolsDay, newYear, patricksDay, presidentsDay, sawShadow, valentinesDay } from "../lib/holidays.js";
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
 // These are seen from the side and face left, so that going right they walk
@@ -80,6 +80,16 @@ export function createParade(random = Math.random, { trail = () => null, lead = 
   };
 }
 
+// Whether an egg has been found on a new tab this Easter (see easter.js).
+function hatched(year) {
+  try {
+    const kept = JSON.parse(localStorage.getItem("tabstead.easter"));
+    return kept?.year === year && kept.found.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function startParade() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const name = document.title;
@@ -97,7 +107,8 @@ export function startParade() {
   chrome.storage.onChanged.addListener((changes) => (changes.cfg || changes.weather) && load());
   const holidayNow = () => shift && new Date(Date.now() + shift.page + shift.holiday);
   // 🎉 on New Year's, 🧧 at Lunar New Year, 💕 on Valentine's Day, 🎩 on
-  // Presidents' Day, 🍀 on St. Patrick's Day; on Groundhog Day, once the forecast is out, what it is.
+  // Presidents' Day, 🍀 on St. Patrick's Day, an egg at Easter (a chick
+  // once one has been found); on Groundhog Day, once the forecast is out, what it is.
   const trail = () => {
     const at = holidayNow();
     if (newYear(at, timeZone)) return "🎉";
@@ -106,6 +117,8 @@ export function startParade() {
     if (presidentsDay(at, timeZone) && !lunarMainDay(lny)) return "🎩";
     if (lny) return "🧧";
     if (patricksDay(at, timeZone)) return "🍀";
+    const easter = easterDay(at, timeZone);
+    if (easter?.part === "day") return hatched(easter.year) ? "🐣" : "🥚";
     const gd = groundhogDay(at, timeZone);
     if (!gd) return null;
     const out = emergence(gd.year, timeZone, air.place);

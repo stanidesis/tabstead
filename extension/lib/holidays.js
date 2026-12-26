@@ -176,6 +176,51 @@ export function wrongThings(year, hidden = []) {
   return order.filter((key) => key !== pond[1]).slice(0, 5);
 }
 
+// Easter: all of the Sunday, and the Saturday before, when the rabbit comes.
+//   part: "eve" or "day". `month`, `day`: the Sunday's. `seconds` since midnight.
+export function easterDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  const { month, day } = easter(t.year);
+  const eve = plusDays([month, day], -1, t.year);
+  const part = t.month === month && t.day === day ? "day" : t.month === eve[0] && t.day === eve[1] ? "eve" : null;
+  if (!part) return null;
+  return { part, year: t.year, month, day, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+
+// The egg roll is at the time that reads like the date: 3:28 pm on March
+// 28th. On April 1st that would be the April Fools' visitors, so it is at noon.
+export function rollAt(year) {
+  const { month, day } = easter(year);
+  return month === 4 && day === 1 ? 12 * 3600 : (12 + month) * 3600 + day * 60;
+}
+
+// On the Saturday the rabbit comes as the sun gets low (epoch ms), and again
+// every ten minutes, hiding three eggs each time.
+export const EGGS = 12;
+export const RABBIT_VISITS = 4;
+export const RABBIT_EVERY = 10 * 60_000;
+export function rabbitComes(year, timeZone, place = placeFor(timeZone)) {
+  const { month, day } = easter(year);
+  const [m, d] = plusDays([month, day], -1, year);
+  return sunLow(year, m, d, timeZone, place, 3);
+}
+
+// Where eggs can be hidden (eggSpots() in ui/newtab.js), and the dozen places
+// for a year, in the order they are hidden. `hidden`: those there is no seeing
+// on this page, whose turn goes to others.
+export const EGG_PLACES = ["roof", "tree", "bush", "far-grass", "hay-top", "hay-side", "rock", "mid-rock", "fence", "tulips", "far-tulips", "pond", "mid-grass", "mushrooms", "scarecrow", "near-rock", "corner-grass", "near-grass", "furrow", "far-furrow"];
+export function eggPlaces(year, hidden = []) {
+  return shuffled(EGG_PLACES, year * 7937 + 12).filter((key) => !hidden.includes(key)).slice(0, EGGS);
+}
+
+// Which kind of animal wins the egg roll: another one each year, of those
+// there are on the farm. `species`: every kind there is.
+export function rollWinner(kinds, year, species) {
+  const order = species.map((_, i) => species[(year * 3 + i) % species.length]);
+  return order.find((kind) => kinds.includes(kind)) || null;
+}
+
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
 // Day and the Lantern Festival. On its other days Valentine's Day or
 // Presidents' Day, whose main day it is, wins the barn and the rancher.
@@ -251,9 +296,11 @@ export const PARADE_MINUTES = 10;
 
 // When the sun goes down past 1° below the horizon on a day (epoch ms): the
 // lanterns' hour. place: { lat, lon }.
-export function dusk(year, month, day, timeZone, place = placeFor(timeZone)) {
+export const dusk = (year, month, day, timeZone, place = placeFor(timeZone)) => sunLow(year, month, day, timeZone, place, -1);
+// … or down to another height above it (degrees).
+function sunLow(year, month, day, timeZone, place, altitude) {
   const from = instant(timeZone, year, month, day, 15, 0, 0);
-  for (let t = from; t < from + 7 * 3_600_000; t += 60_000) if (sunAt(new Date(t), place.lat, place.lon).altitude <= -1) return t;
+  for (let t = from; t < from + 7 * 3_600_000; t += 60_000) if (sunAt(new Date(t), place.lat, place.lon).altitude <= altitude) return t;
   return from + 3 * 3_600_000;
 }
 
@@ -266,7 +313,8 @@ export function dusk(year, month, day, timeZone, place = placeFor(timeZone)) {
 //   { on: true, show: "new-years-eve" }            that day, at the time it is now
 //   { on: true, show: "new-years-eve@23:59:45" }   that day, from that moment
 // Each one built is listed here, in calendar order from New Year's Eve, with
-// the moments worth jumping to: at(year, timeZone, place) is the time of day.
+// the moments worth jumping to: at(year, timeZone, place) is the time of day,
+// `days` how many days from the date, if it isn't on it.
 // about: what to expect, for Settings.
 export const HOLIDAYS = [
   {
@@ -372,6 +420,27 @@ export const HOLIDAYS = [
     date: () => [4, 1],
     moments: [{ key: "visitors", name: "the visitors", about: "A few seconds to 4:01: something comes down out of the sky over the field, the animals gather round, and a cow goes up in its beam. Look closely at how it stays up.", at: () => [16, 0, 52] }],
   },
+  {
+    id: "easter",
+    name: "Easter",
+    about: "Bunny ears and flowered bonnets on the animals, daffodils in the grass, and a dozen painted eggs hidden round the farm, in other places each year. Click one and a chick hatches and follows an animal about; find them all and their mother comes for them. Double-click the barn for the rancher's idea of a rabbit.",
+    date: (year) => [easter(year).month, easter(year).day],
+    moments: [
+      {
+        key: "rabbit",
+        name: "the rabbit",
+        about: "Saturday evening, a few seconds before the rabbit comes with its basket and hides the first three eggs, hoping nobody looks.",
+        days: -1,
+        at: (year, timeZone, place) => clockAt(rabbitComes(year, timeZone, place) - 8000, timeZone),
+      },
+      {
+        key: "roll",
+        name: "the egg roll",
+        about: "Half a minute before the race: the animals line up on the far hill, the rancher waves his flag, and they roll their eggs down to the nearest field with their noses. The winner gets a rosette.",
+        at: (year) => [Math.floor((rollAt(year) - 30) / 3600), Math.floor((rollAt(year) - 30) / 60) % 60, 30],
+      },
+    ],
+  },
 ];
 
 // Before the groundhog comes out, the animals gather round its burrow.
@@ -423,6 +492,7 @@ export function holidayShift(choice, date, timeZone, place) {
   if (month < t.month || (month === t.month && day < t.day)) [month, day] = holiday.date(++year) || [0, 0];
   if (!month) return { page: 0, holiday: 0 }; // past the end of its table
   const moment = key && holiday.moments?.find((m) => m.key === key);
+  if (moment?.days) [month, day] = plusDays([month, day], moment.days, year);
   const at = !!moment;
   const [hour, minute, second = 0] = moment ? moment.at(year, timeZone, place) : [t.hour, t.minute, t.second];
   const shift = instant(timeZone, year, month, day, hour, minute, second) + (at ? 0 : date.getTime() % 1000) - date.getTime();

@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { dusk, easter, emergence, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, patricksDay, presidentsDay, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
+import { dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, patricksDay, presidentsDay, rabbitComes, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -695,6 +695,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "presidents-day", "presidents-day@noon",
     "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
     "st-patricks-day", "st-patricks-day@dance", "april-fools-day", "april-fools-day@visitors",
+    "easter", "easter@rabbit", "easter@roll",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -823,6 +824,52 @@ test("April Fools' Day: all of April 1st, voices swapped and five things wrong, 
   }
   assert.deepEqual(wrongThings(2027).sort(), ["carrots", "doughnut", "duck", "scarecrow", "shades"]);
   assert.equal(wrongThings(2027, WRONG_THINGS.filter((k) => k !== "shades")).length, 1, "or there are fewer");
+});
+
+test("Easter: the rabbit on the Saturday evening, a dozen eggs in other places every year, and an egg roll at the date's own time", () => {
+  const tz = "America/Denver";
+  const at = (iso, zone = tz) => easterDay(new Date(iso), zone);
+  assert.equal(at("2027-03-26T23:59:59-06:00"), null);
+  assert.equal(at("2027-03-27T00:00:00-06:00").part, "eve");
+  assert.deepEqual(at("2027-03-28T15:28:00-06:00"), { part: "day", year: 2027, month: 3, day: 28, hour: 15, seconds: rollAt(2027) });
+  assert.equal(at("2027-03-29T00:00:00-06:00"), null);
+  assert.equal(at("2029-03-31T12:00:00-06:00").part, "eve", "the day before, in another month");
+  assert.equal(at("2029-04-01T12:00:00-06:00").part, "day");
+  assert.equal(easterDay(null, tz), null, "holidays off");
+
+  // The rabbit comes as the sun gets low, wherever you are.
+  for (const zone of ["America/Denver", "Europe/London", "Australia/Sydney", "Europe/Helsinki"]) {
+    const comes = easterDay(new Date(rabbitComes(2027, zone)), zone);
+    assert.equal(comes.part, "eve", zone);
+    assert.ok(comes.hour >= 16 && comes.hour < 21, `${zone}: ${comes.hour}`);
+  }
+
+  // The moments: the Saturday, just before it comes, and the Sunday, before the race.
+  const june = new Date("2026-06-10T15:00:00Z");
+  const page = (show) => new Date(june.getTime() + holidayShift({ on: true, show }, june, tz).page);
+  assert.equal(page("easter@rabbit").getTime(), rabbitComes(2027, tz) - 8000);
+  assert.deepEqual([easterDay(page("easter@roll"), tz).part, easterDay(page("easter@roll"), tz).seconds], ["day", rollAt(2027) - 30]);
+
+  const kinds = ["sheep", "cow", "bull", "horse", "dog", "pig", "goat"];
+  for (let year = 2027; year < 2126; year++) {
+    const { month, day } = easter(year);
+    assert.equal(rollAt(year), month === 4 && day === 1 ? 12 * 3600 : (12 + month) * 3600 + day * 60, `${year}: clear of the visitors`);
+
+    const dozen = eggPlaces(year);
+    assert.equal(new Set(dozen).size, 12);
+    assert.ok(dozen.every((k) => EGG_PLACES.includes(k)));
+    assert.notDeepEqual([...dozen].sort(), eggPlaces(year + 1).sort(), `${year}: others the next`);
+    // What there is no seeing gives its turn to somewhere else.
+    const seen = eggPlaces(year, ["roof", "tree", "pond"]);
+    assert.equal(seen.length, 12);
+    assert.ok(!seen.some((k) => ["roof", "tree", "pond"].includes(k)));
+
+    const winner = rollWinner(kinds, year, kinds);
+    assert.notEqual(winner, rollWinner(kinds, year + 1, kinds), `${year}: another the next`);
+    assert.ok(["cow", "dog"].includes(rollWinner(["dog", "cow"], year, kinds)), "one that is there");
+  }
+  assert.equal(eggPlaces(2027, EGG_PLACES.slice(3)).length, 3, "or there are fewer");
+  assert.equal(rollWinner([], 2027, kinds), null);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

@@ -182,7 +182,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day and April Fools' Day.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day and Easter.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -213,6 +213,10 @@ On **St. Patrick's Day** the animals wear green, all but one who forgot. The oth
 On **April Fools' Day** every animal has a straw hat, a big fake moustache and somebody else's voice, and five things on the farm aren't as they should be: the duck floats upside down, say, or a bale of hay is a doughnut. They are different ones each year; click one to put it right. Double-click the barn and it's the rancher who gets chased. At 4:01 pm (4/1) there are visitors. The jokes stay on the farm: search, your cards and the weather always work as usual.
 
 <img src="docs/screenshots/fools.gif" alt="April Fools' Day: a cardboard flying saucer hovers over the field and lifts a cow in its beam while animals in straw hats and fake moustaches stare, then the rancher pops up on the barn roof holding it on a fishing rod" width="900" />
+
+At **Easter** a rabbit comes on the Saturday evening as the sun gets low and hides painted eggs about the farm, freezing with one behind its back when an animal looks round. On the Sunday the animals wear bunny ears and flowered bonnets, daffodils are out, and there are a dozen eggs to find, in other places each year. Click one and a chick hatches and follows the nearest animal about; find all twelve and their mother comes out of the barn, counts them and marches them in. Double-click the barn for the rancher's idea of a rabbit. At a time that reads like the date (3:28 pm on March 28th) the animals line up on the far hill and roll eggs down to the front with their noses, and the winner gets a rosette.
+
+<img src="docs/screenshots/easter.gif" alt="Easter: animals in bunny ears and straw bonnets roll painted eggs down the hills with their noses while the rancher waves a chequered flag by the barn" width="900" />
 
 Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 

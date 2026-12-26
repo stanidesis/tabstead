@@ -261,6 +261,18 @@ function visit({ layer, farm, at, done }) {
   return { farm, end, get stage() { return stage; }, get up() { return up; } };
 }
 
+// How many so far, where one was found. For Easter's eggs too.
+export function tally(layer, x, y, words) {
+  const el = document.createElement("div");
+  el.className = "put-right";
+  el.textContent = words;
+  layer.append(el);
+  const half = el.offsetWidth / 2 + 6;
+  el.style.left = `${Math.max(half, Math.min(innerWidth - half, x)).toFixed(0)}px`;
+  el.style.top = `${y.toFixed(0)}px`;
+  setTimeout(() => el.remove(), 2200);
+}
+
 // ---- when ------------------------------------------------------------------------
 
 const KEPT = "tabstead.fools"; // { year, right: the things put right, done: all of them } so that the next new tab carries on
@@ -323,17 +335,6 @@ export function startFools({ now, timeZone, layer, farm, visitAt, hidden, redraw
     }
   }
 
-  // How many so far, where it was put right.
-  function count(x, y, words) {
-    const el = document.createElement("div");
-    el.className = "put-right";
-    el.textContent = words;
-    el.style.left = `${Math.max(34, Math.min(innerWidth - 34, x)).toFixed(0)}px`;
-    el.style.top = `${y.toFixed(0)}px`;
-    layer.append(el);
-    setTimeout(() => el.remove(), 2200);
-  }
-
   document.addEventListener("click", (e) => {
     const p = foolsDay(now(), timeZone);
     if (!p || e.target.closest("#bar, #panel, #weather, .card, footer, .animal, button, a, input")) return;
@@ -348,7 +349,7 @@ export function startFools({ now, timeZone, layer, farm, visitAt, hidden, redraw
     const done = !left().length;
     localStorage.setItem(KEPT, JSON.stringify({ year: p.year, right, done }));
     redraw();
-    count(e.clientX, e.clientY, done ? (all === 5 ? "all five!" : "all of them!") : `${all - left().length} of ${all}`);
+    tally(layer, e.clientX, e.clientY, done ? (all === 5 ? "all five!" : "all of them!") : `${all - left().length} of ${all}`);
     if (done) farm()?.cheer("you got us!");
   });
 

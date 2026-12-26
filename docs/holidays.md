@@ -52,7 +52,7 @@ decided. Each holiday gets its own design section before it is built.
 | Leap Day | Feb 29 | Skipped | Not being built (it was to be leapfrog) |
 | St. Patrick's Day | Mar 17 | The day; the dance at 3:17 pm | Clover, green wear, a pot of gold nobody gets, a step dance |
 | April Fools' Day | Apr 1 | The day; the visitors at 4:01 pm | Swapped voices, fake moustaches, five things wrong, the animals chase the rancher, a saucer on a string |
-| Easter | Computed | Saturday evening the rabbit arrives; eggs on Sunday | A rabbit hides eggs; clicked eggs hatch chicks |
+| Easter | Computed | Saturday evening the rabbit comes; the Sunday, with an egg roll in the afternoon | A rabbit hides a dozen eggs; clicked eggs hatch chicks, and their mother fetches them; bunny ears and bonnets |
 | Mother's Day | 2nd Sunday of May | The day | Animals followed by their young; flowers |
 | Memorial Day | Last Monday of May | The day | No characters. Poppies; the flag at half-staff until noon |
 | Father's Day | 3rd Sunday of Jun | The day | Animals followed by their young |
@@ -66,7 +66,8 @@ decided. Each holiday gets its own design section before it is built.
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
-second duck, a mountain, a rainbow, a flying saucer (cardboard).
+second duck, a mountain, a rainbow, a flying saucer (cardboard), a rabbit,
+chicks and a hen.
 
 ## New Year's Eve / Day (built)
 
@@ -364,6 +365,57 @@ the weather sign always work and tell the truth.
 - **Reduced motion.** The hats, moustaches and voices, and the five things,
   which can be put right; no visitors, and the rancher stays in.
 - **Hidden tabs** set nothing off.
-- **Easter** falls on April 1st in 2029, 2040 and 2108. To settle with
-  Easter: it has the barn and the rancher, and the voices and the five things
-  stay.
+- **Easter** falls on April 1st in 2029, 2040 and 2108: see there.
+
+## Easter (built)
+
+Code: `lib/holidays.js` (the dates, when the rabbit comes, where the eggs are,
+who wins), `ui/easter.js` (the eggs, the daffodils and the clock),
+`ui/rabbit.js`, `ui/chicks.js` (the chicks and their mother), and the ears and
+bonnets, the rabbit suit and the race in `ui/animals.js`.
+
+Rabbits and eggs, nothing religious. Eggs are only ever on the farm, never in
+the search box, on the cards or on the weather sign.
+
+- **Saturday evening: the rabbit.** When the sun is 3° up it hops in with a
+  basket and tosses three eggs into their places, and again every ten minutes,
+  four times in all. Before the second egg the nearest animal looks round
+  ("?") and it freezes with an egg behind its back ("♪") until that is over. A
+  page opened later has what it hid before. An egg clicked on the Saturday
+  only wobbles: "not till tomorrow!"
+- **Sunday: a dozen eggs**, painted anew and in other places every year, out
+  of twenty: the barn roof, the tree, on and behind the hay, the scarecrow's
+  hat, afloat on the pond… Those that would be under the cards or anything
+  else on the page are passed over for others. Click one and it cracks, and a
+  chick hops out ("peep!"), with a count ("3 of 12"); the shell stays. How far
+  you have got is kept for the day, and once all are found the next new tab
+  starts over.
+- **The chicks** follow the nearest animal in single file, no more than four
+  behind one if there is another, over the fields too, and wait while it is
+  up on a box or in your hand. On a new tab they are there again.
+- **All twelve found: their mother.** She bustles out of the barn ("cluck
+  cluck!"), counts them as they line up on the far field ("one… two…"), and
+  they march in behind her.
+- **What they wear.** About half have bunny ears on a headband, the rest a
+  straw bonnet with flowers, instead of a bow or flower of their own and a
+  woolly hat; scarves stay. Daffodils on all three fields, unless snow is
+  lying.
+- **Double-click the barn**: he comes out in a pink rabbit suit ("hop hop!").
+  The real rabbit pops up over the hill, looks at him ("…") and leaves. Then
+  he hops after the animals.
+- **The egg roll**, at the time that reads like the date: 3:28 pm on March
+  28th, 4:16 pm on April 16th. The animals line up on the far hill, an egg
+  each, the rancher comes out with a chequered flag, and they roll them with
+  their noses down over the fields to the nearest. Another kind wins each
+  year ("I won!") and wears a rosette until the page is closed. They can be in
+  front of the cards, so clicks go through them meanwhile.
+- **Open / Find title bar:** the animals trail 🥚, or 🐣 once you have found
+  one.
+- **Settings:** "Easter", "Easter: the rabbit", which jumps to a few seconds
+  before it first comes, and "Easter: the egg roll", half a minute before.
+- **Reduced motion.** The eggs can be found and the chicks stand by them; no
+  rabbit, hen or egg roll, and the rancher stays in.
+- **Hidden tabs** set nothing off; the eggs are hidden all the same.
+- **On April 1st** (2029, 2040, 2108) Easter has the rancher, the barn and the
+  hats, and April Fools' Day keeps the moustaches, the voices, the five things
+  and the visitors at 4:01. The egg roll is then at noon.

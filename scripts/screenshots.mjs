@@ -478,6 +478,19 @@ for (let i = 0; i < 140; i++) {
 }
 gif("fools", visit, 760);
 
+// Easter: the egg roll, a few seconds before the start until the winner is in.
+await farm("at=2027-03-28T15:27:33", 0);
+await page.waitForFunction(() => farm.animals.some((a) => a.state === "roll"), null, { timeout: 50_000 });
+const roll = [];
+for (let i = 0; i < 110; i++) {
+  const file = path.join(dir, `easter-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 0, y: 385, width: 1280, height: 400 } });
+  await sleep(Math.max(0, 100 - (Date.now() - at)));
+  roll.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("easter", roll, 900);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

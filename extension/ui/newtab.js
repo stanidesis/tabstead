@@ -7,8 +7,9 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { foolsDay, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
+import { easterDay, foolsDay, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
 import { clover, fourLeafAt, fourLeafClover, potOfGold, rainbow, startPatrick } from "./patrick.js";
+import { daffodils, eggInPlace, startEaster } from "./easter.js";
 import { carrots, doughnut, duckOver, googly, lolly, pencil, sharkFin, startFools, sunglasses, wrong } from "./fools.js";
 import { barnSale, bunting, clothAt, priceTag, rushmore, saleSign, startPresidents } from "./presidents.js";
 import { barnHearts, pondPair, scarecrowRose, startValentine } from "./valentine.js";
@@ -144,6 +145,7 @@ let groundhog = null; // Groundhog Day, see groundhog.js
 let valentine = null; // Valentine's Day, see valentine.js
 let patrick = null; // St. Patrick's Day, see patrick.js
 let fools = null; // April Fools' Day, see fools.js
+let easter = null; // Easter, see easter.js
 let carved = null; // Presidents' Day: { year, faces } once the faces on the mountain are settled
 // Where the groundhog's burrow is: on the front field, right of the middle.
 const burrowX = () => innerWidth * 0.6;
@@ -174,6 +176,7 @@ function drawScene() {
   const val = valentinesDay(holidayNow(), timeZone);
   const pd = presidentsDay(holidayNow(), timeZone);
   const pat = patricksDay(holidayNow(), timeZone);
+  const spring = easterDay(holidayNow(), timeZone)?.part === "day";
   const off = fools?.wrong ?? new Set(); // on April Fools' Day, what isn't as it should be
   // Both at once: Lunar New Year keeps the barn on its own days, else it is
   // Valentine's Day's or Presidents' Day's.
@@ -441,13 +444,22 @@ function drawScene() {
   const potOf = (field) => (gold && gold.spot.field === field ? potOfGold({ ...potOn, c, lit: sun.altitude < 0, pot: gold }) : "");
   const green = (hex, keep) => c(snowy(hex, 0.35), keep);
   const pondY = midY(w * 0.77) + Math.max(34 * u, (groundY(w * 0.77) - midY(w * 0.77)) * 0.5);
+  // … or at Easter, daffodils, unless they are under snow.
   const grown = (field) =>
-    !pat ? "" : clover({
+    !pat && (!spring || air?.snowLying) ? "" : (pat ? clover : daffodils)({
       field, w, u, c: green,
       top: [farY, midY, groundY][field],
       deep: [(x) => midY(x) - farY(x), (x) => groundY(x) - midY(x), fieldDepth][field],
-      skip: (x, y) => field === 1 && Math.hypot((x - w * 0.77) / (100 * u), (y - pondY) / (26 * u)) < 1,
+      skip: (x, y) => (field === 1 && Math.hypot((x - w * 0.77) / (100 * u), (y - pondY) / (26 * u)) < 1) || (spring && x > w - 185 && y > vh - 48), // the pond; daffodils, where the buttons are
     });
+
+  // Easter: the eggs, each behind or in front of what stands on its hill.
+  const eggAt = easter?.laid.length ? eggSpots() : {};
+  const eggs = (field, behind = false) =>
+    (easter?.laid ?? [])
+      .filter(({ key }) => eggAt[key]?.field === field && !!eggAt[key].behind === behind)
+      .map((laid) => eggInPlace(laid, eggAt[laid.key], c))
+      .join("");
 
   // Trees stand to the right of the workspace cards, where they can be seen.
   const clear = Math.min(w - 60 * u, (w + 880) / 2 + 40 * u);
@@ -469,19 +481,19 @@ function drawScene() {
   // the animals (see `props`), so that an animal on a hill walks behind it.
   const farGap = (w - 880) / 2 - (hx + 182 * kb); // between the barn and the workspace cards
   const standing = [
-    `${trees}
+    `${eggs(0, true)}${trees}
      ${room > 150 * u ? bush(clear + room * 0.56, farY, 0.62, "#8a2f55") : ""}
      ${barn}
      ${farGap > 64 * u ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
-     ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}`,
-    `${fence}${potOf(1)}
+     ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}${eggs(0)}`,
+    `${eggs(1, true)}${fence}${potOf(1)}
      ${off.has("doughnut") && underCard(w * 0.178, midY(w * 0.178) - 30 * u) ? treat(0.105, 0.74) : bale(0.105, 0.74, pd && priceTag(c, "$5", -6)) + (off.has("doughnut") ? treat(0.178, 0.7) : "")}${off.has("doughnut") ? "" : bale(0.172, 0.56, pd && priceTag(c, "$3", 5))}
      ${rock(w * 0.025, midY, 0.9)}${rock(w * 0.565, midY, 0.7)}
      ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}
-     ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}`,
-    `${potOf(2)}${off.has("scarecrow") ? wrong("scarecrow", scarecrow(w * 0.12, groundY, 0.95)) : scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
+     ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}${eggs(1)}`,
+    `${eggs(2, true)}${potOf(2)}${off.has("scarecrow") ? wrong("scarecrow", scarecrow(w * 0.12, groundY, 0.95)) : scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
      ${rock(w * 0.965, groundY, 1, off.has("rock"))}
-     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}`,
+     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}`,
   ];
 
   scene.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -501,7 +513,7 @@ function drawScene() {
     ${hill(midY, "#6aa83a", "#8cc152", "#dfe9f6")}
     ${grown(1)}
     ${standing[1]}
-    ${pond(w * 0.77, 0.9)}
+    ${pond(w * 0.77, 0.9)}${eggs(3)}
     ${flower(0.3, midY, 26, "#ffffff")}${flower(0.36, midY, 44, "#ffb7a8")}${flower(0.44, midY, 22, "#ffffff")}${flower(0.52, midY, 40, "#fff6cf")}${flower(0.08, midY, 36, "#ffb7a8")}${flower(0.57, midY, 20, "#ffb7a8")}
     ${tulip(0.215, midY, 40, "#e2522f")}${tulip(0.232, midY, 48, "#ffd35a")}${tulip(0.925, midY, 44, "#c86bd0")}${tulip(0.94, midY, 36, "#e2522f")}
     ${bow(2)}
@@ -512,7 +524,7 @@ function drawScene() {
     ${bar(0.1, 0.42, 30, -1.5)}${bar(0.52, 0.9, 26, 1)}${bar(0.24, 0.76, 54, 0)}
     ${mushroom(w * 0.055, groundY, 24, 1)}${mushroom(w * 0.07, groundY, 30, 0.7)}
     ${tulip(0.46, groundY, 24, "#ffb7a8")}${tulip(0.855, groundY, 26, "#ffd35a")}
-    ${pat ? grown(2) + fourLeafClover({ ...fourLeafAt(pat.year, { w, top: groundY }), u, c: green, found: patrick?.found === pat.year }) : ""}
+    ${pat ? grown(2) + fourLeafClover({ ...fourLeafAt(pat.year, { w, top: groundY }), u, c: green, found: patrick?.found === pat.year }) : grown(2)}
     ${fireflies}`);
   props.forEach((el, i) => {
     el.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -553,6 +565,52 @@ function wrongOutOfSight() {
     rock: [w * 0.965, groundY(w * 0.965) - 10 * u],
   };
   return Object.keys(at).filter((key) => at[key] && underCard(...at[key]));
+}
+
+// Where an egg can be hidden at Easter (EGG_PLACES in lib/holidays.js): its
+// foot, its size, which hill it is on (3: the pond), and whether it is behind
+// what stands there. null: there is no such place on this page.
+function eggSpots() {
+  const w = innerWidth;
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  const kb = 0.66 * u;
+  const [hx, hy] = [barnAt.left + 8 * kb, barnAt.top + 6 * kb];
+  const clear = Math.min(w - 60 * u, (w + 880) / 2 + 40 * u); // as the trees in drawScene()
+  const room = w - clear;
+  const wide = room > 150 * u;
+  const [treeX, treeK] = wide ? [clear + room * 0.3, 1.1 * u] : [w * 0.955, 0.85 * u];
+  const ground = [farY, midY, groundY];
+  const on = (field, x, dy = 0, more = {}) => ({ x, y: ground[field](x) + dy * u, k: u * [0.85, 1, 1.15][field], field, ...more });
+  const post = w * 0.6 + 44 * u * Math.floor((w * 0.36 * 0.9) / (44 * u)); // a post of the fence
+  const crow = w * (fools?.wrong.has("scarecrow") ? 0.12 : 0.895);
+  return {
+    roof: { x: hx + 60 * kb, y: hy + 1 * kb, k: 0.8 * u, field: 0 },
+    tree: { x: treeX - 12 * treeK, y: farY(treeX) + 4 * u - 78 * treeK, k: 0.85 * u, field: 0, tilt: -12 },
+    bush: wide ? on(0, clear + room * 0.56 - 27 * u, 3, { behind: true, tilt: -14 }) : null,
+    "far-grass": on(0, w * 0.975, 5, { tilt: 10 }),
+    "hay-top": on(1, w * 0.105 - 3 * u, 8.5 - 84 * 0.74),
+    "hay-side": on(1, w * 0.172 + 34 * u, 4, { behind: true, tilt: 16 }),
+    rock: on(1, w * 0.025 + 23 * u, 4, { behind: true, tilt: 14 }),
+    "mid-rock": on(1, w * 0.565 - 18 * u, 4, { behind: true, tilt: -14 }),
+    fence: on(1, post, -25),
+    tulips: on(1, w * 0.2235, 47, { tilt: -8 }),
+    "far-tulips": on(1, w * 0.9325, 43, { tilt: 8 }),
+    pond: { x: w * 0.77 + 14 * u, y: midY(w * 0.77) + Math.max(34 * u, (groundY(w * 0.77) - midY(w * 0.77)) * 0.5) + 6 * u, k: 0.95 * u, field: 3, tilt: 12 },
+    "mid-grass": on(1, w * 0.05 + 11 * u, 6, { tilt: 12 }),
+    mushrooms: on(2, w * 0.0625, 31, { tilt: -6 }),
+    scarecrow: on(2, crow, 4 - 106 * 0.95, { tilt: 6 }),
+    "near-rock": on(2, Math.min(w - 12, w * 0.965 + 25 * u), 4, { behind: true, tilt: 16 }),
+    "corner-grass": on(2, w * 0.035 + 11 * u, 6, { tilt: 14 }),
+    "near-grass": on(2, w * 0.935 - 13 * u, 6, { tilt: -12 }),
+    furrow: { ...on(2, w * 0.3), y: groundY(w * 0.3) + 34 },
+    "far-furrow": { ...on(2, w * 0.68), y: groundY(w * 0.68) + 30 },
+  };
+}
+function eggsOutOfSight() {
+  const foot = document.querySelector("footer").getBoundingClientRect();
+  return Object.entries(eggSpots())
+    .filter(([, at]) => !at || underPage(at.x, at.y - 9 * at.k, 9 * at.k) || (at.x > foot.left - 14 && at.x < foot.right + 14 && at.y > foot.top - 2 && at.y - 18 * at.k < foot.bottom))
+    .map(([key]) => key);
 }
 
 // ---- the weather ---------------------------------------------------------------
@@ -866,7 +924,8 @@ function setAnimals() {
 // he reads out the forecast in his top hat; at Lunar New Year he sets off
 // firecrackers; on Valentine's Day he takes the scarecrow a flower; on
 // Presidents' Day he salutes the mountain in his stovepipe hat; on St.
-// Patrick's Day he goes for the pot of gold; on April Fools' Day they go for him.
+// Patrick's Day he goes for the pot of gold; on April Fools' Day they go for
+// him; at Easter he is a rabbit.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
@@ -874,7 +933,9 @@ document.addEventListener("dblclick", (e) => {
   const ny = newYear(holidayNow(), timeZone);
   const lny = lunarNewYear(holidayNow(), timeZone);
   const pd = presidentsDay(holidayNow(), timeZone);
-  if (foolsDay(holidayNow(), timeZone)) farm.turnTables(barnAt.door);
+  if (easterDay(holidayNow(), timeZone)?.part === "day") {
+    farm.celebrate(barnAt.door, { chaseAfter: true, act: "bunny", hat: "bunny", words: "hop hop!", at: hornSpot() });
+  } else if (foolsDay(holidayNow(), timeZone)) farm.turnTables(barnAt.door);
   else if (patricksDay(holidayNow(), timeZone)) patrick?.seekGold(barnAt.door);
   else if (valentinesDay(holidayNow(), timeZone) && !lunarMainDay(lny)) {
     farm.court(barnAt.door, { chaseAfter: true, at: scarecrowSpot(), given: () => valentine?.given() });
@@ -977,6 +1038,24 @@ patrick = startPatrick({
     });
   },
   lucky: (year) => fourLeafAt(year, { w: innerWidth, top: groundY }),
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+easter = startEaster({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door, spot: hornSpot() },
+  place: () => sky.place,
+  grounds: [
+    { y: farY, scale: 0.78 },
+    { y: midY, scale: 0.96 },
+    { y: groundY, scale: 1.15 },
+  ],
+  spots: eggSpots,
+  hidden: eggsOutOfSight,
+  busy: () => !!fools?.visiting,
   redraw: () => drawScene(),
   still: stillPage,
 });

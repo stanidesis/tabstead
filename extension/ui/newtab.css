@@ -1544,6 +1544,256 @@ footer button:hover {
   }
 }
 
+/* Easter: bunny ears and bonnets (instead of a woolly hat, a bow or a flower),
+   the eggs, the egg roll, the rancher as a rabbit, the rabbit itself, the
+   chicks and their mother */
+.animal .easter,
+.animal .rosette,
+.animal .rolled-egg,
+.rancher .suit,
+.rancher .flag {
+  display: none;
+}
+.easter-time .easter,
+.easter-time .champ .rosette,
+.easter-time .animal[data-state="roll"] .rolled-egg,
+.egg-rolling .animal[data-state="watch"] .rolled-egg,
+.rancher.in-suit .suit,
+.rancher.flagging .flag {
+  display: inline;
+}
+.easter-time .woolhat,
+.easter-time .on-head,
+.easter-time .fools-hat,
+.rancher.in-suit .strawhat {
+  display: none;
+}
+/* the line-up can be over the workspace cards: clicks go through it */
+.egg-rolling .animal:is([data-state="watch"], [data-state="roll"]) {
+  pointer-events: none;
+}
+.animal[data-state="roll"] .l1 {
+  animation: step 0.24s ease-in-out infinite;
+}
+.animal[data-state="roll"] .l2 {
+  animation: step 0.24s ease-in-out infinite reverse;
+}
+.animal[data-state="roll"] .whole {
+  animation: bob 0.24s ease-in-out infinite;
+}
+.animal[data-state="roll"] .head {
+  animation: nudge 0.5s ease-in-out infinite alternate;
+}
+.animal[data-state="roll"] .turning {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: turning 0.75s linear infinite;
+}
+@keyframes nudge {
+  from { transform: rotate(24deg) translateY(3px); }
+  to { transform: rotate(33deg) translate(2px, 4px); }
+}
+@keyframes turning {
+  to { transform: rotate(360deg); }
+}
+.rancher.flagging .arm.front {
+  transform: rotate(14deg);
+}
+.rancher[data-state="flag"] .arm.front {
+  animation: shake 0.28s ease-in-out infinite alternate;
+}
+.rancher .flying {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: flying 0.5s ease-in-out infinite alternate;
+}
+@keyframes flying {
+  from { transform: skewY(-7deg) scaleX(0.94); }
+  to { transform: skewY(8deg); }
+}
+.rancher[data-state="bunny"] .whole {
+  animation: boing 0.72s ease-in-out infinite;
+}
+.rancher[data-state="bunny"] .arm {
+  transform: rotate(40deg);
+}
+.rancher[data-state="bunny"] .arm.back {
+  transform: rotate(-70deg);
+}
+.rancher[data-state="bunny"] .brow,
+.rancher[data-state="marks"] .brow,
+.rancher[data-state="flag"] .brow {
+  opacity: 0;
+}
+@keyframes boing {
+  0%, 100% { transform: scale(1.05, 0.93); }
+  45% { transform: translateY(-13px) scale(0.98, 1.03); }
+}
+
+.egg {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.egg.nudged {
+  animation: egg-wobble 0.22s ease-in-out 3;
+}
+.egg.cracking {
+  animation: egg-wobble 0.2s ease-in-out 5;
+}
+.crack {
+  stroke-dasharray: 40;
+  animation: egg-crack 0.6s ease-in forwards;
+}
+@keyframes egg-wobble {
+  25% { transform: rotate(-13deg); }
+  75% { transform: rotate(13deg); }
+}
+@keyframes egg-crack {
+  from { stroke-dashoffset: 40; }
+  to { stroke-dashoffset: 0; }
+}
+.tossed-egg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.critter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.critter svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1.5px rgba(28, 14, 36, 0.28));
+}
+.critter[data-dir="left"] svg {
+  transform: scaleX(-1);
+}
+.critter :is(.whole, .leg, .wing, .head, .ear, .eye, .paw) {
+  transform-box: fill-box;
+}
+.critter .whole {
+  transform-origin: 50% 100%;
+}
+.critter .leg {
+  transform-origin: 30% 0;
+}
+.critter .wing {
+  transform-origin: 0 20%;
+}
+.critter .eye {
+  transform-origin: 50% 50%;
+  animation: blink 3.7s infinite;
+}
+.critter .says {
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  transform: translateX(-50%) scale(0.6);
+  opacity: 0;
+  background: var(--sun);
+  color: var(--aubergine);
+  font: 700 11px var(--font);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.critter.chick .says {
+  font-size: 10px;
+  padding: 0 6px;
+}
+.critter .says.show {
+  animation: say 1.7s ease-out;
+}
+.critter:is([data-pose="run"], [data-pose="walk"]) .l1 {
+  animation: step 0.24s ease-in-out infinite;
+}
+.critter:is([data-pose="run"], [data-pose="walk"]) .l2 {
+  animation: step 0.24s ease-in-out -0.12s infinite;
+}
+.chick[data-pose="run"] .whole {
+  animation: waddle 0.24s ease-in-out infinite alternate;
+}
+.hen[data-pose="walk"] .head {
+  animation: peck 0.3s ease-in-out infinite alternate;
+}
+.critter:is([data-pose="leap"], [data-pose="cheer"]) .wing {
+  animation: flap 0.12s ease-in-out infinite alternate;
+}
+.critter[data-pose="cheer"] .whole {
+  animation: boing 0.4s ease-in-out infinite;
+}
+@keyframes waddle {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(7deg) translateY(-1px); }
+}
+@keyframes peck {
+  from { transform: translate(-1px, 0); }
+  to { transform: translate(2px, 1px); }
+}
+@keyframes flap {
+  from { transform: rotate(10deg); }
+  to { transform: rotate(-42deg); }
+}
+
+.rabbit .hidden-egg {
+  display: none;
+}
+.rabbit[data-pose="freeze"] .hidden-egg {
+  display: inline;
+}
+.rabbit .ear {
+  transform-origin: 60% 100%;
+  transition: transform 0.18s;
+}
+.rabbit .paw {
+  transform-origin: 0 0;
+}
+.rabbit[data-pose="hop"] .whole {
+  transform: rotate(9deg) scale(1.06, 0.95);
+}
+.rabbit[data-pose="crouch"] .whole {
+  transform: scale(1.04, 0.93);
+}
+.rabbit[data-pose="hop"] .ear {
+  transform: rotate(-38deg);
+}
+.rabbit[data-pose="freeze"] .paw {
+  transform: rotate(118deg);
+}
+.rabbit:is([data-pose="freeze"], [data-pose="stare"]) .eye {
+  animation: none;
+  transform: scale(1.25);
+}
+.rabbit:is([data-pose="freeze"], [data-pose="stare"]) .ear.back {
+  transform: rotate(10deg);
+}
+.rabbit[data-pose="ready"] .paw {
+  transform: rotate(-20deg);
+}
+.rabbit[data-pose="toss"] .paw {
+  transform: rotate(-78deg);
+  transition: transform 0.12s;
+}
+.rabbit.visiting .basket {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .critter *,
+  .egg,
+  .crack {
+    animation: none !important;
+  }
+}
+
 /* sky lanterns on the night of the Lantern Festival */
 .sky-lantern {
   position: absolute;
