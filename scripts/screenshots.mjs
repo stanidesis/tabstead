@@ -464,6 +464,20 @@ for (let i = 0; i < 90; i++) {
 }
 gif("patrick", jig, 900);
 
+// April Fools' Day at 4:01: the visitors, and how they do it.
+await farm("at=2027-04-01T16:00:56", 0);
+await page.waitForFunction(() => document.querySelector(".visitors")?.dataset.stage === "beam", null, { timeout: 45_000 });
+const visit = [];
+for (let i = 0; i < 140; i++) {
+  const file = path.join(dir, `fools-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 0, y: 290, width: 760, height: 430 } });
+  await sleep(Math.max(0, 100 - (Date.now() - at)));
+  visit.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+  if (await page.evaluate(() => !document.querySelector(".visitors"))) break;
+}
+gif("fools", visit, 760);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

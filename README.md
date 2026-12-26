@@ -182,7 +182,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day and St. Patrick's Day.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day and April Fools' Day.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -209,6 +209,10 @@ On **Presidents' Day** the animals wear stovepipe hats, tricorns and the odd pow
 On **St. Patrick's Day** the animals wear green, all but one who forgot. The others go over and pinch it, until at noon it turns up in the biggest hat on the farm. Clover grows in the grass, the pond is dyed green, and a rainbow comes down on a pot of gold that is gone as soon as anyone gets near. Double-click the barn and the rancher dives for it. At 3:17 pm (3/17) he brings out his fiddle and they step dance. One four-leaf clover is hidden in the grass, somewhere new each year; click it if you find it.
 
 <img src="docs/screenshots/patrick.gif" alt="St. Patrick's Day: the rancher in a green bowler plays the fiddle while a row of animals in green hats and bow ties step dance in front of a rainbow, one of them in an enormous green top hat, then all take a bow" width="900" />
+
+On **April Fools' Day** every animal has a straw hat, a big fake moustache and somebody else's voice, and five things on the farm aren't as they should be: the duck floats upside down, say, or a bale of hay is a doughnut. They are different ones each year; click one to put it right. Double-click the barn and it's the rancher who gets chased. At 4:01 pm (4/1) there are visitors. The jokes stay on the farm: search, your cards and the weather always work as usual.
+
+<img src="docs/screenshots/fools.gif" alt="April Fools' Day: a cardboard flying saucer hovers over the field and lifts a cow in its beam while animals in straw hats and fake moustaches stare, then the rancher pops up on the barn roof holding it on a fishing rod" width="900" />
 
 Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 

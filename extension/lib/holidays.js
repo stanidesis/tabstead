@@ -133,6 +133,49 @@ export function fourLeaf(year) {
   return { x: 0.1 + next() * 0.74, low: next() < 0.5 };
 }
 
+// April Fools' Day: all of April 1st. `year`, and `seconds` since midnight.
+export function foolsDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 4 || t.day !== 1) return null;
+  return { year: t.year, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+
+// On April Fools' Day there are visitors at 4:01 pm (4/1).
+export const VISIT_AT = 16 * 3600 + 60;
+
+// A list in another order, the same one for the same seed.
+function shuffled(list, seed) {
+  const next = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  next();
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+// Whose sound each kind of animal makes on April Fools' Day: { cow: "dog" … }.
+// Never its own, each sound once, the same all day and others the next year.
+export function swappedSounds(year, species) {
+  for (let i = 0; ; i++) {
+    const order = shuffled(species, year * 7927 + i * 104_729);
+    if (order.every((kind, j) => kind !== species[j])) return Object.fromEntries(species.map((kind, j) => [kind, order[j]]));
+  }
+}
+
+// What can be wrong on the farm on April Fools' Day (see wrong things in
+// ui/fools.js), and the five that are this year. `hidden`: those there is no
+// seeing on this page (behind the workspace cards), whose turn goes to others.
+export const WRONG_THINGS = ["duck", "carrots", "doughnut", "shades", "scarecrow", "pencil", "lollies", "rock", "fin"];
+export function wrongThings(year, hidden = []) {
+  const order = shuffled(WRONG_THINGS, year * 7933 + 888).filter((key) => !hidden.includes(key));
+  // One thing at a time in the pond.
+  const pond = order.filter((key) => key === "duck" || key === "fin");
+  return order.filter((key) => key !== pond[1]).slice(0, 5);
+}
+
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
 // Day and the Lantern Festival. On its other days Valentine's Day or
 // Presidents' Day, whose main day it is, wins the barn and the rancher.
@@ -321,6 +364,13 @@ export const HOLIDAYS = [
     date: () => [3, 17],
     // As they begin to line up.
     moments: [{ key: "dance", name: "the dance", about: "Half a minute to 3:17: the animals line up, the rancher comes out with his fiddle, and they step dance, hooves going like mad and the rest of them perfectly still, then take a bow.", at: () => [15, 16, 30] }],
+  },
+  {
+    id: "april-fools-day",
+    name: "April Fools' Day",
+    about: "Every animal has a straw hat, a big fake moustache and somebody else's voice. Five things on the farm aren't as they should be, different ones each year: click one to put it right. Double-click the barn and it is the rancher who gets chased.",
+    date: () => [4, 1],
+    moments: [{ key: "visitors", name: "the visitors", about: "A few seconds to 4:01: something comes down out of the sky over the field, the animals gather round, and a cow goes up in its beam. Look closely at how it stays up.", at: () => [16, 0, 52] }],
   },
 ];
 

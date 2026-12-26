@@ -1,9 +1,12 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
-import { emergence, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, newYear, patricksDay, presidentsDay, sawShadow, valentinesDay } from "../lib/holidays.js";
+import { emergence, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, foolsDay, newYear, patricksDay, presidentsDay, sawShadow, valentinesDay } from "../lib/holidays.js";
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
+// These are seen from the side and face left, so that going right they walk
+// backwards: April Fools' Day.
+const SIDE_ON = ["🐄", "🐖", "🐎", "🐕", "🐑", "🐐", "🐈", "🐇", "🐁", "🐂", "🐪", "🐘"];
 // Steps from one end to the other. The title bar gives a title about 400 points
 // of the window's 760 and cuts the middle out of a longer one: after
 // "TabStead", 51 steps fit and 53 don't (Brave on macOS).
@@ -19,10 +22,12 @@ const END = "\u2800"; // looks empty but isn't a space, so the end of the track 
 // trail(): what an animal coming on now carries along behind it, or nothing
 // (🎉 on New Year's Eve and Day). It takes up as much room as an animal.
 // lead(): an animal to come on more often than the rest (the year's animal at
-// Lunar New Year), or nothing.
-export function createParade(random = Math.random, { trail = () => null, lead = () => null } = {}) {
+// Lunar New Year), or nothing. backwards(): whether those coming on now walk
+// backwards.
+export function createParade(random = Math.random, { trail = () => null, lead = () => null, backwards = () => false } = {}) {
   const between = (from, to) => from + Math.floor(random() * (to - from + 1));
   let bag = []; // everyone has a turn before anyone comes again
+  let bagOf = ANIMALS; // who is in it
   let walking = []; // { animal, trail, wide, at, way: 1 | -1, pace, wait }
   let next = between(2, 6); // ticks until another may come
 
@@ -32,13 +37,15 @@ export function createParade(random = Math.random, { trail = () => null, lead = 
   function enter() {
     const carried = trail() || null;
     const wide = carried ? 2 * WIDE : WIDE;
-    const way = random() < 0.5 ? 1 : -1;
+    const back = !!backwards();
+    const way = back || random() < 0.5 ? 1 : -1;
     const at = way === 1 ? 0 : TRACK - wide;
     if (!free(at, wide)) return;
-    if (!bag.length) bag = ANIMALS.filter((a) => walking.every((w) => w.animal !== a));
+    const who = back ? SIDE_ON : ANIMALS;
+    if (!bag.length || bagOf !== who) bag = (bagOf = who).filter((a) => walking.every((w) => w.animal !== a));
     const first = lead();
     const [animal] = first && walking.every((w) => w.animal !== first) && random() < 0.6 ? [first] : bag.splice(between(0, bag.length - 1), 1);
-    walking.push({ animal, trail: carried, wide, at, way, pace: between(1, 4), wait: 1 });
+    walking.push({ animal, trail: carried, wide, at, way, back, pace: between(1, 4), wait: 1 });
   }
 
   function move(w) {
@@ -46,10 +53,10 @@ export function createParade(random = Math.random, { trail = () => null, lead = 
     w.wait = w.pace;
     const whim = random();
     if (whim < 0.03) return void (w.wait = between(6, 22)); // stands about
-    if (whim < 0.05) w.way = -w.way; // changes its mind
+    if (whim < 0.05 && !w.back) w.way = -w.way; // changes its mind
     else if (whim < 0.08) w.pace = between(1, 4);
     if (free(w.at + w.way, w.wide, w)) w.at += w.way;
-    else if (random() < 0.4) w.way = -w.way; // somebody is in the way
+    else if (!w.back && random() < 0.4) w.way = -w.way; // somebody is in the way
   }
 
   return {
@@ -104,6 +111,6 @@ export function startParade() {
     const out = emergence(gd.year, timeZone, air.place);
     return at.getTime() >= out + 7000 ? (sawShadow(air.forecast, out) ? "❄️" : "🌱") : null;
   };
-  const parade = createParade(Math.random, { trail, lead: () => lunarNewYear(holidayNow(), timeZone)?.animal.emoji });
+  const parade = createParade(Math.random, { trail, lead: () => lunarNewYear(holidayNow(), timeZone)?.animal.emoji, backwards: () => foolsDay(holidayNow(), timeZone) });
   setInterval(() => (document.title = `${name} ${parade.tick()}`), TICK_MS);
 }

@@ -51,7 +51,7 @@ decided. Each holiday gets its own design section before it is built.
 | Presidents' Day | 3rd Monday of Feb | The day; the unveiling at noon | Stovepipes, tricorns and wigs; a mountain with four animals' faces |
 | Leap Day | Feb 29 | Skipped | Not being built (it was to be leapfrog) |
 | St. Patrick's Day | Mar 17 | The day; the dance at 3:17 pm | Clover, green wear, a pot of gold nobody gets, a step dance |
-| April Fools' Day | Apr 1 | The day | Animals swap sounds; the animals chase the rancher |
+| April Fools' Day | Apr 1 | The day; the visitors at 4:01 pm | Swapped voices, fake moustaches, five things wrong, the animals chase the rancher, a saucer on a string |
 | Easter | Computed | Saturday evening the rabbit arrives; eggs on Sunday | A rabbit hides eggs; clicked eggs hatch chicks |
 | Mother's Day | 2nd Sunday of May | The day | Animals followed by their young; flowers |
 | Memorial Day | Last Monday of May | The day | No characters. Poppies; the flag at half-staff until noon |
@@ -66,7 +66,7 @@ decided. Each holiday gets its own design section before it is built.
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
-second duck, a mountain, a rainbow.
+second duck, a mountain, a rainbow, a flying saucer (cardboard).
 
 ## New Year's Eve / Day (built)
 
@@ -319,3 +319,51 @@ gets. The farm stays silent; the music is drawn.
 - **Reduced motion.** The rainbow and pot stay in one place, everyone is in
   green with one in the big hat, and there is no pinching, dance or rancher.
 - **Hidden tabs** set nothing off.
+
+## April Fools' Day (built)
+
+Code: `lib/holidays.js` (the date, 4:01, whose voice, which five things),
+`ui/fools.js` (the wrong things, the visitors and the day's clock), and the
+hats and moustaches, the voices and the chase in `ui/animals.js`.
+
+The jokes stay on the farm. The search box, the workspace cards, the tabs and
+the weather sign always work and tell the truth.
+
+- **April 1st, all day.** Every animal is dressed as the rancher: a straw hat
+  and a big fake moustache, its colour and how crooked it sits fixed per
+  animal like the woollens. The hat replaces a bow or flower of its own and a
+  woolly hat; scarves stay.
+- **Voices.** Each kind makes another's sound, never its own, swapped anew
+  every year. Now and then one catches itself: "oink", "…I mean baa".
+- **Five things wrong**, out of nine, different ones each year: the duck
+  floats upside down, a shark's fin in the pond (never both), carrots on the
+  apple tree, a doughnut for a hay bale, a pencil for a silo, ice lollies for
+  fence posts, eyes on a rock, the scarecrow on the other side of the farm,
+  and sunglasses on the sun (or on the scarecrow, when the sun is down, behind
+  cloud or behind something on the page). Those the workspace cards would hide
+  are passed over for others. Click one and it is put right, with a count
+  ("2 of 5"); at the last the animals jump ("you got us!"). How far you have
+  got is kept for the day, and once all are found the next new tab starts over.
+- **Double-click the barn**: he storms out ("hey!") and down to the nearest
+  field, and nobody runs. They all turn and look at him. "uh-oh." Then they
+  charge, shouting his own lines, those he has to pass joining in behind him,
+  and he runs off the side of the page with fewer animals on it. Six seconds
+  later he tiptoes back along the far field, stopping to say "shh…", and in.
+- **4:01 pm (4/1): the visitors.** A flying saucer comes down beside the
+  barn. The animals gather round it, a cow under it (one drops in if there is
+  none), and its beam lifts her off the ground. A string shows faintly for
+  those who look. Then the beam flickers out, the rancher pops up behind the
+  barn's roof with the whole thing on a fishing rod, "april fools!", and the
+  cow drops. The saucer is cardboard and says THIS SIDE UP. About 30 seconds.
+  It is in front of the first card or so on a small window, but clicks go
+  through it.
+- **Open / Find title bar:** the animals walk backwards. (They are the ones
+  drawn from the side, which face left, and they only go right.)
+- **Settings:** "April Fools' Day" and "April Fools' Day: the visitors", which
+  jumps to a few seconds before 4:01.
+- **Reduced motion.** The hats, moustaches and voices, and the five things,
+  which can be put right; no visitors, and the rancher stays in.
+- **Hidden tabs** set nothing off.
+- **Easter** falls on April 1st in 2029, 2040 and 2108. To settle with
+  Easter: it has the barn and the rancher, and the voices and the five things
+  stay.

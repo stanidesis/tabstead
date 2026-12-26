@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { dusk, easter, emergence, fourLeaf, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, patricksDay, presidentsDay, rushmoreFaces, sawShadow, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, wallClock, zodiac } from "../extension/lib/holidays.js";
+import { dusk, easter, emergence, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, patricksDay, presidentsDay, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -694,7 +694,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "new-years-eve", "new-years-eve@23:59:45", "new-years-day", "groundhog-day", "groundhog-day@forecast", "valentines-day", "valentines-day@noon",
     "presidents-day", "presidents-day@noon",
     "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
-    "st-patricks-day", "st-patricks-day@dance",
+    "st-patricks-day", "st-patricks-day@dance", "april-fools-day", "april-fools-day@visitors",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -786,6 +786,43 @@ test("St. Patrick's Day: all of March 17th, the dance at 3:17, and a four-leaf c
     if (year <= LUNAR_TO) assert.equal(lunarNewYear(noon, tz), null);
     assert.ok(easter(year).month === 4 || easter(year).day > 18, `${year}: before Easter Saturday`);
   }
+});
+
+test("April Fools' Day: all of April 1st, voices swapped and five things wrong, others every year", () => {
+  const tz = "America/Denver";
+  const at = (iso, zone = tz) => foolsDay(new Date(iso), zone);
+  assert.equal(at("2027-03-31T23:59:59-06:00"), null);
+  assert.deepEqual(at("2027-04-01T00:00:00-06:00"), { year: 2027, hour: 0, seconds: 0 });
+  assert.equal(at("2027-04-01T16:01:00-06:00").seconds, VISIT_AT);
+  assert.equal(at("2027-04-02T00:00:00-06:00"), null);
+  assert.equal(foolsDay(null, tz), null, "holidays off");
+
+  // The moment: a few seconds before they come.
+  const june = new Date("2026-06-10T15:00:00Z");
+  const page = new Date(june.getTime() + holidayShift({ on: true, show: "april-fools-day@visitors" }, june, tz).page);
+  assert.equal(foolsDay(page, tz).seconds, VISIT_AT - 8);
+
+  const kinds = ["sheep", "cow", "bull", "horse", "dog", "pig", "goat"];
+  for (let year = 2027; year < 2126; year++) {
+    const swap = swappedSounds(year, kinds);
+    assert.deepEqual(Object.keys(swap), kinds);
+    assert.deepEqual(Object.values(swap).sort(), [...kinds].sort(), "every voice is used once");
+    assert.ok(kinds.every((k) => swap[k] !== k), `${year}: nobody has its own`);
+    assert.deepEqual(swap, swappedSounds(year, kinds), "the same all day");
+    assert.notDeepEqual(swap, swappedSounds(year + 1, kinds), `${year}: others the next`);
+
+    const five = wrongThings(year);
+    assert.equal(new Set(five).size, 5);
+    assert.ok(five.every((k) => WRONG_THINGS.includes(k)));
+    assert.ok(!(five.includes("duck") && five.includes("fin")), `${year}: one thing in the pond`);
+    assert.notDeepEqual([...five].sort(), wrongThings(year + 1).sort(), `${year}: others the next`);
+    // What the cards hide gives its turn to something else.
+    const seen = wrongThings(year, ["duck", "fin", "lollies"]);
+    assert.equal(seen.length, 5);
+    assert.ok(!seen.some((k) => ["duck", "fin", "lollies"].includes(k)));
+  }
+  assert.deepEqual(wrongThings(2027).sort(), ["carrots", "doughnut", "duck", "scarecrow", "shades"]);
+  assert.equal(wrongThings(2027, WRONG_THINGS.filter((k) => k !== "shades")).length, 1, "or there are fewer");
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {
@@ -883,6 +920,35 @@ test("the parade: at Lunar New Year the year's animal comes on more than the res
   const cows = (tracks.match(/🐮/gu) || []).length;
   assert.ok(goats > cows * 4, `${goats} goats, ${cows} cows`);
   assert.ok(tracks.includes("🧧"));
+});
+
+test("the parade: on April Fools' Day they walk backwards", () => {
+  let seed = 11;
+  const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  let on = true;
+  const parade = createParade(random, { backwards: () => on });
+  const sideways = /🐄|🐖|🐎|🐕|🐑|🐐|🐈|🐇|🐁|🐂|🐪|🐘/u;
+  const at = new Map(); // each animal, and how far along it was last
+  let seen = 0;
+  for (let i = 0; i < 6000; i++) {
+    const track = [...parade.tick()];
+    let x = 0;
+    const now = new Map();
+    for (const ch of track) {
+      if (ch === "\u2002") x++;
+      else if (sideways.test(ch)) now.set(ch, x), (x += 3), seen++;
+      else assert.equal(ch, "\u2800", "nobody else about");
+    }
+    // They face left, so going right is backwards.
+    for (const [who, x] of now) assert.ok(!at.has(who) || x >= at.get(who), `${who} goes right`);
+    at.clear();
+    for (const [who, x] of now) at.set(who, x);
+  }
+  assert.ok(seen > 1000);
+  on = false;
+  let later = "";
+  for (let i = 0; i < 3000; i++) later = parade.tick();
+  assert.ok(!sideways.test(later), "and the next day the usual lot are back");
 });
 
 test("the weather keeps today hour by hour, for the groundhog", async () => {
