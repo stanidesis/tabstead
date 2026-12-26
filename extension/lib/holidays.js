@@ -221,6 +221,18 @@ export function rollWinner(kinds, year, species) {
   return order.find((kind) => kinds.includes(kind)) || null;
 }
 
+// Mother's Day: all of the second Sunday of May. `seconds` since midnight.
+export function mothersDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 5 || t.day !== nthWeekday(t.year, 5, 0, 2)) return null;
+  return { year: t.year, month: 5, day: t.day, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+// The family portrait is at the time that reads like the date: 5:09 pm on May 9th.
+export const portraitAt = (year) => 17 * 3600 + nthWeekday(year, 5, 0, 2) * 60;
+// How many flowers make a crown.
+export const CROWN = 5;
+
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
 // Day and the Lantern Festival. On its other days Valentine's Day or
 // Presidents' Day, whose main day it is, wins the barn and the rancher.
@@ -438,6 +450,20 @@ export const HOLIDAYS = [
         name: "the egg roll",
         about: "Half a minute before the race: the animals line up on the far hill, the rancher waves his flag, and they roll their eggs down to the nearest field with their noses. The winner gets a rosette.",
         at: (year) => [Math.floor((rollAt(year) - 30) / 3600), Math.floor((rollAt(year) - 30) / 60) % 60, 30],
+      },
+    ],
+  },
+  {
+    id: "mothers-day",
+    name: "Mother's Day",
+    about: "Some of the animals are followed about by their little ones, a banner they painted hangs on the barn, and the duck has ducklings. Click a flower and a little one picks it and takes it to its mother, who wears it in her crown. Double-click the barn and the rancher's own mother has something to say.",
+    date: (year) => [5, nthWeekday(year, 5, 0, 2)],
+    moments: [
+      {
+        key: "portrait",
+        name: "the portrait",
+        about: "Half a minute before the family portrait: everyone lines up, the little ones won't stand still, and the rancher takes a photograph that hangs on the barn for the rest of the day.",
+        at: (year) => [Math.floor((portraitAt(year) - 30) / 3600), Math.floor((portraitAt(year) - 30) / 60) % 60, 30],
       },
     ],
   },

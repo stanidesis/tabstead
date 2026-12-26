@@ -1794,6 +1794,204 @@ footer button:hover {
   }
 }
 
+/* Mother's Day: the little ones, the crowns (instead of a woolly hat, a bow or
+   a flower), the flowers, the portrait, the rancher's mother, the ducklings */
+.animal.little {
+  pointer-events: none;
+}
+.animal.little[data-state="graze"]::before {
+  display: none;
+}
+.animal.little .says {
+  font-size: 10px;
+  padding: 0 6px;
+}
+.animal .crown,
+.animal .crown .fl,
+.animal .posy,
+.rancher .camera,
+.rancher .cloth {
+  display: none;
+}
+.animal.crowned .crown,
+.animal .crown .fl.on,
+.animal.carrying .posy,
+.rancher.shooting .camera {
+  display: inline;
+}
+.animal.crowned .woolhat,
+.animal.crowned .on-head {
+  display: none;
+}
+.animal.fond .head {
+  animation: fond 1.3s ease-in-out infinite;
+}
+@keyframes fond {
+  0%, 100% { transform: rotate(16deg) translate(1px, 3px); }
+  50% { transform: rotate(28deg) translate(3px, 5px); }
+}
+.blossom {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.blossom.wanted {
+  animation: egg-wobble 0.7s ease-in-out infinite;
+}
+
+.rancher .camera {
+  transform-box: view-box;
+  transform-origin: 33px 30px;
+}
+.rancher.shooting[data-state="stroll"] .camera,
+.rancher.shooting[data-state="out"] .camera,
+.rancher.shooting[data-state="cross"] .camera,
+.rancher.shooting[data-state="back"] .camera,
+.rancher.shooting[data-state="home"] .camera {
+  transform: translate(-6px, -8px) rotate(-62deg) scale(0.8);
+}
+.rancher.shooting .arm.front {
+  transform: rotate(74deg) translate(0, 2px);
+}
+.rancher.shooting[data-state="snapped"] .arm.front {
+  transform: rotate(8deg);
+}
+.rancher.shooting[data-state="duck"] .cloth {
+  display: inline;
+}
+.rancher.shooting[data-state="duck"] .head {
+  opacity: 0;
+}
+.rancher.shooting[data-state="duck"] .whole {
+  transform: translateY(1px) scale(1, 0.97);
+}
+.rancher:is([data-state="duck"], [data-state="snapped"], [data-state="caught"], [data-state="led"]) .brow {
+  opacity: 0;
+}
+/* They can stand in front of the workspaces: clicks go through them. */
+.sitting :is(.animal:is([data-state="watch"], [data-state="hurry"]), .rancher) {
+  pointer-events: none;
+}
+.camera-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: radial-gradient(circle at 42% 82%, #fff 0%, rgba(255, 255, 255, 0.85) 30%, rgba(255, 255, 255, 0) 72%);
+  animation: camera-flash 0.65s ease-out forwards;
+}
+@keyframes camera-flash {
+  from { opacity: 0.85; }
+  to { opacity: 0; }
+}
+.held-portrait {
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: 20%;
+  width: min(380px, 60vw, 46vh);
+  margin-left: calc(min(380px, 60vw, 46vh) / -2);
+  pointer-events: none;
+  filter: drop-shadow(0 10px 22px rgba(28, 14, 36, 0.5));
+}
+.held-portrait > svg {
+  display: block;
+  width: 100%;
+}
+
+.rancher[data-state="caught"] .arm.front,
+.rancher[data-state="led"] .arm.front {
+  transform: rotate(168deg);
+}
+.rancher[data-state="caught"] .eye {
+  animation: none;
+  transform: scale(1.25);
+}
+.rancher.fussed .strawhat {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: egg-wobble 0.5s ease-in-out infinite;
+}
+.rancher[data-state="led"] .whole {
+  transform: rotate(24deg) translateY(2px);
+}
+.rancher[data-state="led"] .l1 {
+  animation: step 0.36s ease-in-out infinite;
+}
+.rancher[data-state="led"] .l2 {
+  animation: step 0.36s ease-in-out -0.18s infinite;
+}
+.mama:is([data-pose="wipe"], [data-pose="hat"], [data-pose="ear"]) .says {
+  top: -36px; /* over his hat, not his face */
+}
+.mama .hanky,
+.mama .finger {
+  display: none;
+}
+.mama .paw {
+  transform-origin: 0 60%;
+  transform: rotate(38deg);
+}
+.mama[data-pose="walk"] .finger {
+  display: inline;
+}
+.mama[data-pose="walk"] .paw {
+  animation: shake 0.24s ease-in-out infinite alternate;
+}
+.mama[data-pose="wipe"] .hanky {
+  display: inline;
+}
+.mama[data-pose="wipe"] .paw {
+  animation: wiping 0.32s ease-in-out infinite alternate;
+}
+.mama[data-pose="hat"] .paw {
+  transform: rotate(-46deg) scaleX(1.55);
+}
+.mama[data-pose="ear"] .paw {
+  transform: scaleX(-1) translate(14px, -4px) rotate(-22deg) scaleX(1.5);
+}
+.mama[data-pose="ear"] .l1 {
+  animation: step 0.24s ease-in-out infinite;
+}
+.mama[data-pose="ear"] .l2 {
+  animation: step 0.24s ease-in-out -0.12s infinite;
+}
+@keyframes wiping {
+  from { transform: rotate(-34deg) translate(2px, 0); }
+  to { transform: rotate(-16deg) translate(5px, 1px); }
+}
+
+.duck-family .paddle {
+  transform: translate(calc(26px - var(--i) * 13px), 3px);
+  animation: paddle 44s linear infinite;
+}
+.duck-family .adrift {
+  animation: adrift 19s ease-in-out infinite;
+}
+@keyframes paddle {
+  0% { transform: translate(60px, 1px) scaleX(-1); }
+  3% { transform: translate(54px, 5px) scaleX(-1); }
+  45% { transform: translate(-46px, 6px) scaleX(-1); }
+  49% { transform: translate(-54px, 1px) scaleX(-1); }
+  50% { transform: translate(-54px, 0) scaleX(1); }
+  53% { transform: translate(-46px, -5px) scaleX(1); }
+  95% { transform: translate(54px, -6px) scaleX(1); }
+  99% { transform: translate(60px, 0) scaleX(1); }
+  100% { transform: translate(60px, 1px) scaleX(-1); }
+}
+@keyframes adrift {
+  0%, 45%, 100% { transform: none; }
+  58% { transform: translate(-10px, 3px) rotate(-10deg); }
+  72% { transform: translate(-15px, -2px) rotate(9deg); }
+  82% { transform: translate(-4px, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duck-family .paddle,
+  .duck-family .adrift,
+  .blossom.wanted {
+    animation: none;
+  }
+}
+
 /* sky lanterns on the night of the Lantern Festival */
 .sky-lantern {
   position: absolute;

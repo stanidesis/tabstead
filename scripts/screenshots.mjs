@@ -491,6 +491,21 @@ for (let i = 0; i < 110; i++) {
 }
 gif("easter", roll, 900);
 
+// Mother's Day: the family portrait, from the last of the line-up until it
+// hangs on the barn.
+await farm("at=2027-05-09T17:08:30", 0);
+await page.waitForFunction(() => farm.rancher?.state === "ready", null, { timeout: 50_000 });
+await page.waitForFunction(() => farm.rancher?.state === "duck", null, { timeout: 50_000 });
+const sitting = [];
+for (let i = 0; i < 125; i++) {
+  const file = path.join(dir, `mothers-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 0, y: 365, width: 1280, height: 400 } });
+  await sleep(Math.max(0, 100 - (Date.now() - at)));
+  sitting.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("mothers", sitting, 900);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

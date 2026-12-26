@@ -53,9 +53,9 @@ decided. Each holiday gets its own design section before it is built.
 | St. Patrick's Day | Mar 17 | The day; the dance at 3:17 pm | Clover, green wear, a pot of gold nobody gets, a step dance |
 | April Fools' Day | Apr 1 | The day; the visitors at 4:01 pm | Swapped voices, fake moustaches, five things wrong, the animals chase the rancher, a saucer on a string |
 | Easter | Computed | Saturday evening the rabbit comes; the Sunday, with an egg roll in the afternoon | A rabbit hides a dozen eggs; clicked eggs hatch chicks, and their mother fetches them; bunny ears and bonnets |
-| Mother's Day | 2nd Sunday of May | The day | Animals followed by their young; flowers |
+| Mother's Day | 2nd Sunday of May | The day; the portrait at 5:09 pm (on May 9th) | Animals followed by their young, flowers fetched for crowns, a painted banner, ducklings, the rancher's mother, a family portrait |
 | Memorial Day | Last Monday of May | The day | No characters. Poppies; the flag at half-staff until noon |
-| Father's Day | 3rd Sunday of Jun | The day | Animals followed by their young |
+| Father's Day | 3rd Sunday of Jun | The day | To be decided: the bulls' turn, and not their young again |
 | Independence Day | Jul 4 | Bunting from Jul 1; fireworks at dusk on the 4th | Bunting on barn and fence, fireworks, 🎆 in the parade |
 | Columbus Day | 2nd Monday of Oct | The day | A toy sailboat on the pond, paper sailor hats |
 | Halloween | Oct 31 | Jack-o'-lanterns from Oct 24; costumes on the 31st | Costumes, lit pumpkins on the fence, bats across the moon, the scarecrow dressed up |
@@ -67,7 +67,8 @@ decided. Each holiday gets its own design section before it is built.
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
 second duck, a mountain, a rainbow, a flying saucer (cardboard), a rabbit,
-chicks and a hen.
+chicks and a hen, the animals' little ones, six ducklings and the rancher's
+mother.
 
 ## New Year's Eve / Day (built)
 
@@ -419,3 +420,52 @@ the search box, on the cards or on the weather sign.
 - **On April 1st** (2029, 2040, 2108) Easter has the rancher, the barn and the
   hats, and April Fools' Day keeps the moustaches, the voices, the five things
   and the visitors at 4:01. The egg roll is then at noon.
+
+## Mother's Day (built)
+
+Code: `lib/holidays.js` (the date and the time of the portrait),
+`ui/mothers.js` (the flowers, the banner, the ducklings, the photograph and the
+clock), `ui/young.js` (the little ones), `ui/mama.js` (the rancher's mother),
+and the crowns, the camera and the line-up in `ui/animals.js`.
+
+It is about the animals and their young. Nothing on the page is addressed to
+whoever is looking at it, no "call your mom!": the day is a hard one for some.
+
+- **Families.** Up to four of the animals, about half the farm and never a
+  bull, are mothers, each with one to three little ones in her own colours.
+  They trail after her in single file, over the fields and up on the page's
+  boxes, nap against her, run when she runs ("mama!" when you pick her up),
+  and the last of a line dawdles and has to catch up ("wait!"). They don't
+  count towards how many animals there can be, don't grow up, and are gone at
+  midnight. Clicks go through them. (Young made by double-clicking an animal
+  are as always.)
+- **Pick a flower.** Click any flower on the farm (there are more than usual)
+  and the nearest little one with nothing to carry runs over, picks it and
+  takes it to its mother, who wears it in a crown in place of a bow, a flower
+  or a woolly hat. "2 of 5"; at five it is a whole crown, and she nuzzles each
+  of them. It holds seven. Crowns are kept for the day, so a new tab carries
+  on. Once there are no flowers left to pick they grow again. None when snow
+  is lying.
+- **The banner** on the barn: HAPPY MOTHERS DAY, crooked, with hoofprints, no
+  apostrophe, and the last letters squeezed in.
+- **The duck** has six ducklings paddling behind her round the pond; the last
+  drifts off and comes back.
+- **Double-click the barn**: he storms out after the animals as usual. A few
+  seconds later his mother comes out, small, with a handbag: "young man!" He
+  stops dead ("ma?!"). She wipes his face, puts his hat straight and marches
+  him in by the ear.
+- **The family portrait**, at the time that reads like the date: 5:09 pm on
+  May 9th. Everyone lines up on the nearest field, the little ones won't stand
+  still, and the rancher sets up an old camera, ducks under the cloth and
+  there is a flash. The photograph is held up for a few seconds, then hung in
+  the barn's gable for the rest of the day: the animals that were really
+  there, with their crowns, one little one blurred and his thumb in the
+  corner. Click it to have it held up again. The line-up can be in front of
+  the cards, so clicks go through it meanwhile.
+- **Open / Find title bar:** the animals trail 💐.
+- **Settings:** "Mother's Day" and "Mother's Day: the portrait", which jumps
+  to half a minute before.
+- **Reduced motion.** The families, the banner, the ducklings and the crowns,
+  standing still (a clicked flower is in the crown at once); no portrait, and
+  the rancher stays in.
+- **Hidden tabs** set nothing off.

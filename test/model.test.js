@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, newYear, nthWeekday, patricksDay, presidentsDay, rabbitComes, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
+import { dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -695,7 +695,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "presidents-day", "presidents-day@noon",
     "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
     "st-patricks-day", "st-patricks-day@dance", "april-fools-day", "april-fools-day@visitors",
-    "easter", "easter@rabbit", "easter@roll",
+    "easter", "easter@rabbit", "easter@roll", "mothers-day", "mothers-day@portrait",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -870,6 +870,29 @@ test("Easter: the rabbit on the Saturday evening, a dozen eggs in other places e
   }
   assert.equal(eggPlaces(2027, EGG_PLACES.slice(3)).length, 3, "or there are fewer");
   assert.equal(rollWinner([], 2027, kinds), null);
+});
+
+test("Mother's Day: all of the second Sunday of May, with the portrait at the date's own time", () => {
+  const tz = "America/Denver";
+  const at = (iso, zone = tz) => mothersDay(new Date(iso), zone);
+  assert.equal(at("2027-05-08T23:59:59-06:00"), null);
+  assert.deepEqual(at("2027-05-09T00:00:00-06:00"), { year: 2027, month: 5, day: 9, hour: 0, seconds: 0 });
+  assert.equal(at("2027-05-09T23:59:59-06:00").hour, 23);
+  assert.equal(at("2027-05-10T00:00:00-06:00"), null);
+  assert.equal(at("2027-05-02T12:00:00-06:00"), null, "not the first Sunday");
+  assert.equal(at("2027-05-09T23:00:00-06:00", "Europe/London"), null, "over by then in London");
+  assert.equal(mothersDay(null, tz), null, "holidays off");
+
+  // 5:09 pm on May 9th.
+  assert.equal(at("2027-05-09T17:09:00-06:00").seconds, portraitAt(2027));
+  for (let year = 2026; year < 2060; year++) {
+    const day = (portraitAt(year) - 17 * 3600) / 60;
+    assert.ok(day >= 8 && day <= 14, String(year));
+    assert.equal(new Date(Date.UTC(year, 4, day)).getUTCDay(), 0, `${year}: a Sunday`);
+  }
+  const june = new Date("2026-06-10T15:00:00Z");
+  const page = new Date(june.getTime() + holidayShift({ on: true, show: "mothers-day@portrait" }, june, tz).page);
+  assert.equal(mothersDay(page, tz).seconds, portraitAt(2027) - 30);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

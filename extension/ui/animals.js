@@ -26,6 +26,9 @@
 // At Easter they line up on the furthest field (startLine()) and roll eggs
 // down to the nearest with their noses (roll()).
 //
+// On Mother's Day they are lined up for a portrait, which the rancher takes
+// (startPortrait(), snap()), and his own mother comes for him (freeze()).
+//
 // They feel the weather, if the page says what it is (feel()): in the cold
 // they wear hats and scarves and shiver, in the rain they shake themselves
 // dry, in the heat they sweat, and thunder makes them jump.
@@ -267,6 +270,17 @@ function rollEgg(kind, skin) {
   return `<g class="rolled-egg"><g class="turning"><ellipse cx="69" cy="46" rx="6.6" ry="8.2" ${part(main, 0.6)}/><path d="M62.7 44 l2.1 2.6 l2.1 -2.6 l2.1 2.6 l2.1 -2.6 l2.1 2.6 l2 -2.4" fill="none" stroke="${mark}" stroke-width="1.7" stroke-linejoin="round"/><circle cx="67" cy="51" r="1.1" fill="${mark}"/><circle cx="71" cy="51" r="1.1" fill="${mark}"/><circle cx="69" cy="40.6" r="1.1" fill="${mark}"/></g></g>`;
 }
 
+// Mother's Day: a crown of flowers, seven at most, filled from the middle out.
+// colours: what they are, for one that is drawn as it is; else the page sets
+// them (see ui/young.js).
+function flowerCrown(hy, colours) {
+  const at = [0, -1, 1, -2, 2, -3, 3].map((i) => [50 + Math.sin(i * 0.4) * 11.4, hy - Math.cos(i * 0.4) * 11]);
+  return `<g class="crown"><path d="M39.4 ${hy - 4} Q41 ${hy - 11.4} 50 ${hy - 11.4} Q59 ${hy - 11.4} 60.6 ${hy - 4}" fill="none" stroke="#4c8f34" stroke-width="2.4" stroke-linecap="round"/>${at
+    .slice(0, colours?.length ?? 7)
+    .map(([x, y], i) => `<g class="fl" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g ${colours ? `fill="${colours[i]}"` : `style="fill:var(--f${i})"`} stroke="#4a2238" stroke-opacity="0.35" stroke-width="0.4">${[0, 72, 144, 216, 288].map((d) => `<circle cx="${(Math.sin((d * Math.PI) / 180) * 2).toFixed(1)}" cy="${(-Math.cos((d * Math.PI) / 180) * 2).toFixed(1)}" r="1.75"/>`).join("")}</g><circle r="1.35" fill="#ffc52e"/></g>`)
+    .join("")}</g>`;
+}
+
 // Shown only while the animal does the thing (see newtab.css): what flies off
 // as it shakes itself, sweat, and breath in cold air.
 const SPRAY = [[-30, -20], [-21, -33], [-7, -40], [9, -41], [23, -33], [32, -18], [-35, -5], [36, -3]]
@@ -275,7 +289,9 @@ const SPRAY = [[-30, -20], [-21, -33], [-7, -40], [9, -41], [23, -33], [32, -18]
 const sweat = (hy) => [[39.5, hy - 9, 0], [60.5, hy - 8, 0.45], [45, hy - 13, 0.9]].map(([x, y, late]) => `<path class="bead" style="--late:${late}s" d="M${x} ${y} q5 6.4 0 8.6 q-5 -2.2 0 -8.6 z"/>`).join("");
 const breath = (hy) => [[59, 3, 0], [62, 2.4, 0.5]].map(([x, r, late]) => `<circle class="puff" style="--late:${late}s" cx="${x}" cy="${hy + 5}" r="${r}"/>`).join("");
 
-export function draw(kind, skin = "0-plain-nothing") {
+// bare: without anything that is only shown at times (in a photograph).
+// crown: the colours of the flowers in its crown, with that.
+export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = null } = {}) {
   const [coat, marking, wear] = skin.split("-");
   const s = { ...SPECIES[kind], ...COATS[kind][Number(coat)] };
   // Markings are a shade off the coat: darker on a light coat, paler on a dark one.
@@ -338,13 +354,16 @@ export function draw(kind, skin = "0-plain-nothing") {
     flower: `${petals}<circle cx="58.5" cy="${hy - 8}" r="1.7" ${part("#ffb23e", 0.45)}/>`,
     tag: `<rect x="36.2" y="${hy - 2.5}" width="4.4" height="5.6" rx="1.2" ${part("#ffb23e", 0.55)}/>`,
   }[wear] || "";
-  const wool = woollens(kind, skin, hy);
+  const wool = bare ? { hat: "", scarf: "" } : woollens(kind, skin, hy);
+  const dress = bare
+    ? crown?.length ? flowerCrown(hy, crown) : ""
+    : `${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}${luckyWear(kind, skin, hy)}${rancherDisguise(kind, skin, hy)}${easterWear(kind, skin, hy)}${flowerCrown(hy)}`;
   const eye = (x) =>
     `<g class="eye"><circle cx="${x}" cy="${hy - 1.5}" r="2.6" ${part("#fff", 0.5)}/><circle class="pupil" cx="${x}" cy="${hy - 1.5}" r="1.5" fill="${INK}"/></g>`;
 
   return shaded(`<svg xmlns="${NS}" viewBox="0 0 64 56" width="64" height="56" aria-hidden="true">
     <defs><clipPath id="b-${kind}"><ellipse cx="30" cy="${by}" rx="19.5" ry="13.5"/></clipPath></defs>
-    <g class="spray">${SPRAY}</g>
+    ${bare ? "" : `<g class="spray">${SPRAY}</g>`}
     <g class="whole">
       ${leg(16, "l2", far)}${leg(37, "l1", far)}
       <g class="tail">${tail}</g>
@@ -356,12 +375,12 @@ export function draw(kind, skin = "0-plain-nothing") {
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${eye(46)}${eye(54)}
-        <g class="${wear === "tag" ? "" : "fairwear"} on-neck">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${worn}</g>${wool.hat}${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}${luckyWear(kind, skin, hy)}${rancherDisguise(kind, skin, hy)}${easterWear(kind, skin, hy)}
-        <g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>
+        <g class="${wear === "tag" ? "" : "fairwear"} on-neck">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${crown?.length ? "" : worn}</g>${wool.hat}${dress}
+        ${bare ? "" : `<g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>`}
       </g>
-      ${rosette(by)}
+      ${bare ? "" : rosette(by)}
     </g>
-    ${rollEgg(kind, skin)}
+    ${bare ? "" : rollEgg(kind, skin)}
   </svg>`);
 }
 
@@ -411,6 +430,12 @@ export function drawRancher() {
         <path d="M47 20.5 L55.5 12.5" stroke="#4f9a3d" stroke-width="1.3" stroke-linecap="round"/><path d="M51 16.6 q4.4 0.2 5 3 q-3.8 0.4 -5 -3 z" fill="#4f9a3d"/>
         <circle cx="57.5" cy="10.2" r="4.8" ${part("#d81e3c", 0.6)}/><path d="M55.4 9.7 q2.1 -2.4 4.2 0 q-1.2 2.2 -3.1 0.8" fill="none" stroke="#9e1230" stroke-width="0.8"/>
         <circle cx="47" cy="20.5" r="2.2" ${part("#f2c79b", 0.6)}/>
+      </g>
+      <g class="camera">
+        <path d="M58 24 L50 62 M61 24 V62 M64 24 L72 62" stroke="#8a5433" stroke-width="2" stroke-linecap="round"/>
+        <rect x="51" y="9" width="16" height="15" rx="2" ${part("#5b3216")}/><path d="M67 11.5 h5 v10 h-5 z" ${part("#2e2433")}/><rect x="72" y="10" width="4" height="13" rx="1.4" ${part("#ffb23e", 0.6)}/>
+        <path d="M61 9 V1" stroke="#8a5433" stroke-width="1.6"/><path d="M55 1 h13 l-1.6 -4.6 h-9.8 z" ${part("#c9c3d4", 0.6)}/>
+        <g class="cloth"><path d="M53 7 Q36 1 17 5 Q9 9 11 29 Q24 34 38 28 Q48 27 53 25 Z" ${part("#3a2f44")}/><path d="M22 9 q-5 8 -3 19 M34 7 q3 9 1 20" fill="none" stroke="#5a4d66" stroke-width="1.2" stroke-linecap="round"/></g>
       </g>
       <g class="fiddle">
         <path d="M42 22.4 L55 14.6" stroke="#4a2238" stroke-width="2.2" stroke-linecap="round"/><path d="M54 13.2 l3.4 -0.6 l-0.6 3" fill="none" stroke="#4a2238" stroke-width="1.6" stroke-linecap="round"/>
@@ -744,7 +769,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   // (those there is no room for, in one on the field behind), all facing the
   // same way, to dance when the music starts. Returns where the rancher can
   // stand, before the first of them.
-  function lineUp(x) {
+  // `way`: which way they face, 1 for right.
+  function lineUp(x, way = 1) {
     if (still) return null;
     const many = Math.min(MAX_ANIMALS, animals.length + coming.length); // with those still to drop in
     const slots = [];
@@ -759,7 +785,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       left -= here;
       if (left <= 0) break;
     }
-    gathering = { x, line: true, dancing: null, slots };
+    gathering = { x, line: true, dancing: null, slots, way };
     for (const a of animals) if (["walk", "graze", "nap", "look", "stand", "shiver", "shake", "swelter", "creep", "sneak", "pinch"].includes(a.state)) (a.creepTo = null), decide(a);
     return spot;
   }
@@ -839,6 +865,14 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     say(near, "?");
     return near;
   }
+  // `a` stops and looks at what is at x for so many seconds, if it can.
+  function attendTo(a, x, seconds) {
+    if (!["walk", "graze", "look", "stand", "nap"].includes(a.state) || still) return false;
+    face(a, Math.sign(x - a.x) || a.dir);
+    setState(a, "look", seconds);
+    a.eyeing = a.clock + seconds;
+    return true;
+  }
 
   // The nearest free place: on its own field if there is one, else any.
   function claim(a) {
@@ -892,7 +926,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       return true;
     }
     if (gathering.line) {
-      face(a, 1);
+      face(a, gathering.way ?? 1);
       if (gathering.dancing) dance(a);
       else setState(a, "watch", rand(5, 9));
       return true;
@@ -1564,7 +1598,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       }
       a.y = gy(a);
       // After a good while in the field, wander off; a new one drops in.
-      if (a.state === "walk" && a.clock - a.landed > a.stay && a !== odd) {
+      if (a.state === "walk" && a.clock - a.landed > a.stay && a !== odd && !a.stays) {
         face(a, a.x < innerWidth / 2 ? -1 : 1);
         return setState(a, "leave");
       }
@@ -1753,6 +1787,36 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     return true;
   }
 
+  // Mother's Day: he comes out with a camera, down to the nearest field, and
+  // sets it up at `at`, left of the animals lineUp() put in a row. snap(): he
+  // ducks under the cloth; flash() a moment later, and after that he goes in.
+  function startPortrait(door, { at, flash }) {
+    if (!comeOut(door, "photo", "", at)) return false;
+    rancher.el.classList.add("shooting");
+    rancher.flash = flash;
+    return true;
+  }
+  function snap() {
+    if (rancher?.state !== "ready" || rancher.act !== "photo") return false;
+    rancherState("duck", 2.6);
+    rancherSay("say cheese!");
+    return true;
+  }
+  // His mother has him: he stops where he is, and from then on is moved about
+  // by ui/mama.js, until takeIn(). Returns him, or null if he can't be stopped
+  // just now.
+  function freeze() {
+    if (!["chase", "tired"].includes(rancher?.state)) return null;
+    rancherState("caught", 30);
+    return rancher;
+  }
+  function takeIn() {
+    if (!rancher) return;
+    rancher.el.remove();
+    rancher = null;
+    comeBack();
+  }
+
   // One of a kind drops in, if there is room.
   const bring = (kind) => (animals.length < MAX_ANIMALS ? spawn(kind, { y: -70 }) : null);
 
@@ -1804,7 +1868,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       onPath(clamp(1 - (r.until - r.clock) / 1.5, 0, 1));
       if (r.clock >= r.until && r.plan === "chase") rancherState("chase");
       else if (r.clock >= r.until && r.plan === "lead") cross(FRONT, "lead");
-      else if (r.clock >= r.until && r.act === "fiddle") {
+      else if (r.clock >= r.until && ["fiddle", "photo"].includes(r.act)) {
         r.walkTo = clamp(r.spot, 40, innerWidth - 40);
         r.then = "ready";
         cross(FRONT, "stroll");
@@ -1853,6 +1917,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         } else if (r.then === "ready") {
           r.dir = 1;
           r.el.dataset.dir = "right";
+          if (r.act === "photo") setTimeout(() => rancher === r && r.state === "ready" && rancherSay("hold still…"), 900);
           rancherState("ready", 60); // if nobody calls the tune, he goes back in
         } else if (r.then === "dive") {
           r.dir = Math.sign(r.spot - r.x) || r.dir;
@@ -1942,6 +2007,19 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       }
     } else if (r.state === "shh") {
       if (r.clock >= r.until) rancherState("tiptoe");
+    } else if (r.state === "duck") {
+      if (r.clock >= r.until) {
+        r.flash?.();
+        rancherState("snapped", 2.6);
+        setTimeout(() => rancher === r && rancherSay("got it!"), 700);
+      }
+    } else if (r.state === "snapped") {
+      if (r.clock >= r.until) {
+        disperse();
+        cross(0, "back");
+      }
+    } else if (r.state === "caught" || r.state === "led") {
+      if (r.clock >= r.until) r.plane === 0 ? rancherState("back") : cross(0, "back"); // she has let go of him
     } else if (r.state === "ready") {
       if (r.clock >= r.until) {
         disperse();
@@ -2074,7 +2152,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
     // He comes out of the barn's door, so in front of the barn; after that he
     // is on a field like the rest. With his horn he stays in front of it.
-    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute", "ready", "fiddle", "bow", "dive", "sprawl", "handful", "gulp", "bolt", "tiptoe", "shh", "bunny", "marks", "flag"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
+    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute", "ready", "fiddle", "bow", "dive", "sprawl", "handful", "gulp", "bolt", "tiptoe", "shh", "bunny", "marks", "flag", "duck", "snapped", "caught", "led"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
@@ -2219,6 +2297,13 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     goForGold,
     cheer,
     baffle,
+    attendTo,
+    startPortrait,
+    snap,
+    freeze,
+    takeIn,
+    rancherSay,
+    rancherState,
     startLine,
     startRace,
     roll,
