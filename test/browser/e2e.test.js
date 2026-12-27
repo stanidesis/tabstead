@@ -2664,6 +2664,105 @@ test("new tab page", async (t) => {
     assert.deepEqual(awake, [false, true, false]);
   });
 
+  await t.test("birds land on the fence, the barn and the search box, are shy of the pointer and of typing, and sleep at night", async () => {
+    const bird = await b.context.newPage();
+    bird.on("pageerror", (e) => errors.push(e.message));
+    const go = (time, more = "") => bird.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-06-21T${time}&tz=America/New_York${more}`);
+    const all = () => bird.evaluate(() => roost.all.map((b) => ({ kind: b.kind, place: b.place, state: b.state, pose: b.c.el.dataset.pose, x: b.x, y: b.y, z: Number(b.c.el.style.zIndex) })));
+    // Others come of their own accord meanwhile: only those there now.
+    const mark = () => bird.evaluate(() => { for (const b of roost.all) b.c.el.dataset.mine = "1"; });
+    const marked = (state) => bird.evaluate((state) => roost.all.filter((b) => b.c.el.dataset.mine && b.place === "fence").every((b) => b.state === state), state);
+    const none = async (what) => until(async () => bird.evaluate(() => !document.querySelector(".visitor[data-mine]")), what, 12_000);
+    // Nobody else about, so that only what the test does scares them.
+    const alone = () => bird.evaluate(() => farm.stop());
+
+    await go("12:00");
+    await until(async () => bird.evaluate(() => !!globalThis.farm && !!globalThis.roost), "the farm");
+    await alone();
+    for (const [place, z] of [["fence", 4], ["roof", 2], ["box", 8]]) {
+      assert.ok((await bird.evaluate((place) => roost.arrive(2, place), place)) >= 1, place);
+      await until(async () => (await all()).filter((b) => b.place === place && b.state === "sat").length >= 1, `one on the ${place}`, 9000);
+      const got = (await all()).find((b) => b.place === place && b.state === "sat");
+      assert.equal(got.z, z, "in front of what it sits on");
+      assert.ok(["bluebird", "robin", "goldfinch"].includes(got.kind));
+    }
+    const top = await bird.evaluate(() => document.getElementById("bar").getBoundingClientRect().top);
+    assert.ok((await all()).filter((b) => b.place === "box" && b.state === "sat").every((b) => b.y <= top + 1.5));
+    assert.equal(await bird.evaluate(() => getComputedStyle(document.querySelector(".visitor")).pointerEvents), "none", "clicks go through them");
+    // Typing clears the search box, and only that; none come back to it while
+    // there is something in it. (Then the results push the cards over the fence.)
+    const typed = await bird.evaluate(() => {
+      const query = document.getElementById("query");
+      query.value = "a";
+      query.dispatchEvent(new Event("input", { bubbles: true }));
+      const of = (place) => roost.all.filter((b) => b.place === place).map((b) => b.state);
+      return { box: of("box"), fence: of("fence"), more: roost.arrive(1, "box") };
+    });
+    assert.ok(typed.box.length && typed.box.every((s) => s === "out"));
+    assert.ok(typed.fence.some((s) => s !== "out"));
+    assert.equal(typed.more, 0);
+    await bird.fill("#query", "");
+    await until(async () => bird.evaluate(() => document.getElementById("panel").hidden), "the results to close");
+    // The pointer: "!" and off.
+    await until(async () => bird.evaluate(() => roost.all.some((b) => b.place === "fence" && b.state !== "out") || roost.arrive(2, "fence") > 0), "some on the fence");
+    await mark();
+    await until(async () => marked("sat"), "them all on the fence", 6000);
+    // It and the ones beside it; any further along the fence may stay.
+    const near = await bird.evaluate(() => {
+      const mine = roost.all.filter((b) => b.c.el.dataset.mine && b.place === "fence");
+      for (const b of mine) if (Math.abs(b.x - mine[0].x) > 90) delete b.c.el.dataset.mine;
+      return { x: mine[0].x, y: mine[0].y };
+    });
+    await bird.mouse.move(near.x - 8, near.y - 10);
+    await until(async () => marked("out"), "them to be off", 3000);
+    await mark();
+    await bird.evaluate(() => roost.scare());
+    await none("all of them gone");
+
+    // Hiding the animals keeps the birds off too, and so does rain.
+    await bird.evaluate(() => roost.arrive(1, "fence"));
+    await bird.click("#toggle-animals");
+    await until(async () => (await all()).length === 0, "none with the animals hidden", 12_000);
+    await bird.click("#toggle-animals");
+    await go("23:00", "&weather=65&temp=12");
+    await bird.waitForTimeout(1500);
+    assert.deepEqual(await all(), []);
+
+    // Asleep when the page opens at night; the pointer gets one to open an eye.
+    await go("23:00");
+    await until(async () => { const b = await all(); return b.length >= 2 && b.length <= 4 && b.every((o) => o.state === "sat" && o.pose === "sleep" && o.place !== "box"); }, "two to four asleep");
+    const one = (await all())[0];
+    await bird.mouse.move(one.x - 5, one.y - 8);
+    await until(async () => (await all())[0].pose === "peek", "an eye open", 2000);
+    await until(async () => (await all())[0].pose === "sleep", "it to sleep on", 6000);
+    assert.equal((await all())[0].state, "sat");
+
+    // Sunrise wakes them.
+    const sunrise = await bird.evaluate(async () => {
+      const { skyAt } = await import("../lib/sky.js");
+      const from = Date.parse("2026-06-21T04:00:00-04:00");
+      let s = 0;
+      while (skyAt(new Date(from + s * 1000), "America/New_York").sun.altitude <= 0) s += 1;
+      return new Date(from + (s - 4) * 1000 - 4 * 3600_000).toISOString().slice(11, 19);
+    });
+    await go(sunrise);
+    await until(async () => { const b = await all(); return b.length >= 2 && b.every((o) => o.pose === "sleep"); }, "them asleep before sunrise", 3000);
+    await alone();
+    await bird.waitForTimeout(4000);
+    await bird.evaluate(() => dispatchEvent(new Event("resize"))); // the sky is looked at anew
+    await until(async () => (await all()).every((b) => b.pose !== "sleep"), "them all awake", 9000);
+
+    // With nothing moving, two sit there.
+    await bird.emulateMedia({ reducedMotion: "reduce" });
+    await go("12:00");
+    await until(async () => (await all()).length === 2, "two of them");
+    const still = await all();
+    await bird.waitForTimeout(1500);
+    assert.deepEqual(await all(), still);
+    await bird.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {
     await until(
       async () => page.evaluate(() => farm.animals.length === Math.max(4, Math.min(8, Math.round(innerWidth / 240))) && farm.animals.every((a) => a.onGround || !!a.perch)),

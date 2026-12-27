@@ -4,7 +4,13 @@
 // Songbirds go in loose little groups, all of a kind or mixed, a few quick
 // beats up and then a dip with their wings folded. Geese keep a V, wings
 // slow and one after another. A crow goes alone, and glides.
+//
+// Now and then a few songbirds land (createRoost): on the fence, the barn's
+// roof or the search box. They hop about, look round, peck and chirp, and are
+// off when the pointer or an animal gets close. From sunset a few of them
+// sleep on the fence and the barn.
 
+import { critter } from "./chicks.js";
 import { edge, shaded } from "./shade.js";
 
 const INK = "#1c0e24";
@@ -22,8 +28,9 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const n = (v) => Number(v.toFixed(1));
 
 // Facing right, on a 74×60 frame. light(hex): that colour as it is at this
-// time of day.
-export function drawBird(kind, light = (hex) => hex) {
+// time of day. lands: with what it needs to sit as well as fly (.sat, .air),
+// on a 74×74 frame with its feet at the bottom.
+export function drawBird(kind, light = (hex) => hex, lands = false) {
   const s = Object.fromEntries(Object.entries(BIRDS[kind]).map(([k, v]) => [k, typeof v === "string" ? light(v) : v]));
   const part = (colour, width = 0.8) => `fill="shade(${colour})" stroke="${edge(colour)}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"`;
   const [x, y, r] = s.neck ? [56, 17, 8.2] : [45, 20, 9.6]; // its head
@@ -31,11 +38,13 @@ export function drawBird(kind, light = (hex) => hex) {
   const feet = light("#e07a1c");
   const wing = (at, colour, bar) =>
     `<path d="M${at + 9} 25 C${at + 12} 14 ${at + 3} 3 ${at - 8} -2 Q${at - 11} 1 ${at - 8} 5 Q${at - 13} 6 ${at - 11} 11 Q${at - 15} 13 ${at - 11} 18 Q${at - 10} 25 ${at} 27 Q${at + 6} 28 ${at + 9} 25 Z" ${part(colour)}/>${bar ? `<path d="M${at - 7} 15 Q${at} 17 ${at + 7} 14" fill="none" stroke="${bar}" stroke-width="2.4" stroke-linecap="round"/>` : ""}`;
-  const eye = (at) => `<circle cx="${at}" cy="${y - 1.5}" r="2.6" ${part(light("#ffffff"), 0.5)}/><circle cx="${n(at + 0.4)}" cy="${y - 1.5}" r="1.5" fill="${INK}"/>`;
-  return shaded(`<svg viewBox="0 0 74 60" aria-hidden="true"><g transform="translate(4 8)"><g class="whole">
-      <g class="wing far">${wing(33, `color-mix(in srgb, ${s.wing} 80%, ${INK})`)}</g>
-      <path d="M15 27 L1 21 Q0 25 3 27 L1 31 Q8 35 17 33 Z" ${part(s.wing)}/>
-      <path d="M17 37 l-6 2 M21 39 l-6 3" stroke="${feet}" stroke-width="2" stroke-linecap="round"/>
+  const eye = (at) => `<g class="eye"><circle cx="${at}" cy="${y - 1.5}" r="2.6" ${part(light("#ffffff"), 0.5)}/><circle cx="${n(at + 0.4)}" cy="${y - 1.5}" r="1.5" fill="${INK}"/></g>`;
+  const sat = (svg) => (lands ? `<g class="sat">${svg}</g>` : "");
+  return shaded(`<svg viewBox="${lands ? "0 -19 74 74" : "0 0 74 60"}" aria-hidden="true"><g transform="translate(4 8)"><g class="whole">
+      ${sat(`<path class="legs" d="M26 37 v9.4 m-3 0 h7.4 M33 37 v9.4 m-3 0 h7.4" stroke="${feet}" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M15 27 L0 33 Q-1 37 3 38 L1 42 Q9 41 18 34 Z" ${part(s.wing)}/>`)}
+      <g class="wing far air">${wing(33, `color-mix(in srgb, ${s.wing} 80%, ${INK})`)}</g>
+      <g class="air"><path d="M15 27 L1 21 Q0 25 3 27 L1 31 Q8 35 17 33 Z" ${part(s.wing)}/>
+      <path d="M17 37 l-6 2 M21 39 l-6 3" stroke="${feet}" stroke-width="2" stroke-linecap="round"/></g>
       ${s.neck ? `<path d="M38 25 L${x} ${y}" stroke="${edge(s.body)}" stroke-width="10.6" stroke-linecap="round"/><path d="M36 25 L${x} ${y}" stroke="${s.body}" stroke-width="9" stroke-linecap="round"/>` : ""}
       <ellipse cx="29" cy="28" rx="16.5" ry="11.5" ${part(s.body)}/><path d="M22 38 Q30 27 45 28 Q43 39 29 39.4 Q25 39.4 22 38 Z" fill="shade(${s.belly})"/>
       <g class="head">
@@ -47,7 +56,8 @@ export function drawBird(kind, light = (hex) => hex) {
         ${eye(n(x - 2.8))}${eye(n(x + 4.6))}
         ${s.neck ? `<path d="M${x - 2.4} ${y + 3} Q${x + 2} ${y + 0.4} ${x + 10} ${y + 3.6} Q${x + 3} ${y + 8} ${x - 2.4} ${y + 3} Z" ${part(s.beak, 0.6)}/>` : `<path d="M${x - 1.8} ${y + 2.6} Q${x + 1} ${y + 0.6} ${x + 3.8} ${y + 2.6} L${x + 1.6} ${y + 7.4} Z" ${part(s.beak, 0.6)}/>`}
       </g>
-      <g class="wing">${wing(27, s.wing, s.bar)}</g>
+      <g class="wing air">${wing(27, s.wing, s.bar)}</g>
+      ${sat(`<path d="M36 23 Q22 17 12 29 Q17 31 16 33 Q23 33 24 35 Q35 33 36 23 Z" ${part(s.wing)}/>${s.bar ? `<path d="M20 27.4 Q26 30 31.6 28.6" fill="none" stroke="${s.bar}" stroke-width="2" stroke-linecap="round"/>` : ""}`)}
     </g></g></svg>`);
 }
 
@@ -55,9 +65,9 @@ export function drawBird(kind, light = (hex) => hex) {
 // side: how far each is behind and beside the one before. beat: seconds; for
 // songbirds and crows the whole of a few beats and a glide.
 const WAYS = {
-  songbirds: { count: [2, 5], size: [0.6, 0.92], row: [44, 66], side: [16, 40], seconds: [15, 22], beat: [1.25, 1.7], drift: 0.12 },
-  geese: { count: [5, 9], size: [0.72, 1], row: [50, 54], side: [25, 28], seconds: [26, 34], beat: [1.1, 1.1], drift: 0.05 },
-  crow: { count: [1, 1], size: [0.85, 1.1], row: [0, 0], side: [0, 0], seconds: [18, 24], beat: [3, 3.6], drift: 0.16 },
+  songbirds: { count: [2, 5], size: [0.51, 0.78], row: [44, 66], side: [16, 40], seconds: [15, 22], beat: [1.25, 1.7], drift: 0.12 },
+  geese: { count: [5, 9], size: [0.61, 0.85], row: [50, 54], side: [25, 28], seconds: [26, 34], beat: [1.1, 1.1], drift: 0.05 },
+  crow: { count: [1, 1], size: [0.72, 0.94], row: [0, 0], side: [0, 0], seconds: [18, 24], beat: [3, 3.6], drift: 0.16 },
 };
 const lot = () => {
   const roll = Math.random();
@@ -101,4 +111,273 @@ export function flyBy({ layer, light, way = lot(), count, fromLeft = Math.random
   const flight = flock.animate([{ transform: `translate(${n(from)}px, ${n(y)}px)` }, { transform: `translate(${n(to)}px, ${n(y + drift)}px)` }], { duration: (seconds ?? between(...w.seconds)) * 1000, easing: "linear" });
   flight.finished.then(() => flock.remove(), () => flock.remove());
   return flock;
+}
+
+// ---- the ones that land ----
+
+const SAYS = { bluebird: ["tweet!", "chirp!"], robin: ["cheer up!", "tweet!"], goldfinch: ["potato chip!", "tweet!"] };
+const WIDE = 74; // their frame
+const MOST = 4; // by day, at once
+const SHY = 74; // px: the pointer is too close
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// layer: the animals'. spots(): where one can sit just now, [{ key, place:
+// "fence", "roof" or "box", x, y (its feet), k (its size), z }]. farm(): the
+// animals, or null. awake(): whether it is day for birds. rough(): rain or
+// snow, which they sit out elsewhere. on(): whether they may land at all.
+// still: with nothing to move.
+export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
+  let birds = []; // { kind, c, key, place, x, y, k, z, dir, state: "in" | "sat" | "out", … }
+  let running = false;
+  let last = 0;
+  let settled = false; // those that were here already when the page opened
+  let next = performance.now() + between(8, 20) * 1000;
+  const want = 2 + Math.floor(Math.random() * 3); // that sleep here
+  const pointer = { x: -1e4, y: -1e4, at: -1e9 };
+  addEventListener("pointermove", (e) => Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() }), { passive: true });
+
+  const sat = () => birds.filter((b) => b.state === "sat");
+  const show = (b) => b.c.show({ x: b.x, y: b.y, scale: b.k, dir: b.dir, z: b.state === "sat" ? b.z : 8 });
+
+  // ---- what they are shy of ----
+  const byPointer = (s) => performance.now() - pointer.at < 1500 && Math.hypot(s.x - pointer.x, s.y - 16 * s.k * 2 - pointer.y) < SHY;
+  // An animal that is on the same thing or right behind it, or the rancher.
+  // room: how much further off it still counts.
+  function byAnimal(s, room = 0) {
+    const f = farm();
+    if (!f) return null;
+    const close = (a, wide) => Math.abs(a.x - s.x) < wide && a.y > s.y - 30 && a.y < s.y + 52;
+    if (f.rancher && (close(f.rancher, 100) || (s.place === "roof" && Math.abs(f.rancher.x - s.x) < 110))) return f.rancher;
+    return f.animals.find((a) => close(a, 16 + 24 * a.scale + room)) || null;
+  }
+  const taken = (s, but) => birds.some((b) => b !== but && b.state !== "out" && Math.hypot(b.x1 - s.x, b.y1 - s.y) < WIDE * 0.42 * (b.k + s.k));
+  const free = (but, room) => spots().filter((s) => !taken(s, but) && !byPointer(s) && !byAnimal(s, room));
+
+  function add(kind, s) {
+    const c = critter(layer, `visitor ${kind}`, drawBird(kind, undefined, true), WIDE);
+    const b = { kind, c, dir: Math.random() < 0.5 ? 1 : -1, state: "sat", idle: between(0.4, 2), stay: between(25, 70), peek: 0 };
+    c.el.style.setProperty("--late", `-${between(0, 7).toFixed(2)}s`);
+    sit(b, s);
+    birds.push(b);
+    return b;
+  }
+  // x1, y1: where it sits, or is on its way to.
+  function sit(b, s) {
+    Object.assign(b, { key: s.key, place: s.place, x: s.x, y: s.y, x1: s.x, y1: s.y, k: s.k, z: s.z });
+  }
+  // Along a bow from where it is to x, y in so many seconds.
+  function fly(b, state, [x, y], [cx, cy], seconds) {
+    Object.assign(b, { state, t: 0, seconds, from: [b.x, b.y], bend: [cx, cy], to: [x, y] });
+  }
+
+  // Some come down together, next to each other, somewhere or on `at` (a
+  // place). Returns how many.
+  function arrive(many = pick([1, 1, 2, 2, 3]), at = null) {
+    const all = free(null, 60);
+    const dark = !awake();
+    const places = ["fence", "fence", "fence", "box", "box", "roof"].filter((p) => (!at || p === at) && !(dark && p === "box") && all.some((s) => s.place === p));
+    if (!places.length) return 0;
+    const place = pick(places);
+    const first = pick(all.filter((s) => s.place === place));
+    const near = all.filter((s) => s.place === place).sort((a, b) => Math.abs(a.x - first.x) - Math.abs(b.x - first.x));
+    const kind = pick(SONGBIRDS);
+    const alike = Math.random() < 0.6;
+    const side = first.x < innerWidth * 0.3 ? 1 : first.x > innerWidth * 0.7 ? -1 : pick([1, -1]); // 1: flying left, from the right
+    let came = 0;
+    for (const s of near) {
+      if (came >= many) break;
+      if (taken(s)) continue;
+      const b = add(alike ? kind : SONGBIRDS[(SONGBIRDS.indexOf(kind) + came) % 3], s);
+      b.x = side > 0 ? innerWidth + 50 + came * 46 : -50 - came * 46;
+      b.y = innerHeight * between(0.06, 0.3) + came * 14;
+      b.dir = -side;
+      const far = Math.hypot(b.x - s.x, b.y - s.y);
+      fly(b, "in", [s.x, s.y], [s.x + side * 150, s.y + 6], clamp(far / 250, 1.6, 5) + came * 0.25);
+      show(b);
+      came++;
+    }
+    run();
+    return came;
+  }
+  // Off, away from what it was (an x), or wherever it likes.
+  function leave(b, from) {
+    if (b.state === "out") return;
+    const dir = from === undefined || from === b.x ? pick([1, -1]) : Math.sign(b.x - from);
+    b.dir = dir;
+    const x = dir > 0 ? innerWidth + 60 : -60;
+    fly(b, "out", [x, innerHeight * between(0.04, 0.2)], [b.x + dir * 70, b.y - 50], clamp(Math.abs(x - b.x) / 330, 1, 4));
+  }
+  // One takes fright and the ones beside it go with it.
+  function fright(b, from) {
+    b.c.say("!");
+    leave(b, from);
+    for (const o of sat()) if (Math.abs(o.x - b.x) < 150 && Math.abs(o.y - b.y) < 60 && !(o.goes > 0)) Object.assign(o, { goes: between(0.08, 0.45), after: from });
+  }
+
+  // ---- sitting about ----
+  function hop(b, to) {
+    b.dir = Math.sign(to.x - b.x) || b.dir;
+    b.hop = { t: 0, x: b.x, y: b.y, s: to };
+    Object.assign(b, { x1: to.x, y1: to.y });
+    b.c.pose("hop");
+  }
+  const beside = (b, room) => free(b, room).filter((s) => s.place === b.place && Math.abs(s.x - b.x) > 8 && Math.abs(s.x - b.x) < 58);
+  function idle(b, dt) {
+    if (b.goes > 0 && (b.goes -= dt) <= 0) return leave(b, b.after);
+    if (b.hop) {
+      b.hop.t = Math.min(1, b.hop.t + dt / 0.26);
+      const { t, x, y, s } = b.hop;
+      b.x = x + (s.x - x) * t;
+      b.y = y + (s.y - y) * t - Math.sin(Math.PI * t) * 20 * b.k;
+      if (t === 1) {
+        b.hop = null;
+        sit(b, s);
+        b.c.pose("sit");
+      }
+      return;
+    }
+    if (!awake()) {
+      // Asleep. The pointer beside one gets it to open an eye.
+      if (b.place === "box") return leave(b);
+      if ((b.peek -= dt) <= 0 && byPointer(b)) b.peek = 2.2;
+      if (b.idle > 0) b.idle -= dt;
+      else b.c.pose(b.peek > 0 ? "peek" : "sleep");
+      return;
+    }
+    if (["sleep", "peek"].includes(b.c.el.dataset.pose)) {
+      if (b.woke === undefined) b.woke = between(0, 6);
+      if ((b.woke -= dt) > 0) return;
+      Object.assign(b, { woke: undefined, stay: between(10, 40), idle: between(1, 3) });
+      b.c.pose("sit");
+      return b.c.say(pick(SAYS[b.kind]));
+    }
+    if (byPointer(b)) return fright(b, pointer.x);
+    const a = byAnimal(b, 14);
+    if (a) {
+      // Out of the way of one that strolls by, if there is room; else away.
+      const calm = a !== farm().rancher && !["flee", "hurry", "held", "fall", "land", "leave", "roll", "charge"].includes(a.state);
+      const to = calm && beside(b, 14).filter((s) => Math.sign(s.x - b.x) === Math.sign(b.x - a.x)).sort((p, q) => Math.abs(q.x - a.x) - Math.abs(p.x - a.x))[0];
+      if (to) return hop(b, to);
+      if (!calm || byAnimal(b)) return fright(b, a.x);
+    }
+    if ((b.stay -= dt) < 0) return leave(b);
+    if ((b.idle -= dt) > 0) return;
+    b.idle = between(1.1, 3.6);
+    const what = Math.random();
+    if (what < 0.32) {
+      const to = pick(beside(b, 14));
+      if (to) return hop(b, to);
+    }
+    if (what < 0.5) b.dir = -b.dir;
+    b.c.pose(what < 0.5 ? "sit" : what < 0.72 ? "look" : what < 0.88 ? "peck" : "sit");
+    if (what >= 0.88) b.c.say(pick(SAYS[b.kind]));
+  }
+  function wing(b, dt) {
+    b.t = Math.min(1, b.t + dt / b.seconds);
+    // Slowing down to land; getting faster on the way out.
+    const e = b.state === "in" ? 1 - (1 - b.t) ** 1.7 : b.t ** 1.35;
+    const at = (i) => (1 - e) ** 2 * b.from[i] + 2 * e * (1 - e) * b.bend[i] + e * e * b.to[i];
+    [b.x, b.y] = [at(0), at(1)];
+    b.c.pose(b.state === "in" && (1 - b.t) * b.seconds < 0.5 ? "land" : "fly");
+    if (b.t < 1) return;
+    if (b.state === "out") {
+      b.c.el.remove();
+      birds = birds.filter((o) => o !== b);
+      return;
+    }
+    b.state = "sat";
+    b.idle = between(0.8, 2.4);
+    b.c.pose("sit");
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); // a hidden page stops where it is
+    last = now;
+    for (const b of [...birds]) {
+      if (b.state === "sat") idle(b, dt);
+      else wing(b, dt);
+      show(b);
+    }
+    if (birds.length) requestAnimationFrame(frame);
+    else running = false;
+  }
+  function run() {
+    if (running || still || !birds.length) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+
+  function tick() {
+    if (document.hidden) return;
+    const may = on() && !rough();
+    if (!may && !still) {
+      for (const b of birds) if (b.state !== "out") leave(b);
+      return;
+    }
+    // What they sit on may have moved, or be gone.
+    if (birds.length) {
+      const now = new Map(spots().map((s) => [s.key, s]));
+      for (const b of sat()) {
+        if (b.hop) continue;
+        const s = now.get(b.key);
+        if (s) sit(b, s);
+        else if (still) b.gone = true;
+        else leave(b);
+      }
+    }
+    const night = !awake();
+    if (still) {
+      // One or two on the fence or the barn, and that is all.
+      for (const b of birds) if (b.gone || !may) b.c.el.remove();
+      birds = birds.filter((b) => !b.gone && may);
+      if (may) here(2);
+      for (const b of birds) {
+        b.c.pose(night ? "sleep" : "sit");
+        show(b);
+      }
+      return;
+    }
+    const about = birds.filter((b) => b.state !== "out").length;
+    if (night) {
+      if (!settled) {
+        // They have been asleep for a while when the page opens.
+        here(want);
+        for (const b of birds) b.c.pose("sleep");
+        for (const b of birds) show(b);
+        run();
+      } else if (about < want && performance.now() > next) {
+        arrive(1); // home for the night
+        next = performance.now() + between(5, 14) * 1000;
+      }
+    } else if (performance.now() > next) {
+      if (about < MOST) arrive(Math.min(MOST - about, pick([1, 1, 2, 2, 3])));
+      next = performance.now() + between(35, 90) * 1000;
+    }
+    settled = true;
+  }
+  // So many of them simply here.
+  function here(many) {
+    const first = Math.floor(Math.random() * 3);
+    while (birds.length < many) {
+      const all = spots().filter((s) => s.place !== "box" && !taken(s));
+      // Side by side, mostly.
+      const next = birds.length ? all.filter((s) => s.place === birds[0].place).sort((a, b) => Math.abs(a.x - birds[0].x) - Math.abs(b.x - birds[0].x))[0] : null;
+      const s = next && (still || Math.random() < 0.7) ? next : pick(all.filter((s) => s.place === "fence")) || pick(all);
+      if (!s) return;
+      add(SONGBIRDS[(first + birds.length) % 3], s).idle = 0;
+    }
+  }
+
+  setInterval(tick, 1000);
+  setTimeout(tick, 60); // once the farm has been drawn
+  return {
+    arrive,
+    // Those on it, or on their way to it, are off. No place: all of them.
+    scare(place, from) {
+      for (const b of birds) if (!place || b.place === place) leave(b, from);
+    },
+    get all() {
+      return birds;
+    },
+  };
 }

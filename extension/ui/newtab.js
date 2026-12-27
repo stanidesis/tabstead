@@ -3,7 +3,7 @@
 import { debounce, h, send } from "./dom.js";
 import { createFinder } from "./finder.js";
 import { SPECIES_NAMES, startAnimals } from "./animals.js";
-import { flyBy } from "./birds.js";
+import { createRoost, flyBy } from "./birds.js";
 import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
@@ -680,7 +680,8 @@ clipped.observe(panel); // it pushes the cards down
 
 // ---- birds ---------------------------------------------------------------------
 // Now and then a few birds cross the sky (see birds.js), from sunrise to
-// sunset; at night they are asleep. Not in rain and snow, and not for those who would rather nothing moved.
+// sunset; at night they are asleep. Not in rain and snow, and not for those
+// who would rather nothing moved.
 
 const birdLayer = document.getElementById("birds");
 function flyBirds(options = {}) {
@@ -690,12 +691,45 @@ function flyBirds(options = {}) {
 globalThis.flyBirds = flyBirds;
 const birdsAwake = () => sky.sun.altitude > 0;
 globalThis.birdsAwake = birdsAwake;
+const tooRough = () => (weather?.forecast.fall || 0) > 0.3; // they sit out rain and snow
+
+// Where a songbird can sit: along the fence, on the barn's roof and the silo,
+// and on the search box. Not where the page covers it, nor in front of what
+// the day has put there.
+function birdSpots() {
+  if (!barnAt) return [];
+  const w = innerWidth;
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  const kb = 0.66 * u;
+  const wrongs = fools?.wrong ?? new Set();
+  const eggs = easterDay(holidayNow(), timeZone);
+  const covers = [...document.querySelectorAll("#logo, #bar, #panel, #grid .card, #weather .board")].map((el) => el.getBoundingClientRect()).filter((b) => b.width);
+  const seen = ({ x, y, k }) => x > 24 && x < w - 24 && !covers.some((b) => b.right > x - 26 * k && b.left < x + 30 * k && b.bottom > y - 46 * k && b.top < y + 4);
+  const spots = [];
+  const crow = w * (wrongs.has("scarecrow") ? 0.12 : 0.895);
+  const eggPost = w * 0.6 + 44 * u * Math.floor((w * 0.36 * 0.9) / (44 * u)); // see eggSpots()
+  for (let i = 0; w * 0.6 + i * 22 * u <= w * 0.96; i++) {
+    const x = w * 0.6 + i * 22 * u; // the posts, and halfway between them
+    if (Math.abs(x - crow) < 36 * u || (eggs && Math.abs(x - eggPost) < 24 * u) || (wrongs.has("lollies") && i % 2 === 0)) continue;
+    spots.push({ key: `fence-${i}`, place: "fence", x, y: midY(x) - (i % 2 ? 21.4 : 26.6) * u, k: 0.5 * u, z: 4 });
+  }
+  if (!fools?.visiting) {
+    const flag = presidentsDay(holidayNow(), timeZone) || eggs;
+    for (const [i, [x, y]] of [[37, 13.4], [83, 13.4], [60, -1.4], [155, 13]].entries()) {
+      if ((i === 2 && flag) || (i === 3 && wrongs.has("pencil"))) continue;
+      spots.push({ key: `roof-${i}`, place: "roof", x: barnAt.left + (8 + x) * kb, y: barnAt.top + (6 + y) * kb, k: 0.42 * u, z: 2 });
+    }
+  }
+  const box = document.getElementById("bar").getBoundingClientRect();
+  const onBox = [];
+  for (let i = 0, x = box.left + 34; !input.value && x < box.right - 34; i++, x += 24) onBox.push({ key: `box-${i}`, place: "box", x, y: box.top + 1, k: 0.56 * Math.min(1.1, Math.max(0.9, u)), z: 8 });
+  return [...spots.filter(seen), ...onBox];
+}
 
 const stillPage = matchMedia("(prefers-reduced-motion: reduce)").matches;
 (function nextBirds(first) {
   setTimeout(() => {
-    const rough = (weather?.forecast.fall || 0) > 0.3; // they sit out rain and snow
-    if (!rough && !document.hidden && !stillPage && birdsAwake() && birdLayer.childElementCount < 2) flyBirds();
+    if (!tooRough() && !document.hidden && !stillPage && birdsAwake() && birdLayer.childElementCount < 2) flyBirds();
     nextBirds(false);
   }, (first ? 5 + Math.random() * 10 : 28 + Math.random() * 50) * 1000);
 })(true);
@@ -1068,6 +1102,17 @@ mothers = startMothers({
   redraw: () => drawScene(),
   still: stillPage,
 });
+const roost = createRoost({
+  layer: document.getElementById("animals"),
+  spots: birdSpots,
+  farm: () => farm,
+  awake: birdsAwake,
+  rough: tooRough,
+  on: animalsOn,
+  still: stillPage,
+});
+globalThis.roost = roost;
+input.addEventListener("input", () => roost.scare("box")); // you are busy there
 fools = startFools({
   now: holidayNow,
   timeZone,

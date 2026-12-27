@@ -506,6 +506,34 @@ for (let i = 0; i < 125; i++) {
 }
 gif("mothers", sitting, 900);
 
+// Birds: some land on the fence, hop about, and are scared off.
+for (let i = 0; i < 20; i++) {
+  await farm("at=2026-06-21T10:30");
+  const kinds = await page.evaluate(() => {
+    farm.stop(); // only them
+    roost.arrive(3, "fence");
+    return new Set(roost.all.map((b) => b.kind)).size;
+  });
+  if (kinds === 3) break; // one of each
+}
+await page.waitForFunction(() => roost.all.some((b) => b.x > 730 && b.x < 1290 && b.y > 470), null, { timeout: 10_000, polling: 50 });
+const birds = [];
+let frightened = false;
+for (let i = 0; i < 120; i++) {
+  const file = path.join(dir, `birds-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 740, y: 500, width: 540, height: 240 } });
+  await sleep(Math.max(0, 100 - (Date.now() - at)));
+  birds.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+  if (i === 85) {
+    const [x, y] = await page.evaluate(() => { const b = roost.all.find((b) => b.state === "sat"); return [b.x, b.y - 10]; });
+    await page.mouse.move(x, y, { steps: 4 });
+    frightened = true;
+  }
+  if (frightened && (await page.evaluate(() => roost.all.length === 0))) break;
+}
+gif("birds", birds, 700);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });
