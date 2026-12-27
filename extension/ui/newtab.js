@@ -3,6 +3,7 @@
 import { debounce, h, send } from "./dom.js";
 import { createFinder } from "./finder.js";
 import { SPECIES_NAMES, startAnimals } from "./animals.js";
+import { flyBy } from "./birds.js";
 import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
@@ -678,44 +679,23 @@ clipped.observe(grid);
 clipped.observe(panel); // it pushes the cards down
 
 // ---- birds ---------------------------------------------------------------------
-// Now and then a few birds cross the sky. Not at night, and not for those who
-// would rather nothing moved.
+// Now and then a few birds cross the sky (see birds.js), from sunrise to
+// sunset; at night they are asleep. Not in rain and snow, and not for those who would rather nothing moved.
 
 const birdLayer = document.getElementById("birds");
-function flyBirds({ count = 1 + Math.floor(Math.random() * 5), fromLeft = Math.random() < 0.5, seconds = 16 + Math.random() * 12 } = {}) {
-  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
-  const y = innerHeight * (0.07 + Math.random() * 0.3);
-  const size = (1 + Math.random() * 0.9) * u; // a flock is far off or near
-  const flock = h("div", { class: "flock" });
-  for (let i = 0; i < count; i++) {
-    // A loose V behind the first one.
-    const row = Math.ceil(i / 2);
-    const side = i % 2 ? 1 : -1;
-    const dx = -row * (30 + Math.random() * 10) * size;
-    const dy = side * row * (15 + Math.random() * 8) * size;
-    const bird = document.createElementNS(NS, "svg");
-    bird.setAttribute("viewBox", "-16 -12 32 24");
-    bird.setAttribute("class", "bird");
-    bird.style.cssText = `left:${dx.toFixed(0)}px; top:${dy.toFixed(0)}px; width:${(32 * size).toFixed(1)}px; height:${(24 * size).toFixed(1)}px; --beat:${(0.42 + Math.random() * 0.2).toFixed(2)}s; --late:-${Math.random().toFixed(2)}s`;
-    bird.innerHTML = `<g class="wings"><path d="M-14,0 q7,-9 14,0 q7,-9 14,0" fill="none" stroke="${LINE}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-    flock.append(bird);
-  }
-  birdLayer.append(flock);
-  const reach = 120 * size + 60;
-  const [from, to] = fromLeft ? [-reach, innerWidth + reach] : [innerWidth + reach, -reach];
-  if (!fromLeft) flock.classList.add("leftward");
-  const drift = (Math.random() - 0.5) * innerHeight * 0.12;
-  const flight = flock.animate([{ transform: `translate(${from}px, ${y}px)` }, { transform: `translate(${to}px, ${y + drift}px)` }], { duration: seconds * 1000, easing: "linear" });
-  flight.finished.then(() => flock.remove(), () => flock.remove());
-  return flock;
+function flyBirds(options = {}) {
+  const look = underCloud(sky.look, weather?.forecast.cloud ?? 0);
+  return flyBy({ layer: birdLayer, light: (hex) => mix(hex, look.tint, look.shade), ...options });
 }
 globalThis.flyBirds = flyBirds;
+const birdsAwake = () => sky.sun.altitude > 0;
+globalThis.birdsAwake = birdsAwake;
 
 const stillPage = matchMedia("(prefers-reduced-motion: reduce)").matches;
 (function nextBirds(first) {
   setTimeout(() => {
     const rough = (weather?.forecast.fall || 0) > 0.3; // they sit out rain and snow
-    if (!rough && !document.hidden && !stillPage && sky.sun.altitude > -4 && birdLayer.childElementCount < 2) flyBirds();
+    if (!rough && !document.hidden && !stillPage && birdsAwake() && birdLayer.childElementCount < 2) flyBirds();
     nextBirds(false);
   }, (first ? 5 + Math.random() * 10 : 28 + Math.random() * 50) * 1000);
 })(true);

@@ -166,6 +166,8 @@ The finder, your recent workspaces, and a farm under a sky that follows the real
 
 The animals walk along the search box and the cards, graze, nap, and look at you. Pick one up and drop it somewhere. Double-click one for a young one of its kind, which grows up. Each wears one of 120 skins. **Hide animals** in the corner sends them away.
 
+From sunrise to sunset birds cross the sky now and then: bluebirds, robins and goldfinches in bouncy little groups, geese in a V, or a crow by itself. They sit out rain and snow.
+
 <img src="docs/screenshots/animals.gif" alt="Animals in knitted hats and scarves on the search box, in the snow" width="700" />
 
 ### Weather

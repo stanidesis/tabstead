@@ -2628,7 +2628,40 @@ test("new tab page", async (t) => {
       return { birds: el.querySelectorAll(".bird").length, inSky: el.parentElement.id === "birds" };
     });
     assert.deepEqual(flock, { birds: 3, inSky: true });
+    // Each lot its own way: songbirds, geese in a V behind the first, a crow alone.
+    const lots = await page.evaluate(() =>
+      ["songbirds", "geese", "crow"].map((way) => {
+        const el = flyBirds({ way, fromLeft: way !== "geese", seconds: 0.5 });
+        el.dataset.test = "1";
+        const birds = [...el.children];
+        const spots = birds.map((b) => ({ x: parseFloat(b.style.left), y: parseFloat(b.style.top) }));
+        return {
+          way,
+          kinds: [...new Set(birds.map((b) => b.classList[1]))],
+          many: birds.length,
+          behind: spots.slice(1).every((p) => (way === "geese" ? p.x > spots[0].x : p.x < spots[0].x)),
+          sides: [1, -1].every((s) => spots.some((p) => Math.sign(p.y - spots[0].y) === s)),
+          turned: getComputedStyle(birds[0].firstElementChild).transform.startsWith("matrix(-1"),
+          faces: birds.every((b) => b.querySelector(".head") && b.querySelectorAll(".wing").length === 2),
+          beating: birds.every((b) => b.getAnimations({ subtree: true }).length === 3 && b.getAnimations({ subtree: true }).every((a) => a.effect.getKeyframes().length > 2)),
+        };
+      })
+    );
+    const [songbirds, geese, crow] = lots;
+    assert.ok(lots.every((l) => l.faces && l.beating && l.behind), JSON.stringify(lots));
+    assert.ok(songbirds.many >= 2 && songbirds.many <= 5 && songbirds.kinds.every((k) => ["bluebird", "robin", "goldfinch"].includes(k)) && !songbirds.turned);
+    assert.ok(geese.many >= 5 && geese.many <= 9 && geese.kinds.join() === "goose" && geese.sides && geese.turned, "a V, facing the way it goes");
+    assert.deepEqual([crow.many, crow.kinds], [1, ["crow"]]);
     await until(async () => page.evaluate(() => document.querySelectorAll("#birds .flock[data-test]").length === 0), "the birds to fly off");
+    // Up with the sun, and asleep once it is down.
+    const other = await b.context.newPage();
+    const awake = [];
+    for (const time of ["03:00", "12:00", "22:30"]) {
+      await other.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-06-21T${time}&tz=America/New_York`);
+      awake.push(await other.evaluate(() => birdsAwake()));
+    }
+    await other.close();
+    assert.deepEqual(awake, [false, true, false]);
   });
 
   await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {
