@@ -8,7 +8,8 @@
 // Now and then a few songbirds land (createRoost): on the fence, the barn's
 // roof or the search box. They hop about, look round, peck and chirp, and are
 // off when the pointer or an animal gets close. From sunset a few of them
-// sleep on the fence and the barn.
+// sleep on the fence and the barn. Or one comes down on the back of an animal
+// that stands about, and rides along until it runs.
 
 import { critter } from "./chicks.js";
 import { edge, shaded } from "./shade.js";
@@ -121,6 +122,18 @@ const MOST = 4; // by day, at once
 const SHY = 74; // px: the pointer is too close
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// Riding along: what an animal can be doing for one to come to it, and for one
+// to stay on. When it hops ("fall") the bird flutters over it and comes down
+// again; anything else is too much for it.
+const STANDS = ["graze", "look", "nap", "stand"];
+const CALM = [...STANDS, "walk", "land", "fall", "nuzzle", "pair", "watch", "shiver", "swelter"];
+// Where the feet go on an animal's back, just behind its middle, when it faces
+// `side` (1 right, -1 left, or on the way round). See draw() in animals.js.
+function backOf(a, side = a.dir) {
+  const top = a.species.wool ? 15.5 : a.species.tall ? 15.7 : 19.7;
+  return { x: a.x - 10 * side * a.scale, y: a.y - (56 - top) * a.scale, k: 0.5 * a.depth, z: a.z ?? 8 };
+}
+
 // layer: the animals'. spots(): where one can sit just now, [{ key, place:
 // "fence", "roof" or "box", x, y (its feet), k (its size), z }]. farm(): the
 // animals, or null. awake(): whether it is day for birds. rough(): rain or
@@ -151,7 +164,12 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     return f.animals.find((a) => close(a, 16 + 24 * a.scale + room)) || null;
   }
   const taken = (s, but) => birds.some((b) => b !== but && b.state !== "out" && Math.hypot(b.x1 - s.x, b.y1 - s.y) < WIDE * 0.42 * (b.k + s.k));
-  const free = (but, room) => spots().filter((s) => !taken(s, but) && !byPointer(s) && !byAnimal(s, room));
+  // The backs one could come down on: not a dog's, and not a little one's.
+  const backs = () =>
+    (farm()?.animals ?? [])
+      .filter((a) => a.kind !== "dog" && a.grown > 0.9 && STANDS.includes(a.state) && a.x > 60 && a.x < innerWidth - 60 && !birds.some((b) => b.on === a && b.state !== "out"))
+      .map((a) => ({ key: `back-${a.id}`, place: "back", on: a, ...backOf(a) }));
+  const free = (but, room) => [...spots(), ...(awake() ? backs() : [])].filter((s) => !taken(s, but) && !byPointer(s) && !(s.on ? farm().rancher : byAnimal(s, room)));
 
   function add(kind, s) {
     const c = critter(layer, `visitor ${kind}`, drawBird(kind, undefined, true), WIDE);
@@ -163,7 +181,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
   }
   // x1, y1: where it sits, or is on its way to.
   function sit(b, s) {
-    Object.assign(b, { key: s.key, place: s.place, x: s.x, y: s.y, x1: s.x, y1: s.y, k: s.k, z: s.z });
+    Object.assign(b, { key: s.key, place: s.place, on: s.on, x: s.x, y: s.y, x1: s.x, y1: s.y, k: s.k, z: s.z });
   }
   // Along a bow from where it is to x, y in so many seconds.
   function fly(b, state, [x, y], [cx, cy], seconds) {
@@ -171,11 +189,11 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
   }
 
   // Some come down together, next to each other, somewhere or on `at` (a
-  // place). Returns how many.
+  // place); on an animal's back, one. Returns how many.
   function arrive(many = pick([1, 1, 2, 2, 3]), at = null) {
     const all = free(null, 60);
     const dark = !awake();
-    const places = ["fence", "fence", "fence", "box", "box", "roof"].filter((p) => (!at || p === at) && !(dark && p === "box") && all.some((s) => s.place === p));
+    const places = ["fence", "fence", "fence", "box", "box", "roof", "back", "back", "back"].filter((p) => (!at || p === at) && !(dark && p === "box") && all.some((s) => s.place === p));
     if (!places.length) return 0;
     const place = pick(places);
     const first = pick(all.filter((s) => s.place === place));
@@ -183,6 +201,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     const kind = pick(SONGBIRDS);
     const alike = Math.random() < 0.6;
     const side = first.x < innerWidth * 0.3 ? 1 : first.x > innerWidth * 0.7 ? -1 : pick([1, -1]); // 1: flying left, from the right
+    if (place === "back") many = Math.min(many, 1);
     let came = 0;
     for (const s of near) {
       if (came >= many) break;
@@ -206,6 +225,16 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     b.dir = dir;
     const x = dir > 0 ? innerWidth + 60 : -60;
     fly(b, "out", [x, innerHeight * between(0.04, 0.2)], [b.x + dir * 70, b.y - 50], clamp(Math.abs(x - b.x) / 330, 1, 4));
+  }
+  // Whether the animal it is on, or on its way to, will still have it; if not
+  // it is off.
+  function carried(b) {
+    const a = b.on;
+    const f = farm();
+    if (!f?.animals.includes(a) || a.state === "leave") leave(b);
+    else if (!CALM.includes(a.state)) fright(b, f.rancher?.x);
+    else if (f.rancher && Math.abs(f.rancher.x - b.x) < 100) fright(b, f.rancher.x);
+    return b.state !== "out";
   }
   // One takes fright and the ones beside it go with it.
   function fright(b, from) {
@@ -272,7 +301,49 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     b.c.pose(what < 0.5 ? "sit" : what < 0.72 ? "look" : what < 0.88 ? "peck" : "sit");
     if (what >= 0.88) b.c.say(pick(SAYS[b.kind]));
   }
+  // On an animal's back.
+  function ride(b, dt) {
+    if (b.goes > 0 && (b.goes -= dt) <= 0) return leave(b, b.after);
+    if (!carried(b)) return;
+    if (byPointer(b)) return fright(b, pointer.x);
+    if (!awake() || (b.stay -= dt) < 0) return leave(b);
+    const a = b.on;
+    // When the animal turns round, a hop to what is now the back of it.
+    b.side ??= a.dir;
+    const turning = b.side !== a.dir;
+    if (turning) {
+      b.dir = a.dir;
+      b.side = clamp(b.side + (a.dir * 2 * dt) / 0.32, -1, 1);
+    }
+    const hops = a.state === "fall";
+    if (hops && !b.hops && Math.random() < 0.4) b.c.say("whoa!");
+    b.hops = hops;
+    b.up = clamp((b.up ?? 0) + (hops ? 70 : -45) * dt, 0, 15);
+    b.sink = (b.sink ?? 0) + ((a.state === "nap" ? 7 : 0) - (b.sink ?? 0)) * Math.min(1, dt * 9); // it lies lower
+    const at = backOf(a, b.side);
+    Object.assign(b, at, { y: at.y + b.sink * a.scale - b.up - (1 - b.side ** 2) * 13 * b.k * 2 });
+    Object.assign(b, { x1: b.x, y1: b.y });
+    if (hops || b.up > 0 || turning) {
+      b.c.pose(hops ? "fly" : b.up > 0 ? "land" : "hop");
+      b.idle = Math.min(b.idle, 0.3);
+      return;
+    }
+    if (["fly", "land", "hop"].includes(b.c.el.dataset.pose)) b.c.pose("sit");
+    if ((b.idle -= dt) > 0) return;
+    b.idle = between(1.1, 3.4);
+    const what = Math.random();
+    if (what < 0.1) b.dir = -b.dir;
+    b.c.pose(what < 0.35 ? "sit" : what < 0.58 ? "look" : what < 0.86 ? "peck" : "sit");
+    if (what >= 0.86) b.c.say(pick(SAYS[b.kind]));
+  }
   function wing(b, dt) {
+    if (b.state === "in" && b.on) {
+      // It may have walked on meanwhile.
+      if (!carried(b)) return;
+      const { x, y } = backOf(b.on);
+      b.to = [x, y];
+      Object.assign(b, { x1: x, y1: y });
+    }
     b.t = Math.min(1, b.t + dt / b.seconds);
     // Slowing down to land; getting faster on the way out.
     const e = b.state === "in" ? 1 - (1 - b.t) ** 1.7 : b.t ** 1.35;
@@ -293,7 +364,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     const dt = Math.min(0.05, (now - last) / 1000); // a hidden page stops where it is
     last = now;
     for (const b of [...birds]) {
-      if (b.state === "sat") idle(b, dt);
+      if (b.state === "sat") (b.on ? ride : idle)(b, dt);
       else wing(b, dt);
       show(b);
     }
@@ -318,7 +389,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     if (birds.length) {
       const now = new Map(spots().map((s) => [s.key, s]));
       for (const b of sat()) {
-        if (b.hop) continue;
+        if (b.hop || b.on) continue;
         const s = now.get(b.key);
         if (s) sit(b, s);
         else if (still) b.gone = true;

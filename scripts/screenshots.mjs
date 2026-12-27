@@ -534,6 +534,48 @@ for (let i = 0; i < 120; i++) {
 }
 gif("birds", birds, 700);
 
+// One rides on a cow: it lands, the cow walks, hops, and the pointer comes.
+await farm("at=2026-06-21T10:30");
+await page.evaluate(() => {
+  const cow = farm.animals.find((a) => a.kind === "cow") ?? farm.animals.find((a) => a.kind !== "dog");
+  for (const a of [...farm.animals]) if (a !== cow) { a.el.remove(); farm.animals.splice(farm.animals.indexOf(a), 1); }
+  globalThis.doing = (state) => { cow.state = cow.el.dataset.state = state; cow.until = Infinity; };
+  Object.assign(cow, { plane: 2, perch: null, onGround: true, x: 930, dir: 1, stays: true });
+  cow.el.dataset.dir = "right";
+  doing("graze");
+  globalThis.cow = cow;
+});
+for (let i = 0; i < 40; i++) {
+  await sleep(250); // it has to take its place first
+  const robin = await page.evaluate(() => {
+    roost.arrive(1, "back");
+    const b = roost.all.find((b) => b.on === cow);
+    if (!b) return false;
+    if (b.kind === "robin") return true;
+    b.c.el.remove();
+    roost.all.splice(roost.all.indexOf(b), 1);
+    return false;
+  });
+  if (robin) break;
+}
+await page.waitForFunction(() => { const b = roost.all.find((b) => b.on === cow); return b && b.x > 730 && b.x < 1290 && b.y > 480; }, null, { timeout: 10_000, polling: 50 });
+const ride = [];
+for (let i = 0; i < 114; i++) {
+  const file = path.join(dir, `ride-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 740, y: 520, width: 540, height: 240 } });
+  await sleep(Math.max(0, 100 - (Date.now() - at)));
+  ride.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+  if (i === 42) await page.evaluate(() => doing("walk"));
+  if (i === 72) await page.evaluate(() => { Object.assign(cow, { vy: -330, vx: 30, onGround: false }); doing("fall"); });
+  if (i === 80) await page.evaluate(() => doing("graze"));
+  if (i === 100) {
+    const [x, y] = await page.evaluate(() => { const b = roost.all.find((b) => b.on === cow); return [b.x - 10, b.y - 14]; });
+    await page.mouse.move(x, y, { steps: 4 });
+  }
+}
+gif("ride", ride, 700);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

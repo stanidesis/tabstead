@@ -2763,6 +2763,72 @@ test("new tab page", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  await t.test("a bird rides on an animal's back while it stands, walks and hops, until it runs", async () => {
+    const bird = await b.context.newPage();
+    bird.on("pageerror", (e) => errors.push(e.message));
+    const go = async (time) => {
+      await bird.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-06-21T${time}&tz=America/New_York`);
+      await until(async () => bird.evaluate(() => !!globalThis.farm && !!globalThis.roost), "the farm");
+    };
+    // One comes to whichever animal it likes, which then stays there grazing.
+    const mount = () =>
+      until(async () => bird.evaluate(() => {
+        if (!roost.arrive(1, "back")) return false;
+        globalThis.rider = roost.all.at(-1);
+        globalThis.mount = rider.on;
+        mount.stays = true;
+        doing("graze");
+        return true;
+      }), "one on its way to an animal", 20_000);
+    const helpers = () => bird.evaluate(() => {
+      globalThis.doing = (state) => { mount.state = mount.el.dataset.state = state; mount.until = Infinity; };
+    });
+    const now = () => bird.evaluate(() => ({ state: rider.state, pose: rider.c.el.dataset.pose, dx: rider.x - mount.x, dy: mount.y - rider.y, z: Number(rider.c.el.style.zIndex), on: Number(mount.el.style.zIndex), x: mount.x, dir: mount.dir, scale: mount.scale, kind: mount.kind }));
+
+    await go("12:00");
+    await helpers();
+    await mount();
+    await until(async () => (await now()).state === "sat", "it to be on its back", 9000);
+    const there = await now();
+    assert.notEqual(there.kind, "dog");
+    assert.equal(there.z, there.on, "in among the animals of that field");
+    assert.ok(Math.abs(there.dx + 10 * there.dir * there.scale) < 3 && there.dy > 30 * there.scale && there.dy < 48 * there.scale, JSON.stringify(there));
+    assert.equal(await bird.evaluate(() => roost.all.filter((b) => b.on === mount).length), 1);
+
+    // Along with it, whichever way it goes.
+    await bird.evaluate(() => { doing("walk"); mount.dir = mount.x < innerWidth / 2 ? 1 : -1; mount.el.dataset.dir = mount.dir > 0 ? "right" : "left"; });
+    await bird.waitForTimeout(1800);
+    const along = await now();
+    assert.ok(Math.abs(along.x - there.x) > 8, "it has walked");
+    assert.equal(along.state, "sat");
+    assert.ok(Math.abs(along.dx + 10 * along.dir * along.scale) < 4, JSON.stringify(along));
+
+    // Over it while it hops, and down again.
+    await bird.evaluate(() => { mount.vy = -330; mount.vx = 0; mount.perch = null; mount.onGround = false; doing("fall"); });
+    await until(async () => (await now()).pose === "fly", "it to flutter", 2000);
+    await until(async () => bird.evaluate(() => mount.state !== "fall" && (doing("graze"), true)), "the animal to land", 4000);
+    await until(async () => { const b = await now(); return b.state === "sat" && !["fly", "land"].includes(b.pose); }, "it to settle again", 4000);
+
+    // The rancher: the animal runs, and it is off.
+    await bird.evaluate(() => farm.chase(barnAt.door));
+    await until(async () => (await now()).state === "out", "it to be off", 15_000);
+
+    // The pointer; and nobody rides at night, or with no animals.
+    await go("12:00");
+    await helpers();
+    await mount();
+    await until(async () => (await now()).state === "sat", "another on an animal", 9000);
+    const at = await bird.evaluate(() => ({ x: rider.x, y: rider.y }));
+    await bird.mouse.move(at.x - 6, at.y - 10);
+    await until(async () => (await now()).state === "out", "it to shy at the pointer", 3000);
+    assert.equal(await bird.evaluate(() => { farm.stop(); return roost.arrive(1, "back"); }), 0);
+    await go("23:00");
+    await until(async () => bird.evaluate(() => farm.animals.some((a) => ["graze", "look", "nap"].includes(a.state))), "one standing about at night", 20_000);
+    assert.equal(await bird.evaluate(() => roost.arrive(1, "back")), 0);
+    await bird.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {
     await until(
       async () => page.evaluate(() => farm.animals.length === Math.max(4, Math.min(8, Math.round(innerWidth / 240))) && farm.animals.every((a) => a.onGround || !!a.perch)),
