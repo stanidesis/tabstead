@@ -64,6 +64,13 @@ export function placeFor(timeZone, date = new Date()) {
   return { lat, lon: Math.max(-180, Math.min(180, (Math.min(jan, jul) / 60) * 15)) };
 }
 
+// "spring", "summer", "autumn" or "winter", by the month, at that latitude.
+export function seasonAt(date, timeZone, lat) {
+  const month = Number(date.toLocaleString("en-US", { timeZone, month: "numeric" })); // 1 … 12
+  const quarter = Math.floor((month % 12) / 3); // 0: December to February
+  return ["winter", "spring", "summer", "autumn"][(quarter + (lat < 0 ? 2 : 0)) % 4];
+}
+
 // The sun's altitude (degrees above the horizon) and azimuth (degrees
 // clockwise from north) at a place and moment. Good to a fraction of a degree.
 export function sunAt(date, lat, lon) {

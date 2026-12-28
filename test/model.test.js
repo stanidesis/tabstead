@@ -25,7 +25,7 @@ import {
 import { asUrl, engineUrl, foundByUrl, inAbout, keywordQuery, matchEngines, isExact, onlyByAbout, rank, score, scoreItem, snippet } from "../extension/lib/search.js";
 import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
-import { lookFor, moonPhase, placeFor, skyAt, sunAt } from "../extension/lib/sky.js";
+import { lookFor, moonPhase, placeFor, seasonAt, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
 import { dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
@@ -330,6 +330,13 @@ test("splitIcon takes a leading emoji off a name", () => {
   assert.deepEqual(splitIcon("2024 taxes"), { icon: "", name: "2024 taxes" });
   assert.deepEqual(splitIcon("🎉"), { icon: "", name: "🎉" }, "a name that is only an emoji stays a name");
   assert.deepEqual(splitIcon("Party 🎉"), { icon: "", name: "Party 🎉" });
+});
+
+test("the seasons, which are the other way round in the south", () => {
+  const at = (month, lat, zone = "America/New_York") => seasonAt(new Date(Date.UTC(2026, month - 1, 15, 12)), zone, lat);
+  assert.deepEqual([1, 2, 3, 5, 6, 8, 9, 11, 12].map((m) => at(m, 40)), ["winter", "winter", "spring", "spring", "summer", "summer", "autumn", "autumn", "winter"]);
+  assert.deepEqual([1, 4, 7, 10].map((m) => at(m, -34)), ["summer", "autumn", "winter", "spring"]);
+  assert.equal(seasonAt(new Date("2026-02-28T14:00:00Z"), "Pacific/Auckland", 40), "spring", "by the date there: the first of March");
 });
 
 test("the sun is where it should be", () => {

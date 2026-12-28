@@ -244,6 +244,44 @@ body::before {
   animation: none;
   transform: scaleY(0.55);
 }
+/* The owl faces you, and only its face goes round. */
+.critter.visitor.owl .whole {
+  transform: none;
+}
+.critter.visitor.owl .says {
+  top: -15px;
+}
+.critter.owl .face {
+  transition: transform 0.4s ease-in-out;
+}
+.critter.owl .pupil {
+  transform: translate(var(--px, 0), var(--py, 0));
+  transition: transform 0.2s;
+}
+.owl[data-pose="left"] .face {
+  transform: translateX(-9px);
+}
+.owl[data-pose="right"] .face {
+  transform: translateX(9px);
+}
+.owl[data-pose="spin"] .face {
+  animation: owl-round 2.2s ease-in-out;
+}
+@keyframes owl-round {
+  0% { transform: translateX(0); }
+  38%, 48% { transform: translateX(41px); }
+  48.1%, 58% { transform: translateX(-41px); }
+  100% { transform: translateX(0); }
+}
+.critter.owl .vane {
+  transform-box: view-box;
+  transform-origin: 26px 46px;
+  animation: owl-wings 0.62s ease-in-out infinite;
+}
+@keyframes owl-wings {
+  0%, 100% { transform: rotate(16deg); }
+  50% { transform: rotate(-20deg) scaleY(0.8); }
+}
 /* Asleep: down on its feet, fluffed up, its head drawn in. */
 .visitor:is([data-pose="sleep"], [data-pose="peek"]) .whole {
   transform: translate(3px, 5px) rotate(-16deg) scale(0.94, 1.2);

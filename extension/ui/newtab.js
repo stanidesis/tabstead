@@ -7,7 +7,7 @@ import { createRoost, flyBy } from "./birds.js";
 import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
-import { mix, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
+import { mix, seasonAt, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
 import { easterDay, foolsDay, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
 import { clover, fourLeafAt, fourLeafClover, potOfGold, rainbow, startPatrick } from "./patrick.js";
 import { daffodils, eggInPlace, startEaster } from "./easter.js";
@@ -686,21 +686,24 @@ clipped.observe(panel); // it pushes the cards down
 const birdLayer = document.getElementById("birds");
 function flyBirds(options = {}) {
   const look = underCloud(sky.look, weather?.forecast.cloud ?? 0);
-  return flyBy({ layer: birdLayer, light: (hex) => mix(hex, look.tint, look.shade), ...options });
+  return flyBy({ layer: birdLayer, light: (hex) => mix(hex, look.tint, look.shade), season: season(), ...options });
 }
 globalThis.flyBirds = flyBirds;
+const season = () => seasonAt(now(), timeZone, sky.place.lat);
 const birdsAwake = () => sky.sun.altitude > 0;
 globalThis.birdsAwake = birdsAwake;
 const tooRough = () => (weather?.forecast.fall || 0) > 0.3; // they sit out rain and snow
 
 // Where a bird can sit: along the fence, on the barn's roof and the silo, on
-// the search box, and the crow on the scarecrow's hat. Not where the page covers it, nor in front of what
+// the search box, the crow on the scarecrow's hat, and at night the owl on
+// top of the barn (or of the silo, when there is something up there). Not where the page covers it, nor in front of what
 // the day has put there.
 function birdSpots() {
   if (!barnAt) return [];
   const w = innerWidth;
   const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
   const kb = 0.66 * u;
+  const drawn = (v) => Number(v.toFixed(1)); // the scale things are drawn at, see n() in drawScene()
   const wrongs = fools?.wrong ?? new Set();
   const eggs = easterDay(holidayNow(), timeZone);
   const covers = [...document.querySelectorAll("#logo, #bar, #panel, #grid .card, #weather .board")].map((el) => el.getBoundingClientRect()).filter((b) => b.width);
@@ -715,14 +718,15 @@ function birdSpots() {
   }
   if (!fools?.visiting) {
     const flag = presidentsDay(holidayNow(), timeZone) || eggs;
-    for (const [i, [x, y]] of [[37, 13.4], [83, 13.4], [60, -1.4], [155, 13]].entries()) {
+    for (const [i, [x, y]] of [[37, 12.6], [83, 12.6], [60, -2], [155, 11.6]].entries()) {
       if ((i === 2 && flag) || (i === 3 && wrongs.has("pencil"))) continue;
-      spots.push({ key: `roof-${i}`, place: "roof", x: barnAt.left + (8 + x) * kb, y: barnAt.top + (6 + y) * kb, k: 0.42 * u, z: 2 });
+      const owls = !birdsAwake() && i === (flag ? 3 : 2);
+      spots.push({ key: `roof-${i}${owls ? "-owl" : ""}`, place: owls ? "peak" : "roof", x: barnAt.left + 8 * kb + x * drawn(kb), y: barnAt.top + 6 * kb + y * drawn(kb), k: (owls ? 0.58 : 0.42) * u, z: 2 });
     }
   }
   // Unless there is an egg on it.
   if (!(eggs && easter?.laid.some(({ key }) => key === "scarecrow")))
-    spots.push({ key: `hat-${Math.round(crow)}`, place: "hat", x: crow, y: groundY(crow) + (4 - 105.5 * 0.95) * u, k: 0.66 * u, z: 6 });
+    spots.push({ key: `hat-${Math.round(crow)}`, place: "hat", x: crow, y: groundY(crow) + 4 * u - 111.3 * drawn(0.95 * u), k: 0.66 * u, z: 6 });
   const box = document.getElementById("bar").getBoundingClientRect();
   const onBox = [];
   for (let i = 0, x = box.left + 34; !input.value && x < box.right - 34; i++, x += 24) onBox.push({ key: `box-${i}`, place: "box", x, y: box.top + 1, k: 0.56 * Math.min(1.1, Math.max(0.9, u)), z: 8 });
@@ -1113,6 +1117,7 @@ const roost = createRoost({
   awake: birdsAwake,
   rough: tooRough,
   on: animalsOn,
+  season,
   still: stillPage,
 });
 globalThis.roost = roost;

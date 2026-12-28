@@ -87,6 +87,33 @@ function startSite() {
   });
 }
 
+// Double-clicks the barn, where no animal is in front of it: that would be a
+// double-click on the animal.
+async function dblclickBarn(page) {
+  const [x, y] = await until(
+    () =>
+      page.evaluate(() => {
+        for (const [across, down] of [[0.5, 0.5], [0.5, 0.3], [0.3, 0.35], [0.6, 0.65], [0.2, 0.6]]) {
+          const at = [barnAt.left + (barnAt.right - barnAt.left) * across, barnAt.top + (barnAt.bottom - barnAt.top) * down];
+          if (!document.elementFromPoint(...at)?.closest("#bar, #panel, .card, footer, .animal")) return at;
+        }
+        return null;
+      }),
+    "a clear view of the barn"
+  );
+  await page.mouse.dblclick(x, y);
+}
+
+// Four seconds before sunrise in New York on June 21, 2026.
+const beforeSunrise = (at) =>
+  at.evaluate(async () => {
+    const { skyAt } = await import("../lib/sky.js");
+    const from = Date.parse("2026-06-21T04:00:00-04:00");
+    let s = 0;
+    while (skyAt(new Date(from + s * 1000), "America/New_York").sun.altitude <= 0) s += 1;
+    return new Date(from + (s - 4) * 1000 - 4 * 3600_000).toISOString().slice(11, 19);
+  });
+
 async function until(check, what, timeout = 15_000) {
   const start = Date.now();
   let last;
@@ -309,6 +336,7 @@ test("workspaces in one browser", async (t) => {
     assert.match(await hit.innerText(), /Two/);
     await page.keyboard.press("Enter");
     await until(async () => (await b.state(win.id)).currentWorkspace === two, "window to switch to Two");
+    await until(async () => (await b.urls(win.id)).length === 1, "the other tabs to close");
     assert.deepEqual(await b.urls(win.id), [site.page("x")]);
   });
 
@@ -1645,8 +1673,7 @@ test("new tab page", async (t) => {
     assert.ok(await page.evaluate(() => farm.animals.every((a) => getComputedStyle(a.el.querySelector(".winter:not(.woolhat)")).display !== "none")), "scarves on");
 
     // Double-click the barn: he blows the horn, then goes after them.
-    const barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "toot"), "the horn");
     assert.equal(await page.evaluate(() => farm.rancher.bubble.textContent), "happy 2027!");
     assert.ok(await page.evaluate(() => getComputedStyle(farm.rancher.el.querySelector(".horn")).display !== "none"));
@@ -1795,7 +1822,7 @@ test("new tab page", async (t) => {
 
     // The rancher can't say yet.
     let barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "read"), "him to read");
     assert.deepEqual(await page.evaluate(() => [farm.rancher.bubble.textContent, farm.rancher.el.classList.contains("dressed"), getComputedStyle(farm.rancher.el.querySelector(".scroll")).display]), ["not yet!", true, "inline"]);
 
@@ -1825,7 +1852,7 @@ test("new tab page", async (t) => {
     assert.equal(await sign(), "EARLY SPRING!");
     assert.equal(await page.evaluate(() => document.querySelector(".groundhog.walker").hidden), false, "out and about");
     barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "read"), "him to read it again", 20_000);
     assert.equal(await page.evaluate(() => farm.rancher.bubble.textContent), "an early spring!");
     await until(async () => page.evaluate(() => farm.rancher?.state === "chase"), "the chase after it", 10_000);
@@ -1881,8 +1908,7 @@ test("new tab page", async (t) => {
 
     // Any day of it, double-click the barn: firecrackers, then after them.
     await go("2027-02-09T15:00");
-    const barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "crackers"), "the firecrackers", 20_000);
     await until(async () => page.evaluate(() => farm.rancher?.state === "chase"), "the chase after", 10_000);
 
@@ -1968,8 +1994,7 @@ test("new tab page", async (t) => {
     // Double-click the barn: the flower, then after the animals.
     await go("2027-02-14T15:00");
     assert.ok((await looks()).rose, "still holding it in the afternoon");
-    const barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "offer"), "the flower", 45_000);
     await until(async () => page.evaluate(() => farm.rancher?.state === "chase"), "the chase after", 10_000);
 
@@ -2038,8 +2063,7 @@ test("new tab page", async (t) => {
     // Double-click the barn: he salutes the mountain, then after the animals.
     await go("2027-02-15T15:00");
     assert.equal((await looks()).faces.length, 4, "the faces there all afternoon");
-    const barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "salute"), "a salute", 15_000);
     assert.equal(await page.evaluate(() => farm.rancher.bubble.textContent), "magnificent!");
     await until(async () => page.evaluate(() => farm.rancher?.state === "chase"), "the chase after", 10_000);
@@ -2144,8 +2168,7 @@ test("new tab page", async (t) => {
 
     // Double-click the barn: he goes for the gold and gets a handful of clover.
     await go("2027-03-17T16:30");
-    const barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "dive"), "him to dive for it", 20_000);
     await until(async () => page.evaluate(() => farm.rancher?.state === "handful"), "him to get up", 8000);
     assert.deepEqual(await page.evaluate(() => [farm.rancher.bubble.textContent, getComputedStyle(farm.rancher.el.querySelector(".handful")).display, document.querySelectorAll("#scene .gold-pot").length]), ["every time…", "inline", 0]);
@@ -2243,8 +2266,7 @@ test("new tab page", async (t) => {
     // Double-click the barn: a rabbit, he thinks. The real one has a look.
     await go("2027-03-28T10:10");
     await until(async () => (await eggs()).length === 12, "a new round");
-    const barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2 + 20);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "bunny"), "the rancher as a rabbit", 10_000);
     assert.equal(await page.evaluate(() => getComputedStyle(farm.rancher.el.querySelector(".suit")).display), "inline");
     await until(async () => page.evaluate(() => document.querySelector(".rabbit.visiting .says")?.textContent === "…"), "the look it gives him", 6000);
@@ -2343,8 +2365,7 @@ test("new tab page", async (t) => {
     assert.ok(!(await flowers()).some((k) => before.picked.includes(k)));
 
     // Double-click the barn: his mother comes out after him.
-    const barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2 + 20);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => document.querySelector(".mama .says")?.textContent === "young man!"), "her", 20_000);
     await until(async () => page.evaluate(() => farm.rancher?.state === "caught"), "him to stop", 6000);
     await until(async () => page.evaluate(() => document.querySelector(".mama")?.dataset.pose === "wipe"), "her to wipe his face", 15_000);
@@ -2433,7 +2454,13 @@ test("new tab page", async (t) => {
       watch.observe(document.getElementById("animals"), { subtree: true, childList: true });
       return new Promise((done) => {
         const poke = setInterval(() => { for (const a of farm.animals) if (["walk", "look", "graze", "nap"].includes(a.state)) a.until = a.clock; }, 60);
-        setTimeout(() => { clearInterval(poke); watch.disconnect(); done([...heard].map((x) => { const [kind, word] = x.split(":"); return own[kind] === word; })); }, 6000);
+        const start = performance.now();
+        const enough = setInterval(() => {
+          if (performance.now() - start < (heard.size >= 2 ? 6000 : 25_000)) return;
+          for (const timer of [poke, enough]) clearInterval(timer);
+          watch.disconnect();
+          done([...heard].map((x) => { const [kind, word] = x.split(":"); return own[kind] === word; }));
+        }, 100);
       });
     });
     assert.ok(said.length >= 2, "some of them spoke");
@@ -2457,8 +2484,7 @@ test("new tab page", async (t) => {
     await until(async () => (await wrong()).length === 5, "a new round");
 
     // Double-click the barn: he comes out after them, and it goes the other way.
-    const barn = await page.evaluate(() => barnAt);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     await until(async () => page.evaluate(() => farm.rancher?.state === "stroll" && farm.animals.filter((a) => a.state === "stare").length >= 3), "them all to look at him", 15_000);
     assert.equal(await page.evaluate(() => farm.animals.filter((a) => a.state === "flee").length), 0, "nobody runs");
     assert.ok(await page.evaluate(() => farm.animals.filter((a) => a.state === "stare" && Math.abs(farm.rancher.x - a.x) > 40).every((a) => a.dir === Math.sign(farm.rancher.x - a.x))), "facing him");
@@ -2486,7 +2512,7 @@ test("new tab page", async (t) => {
     assert.ok(await page.evaluate(() => farm.animals.filter((a) => a.state === "watch").length >= 2), "the rest watching");
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".visitors")).pointerEvents), "none", "clicks go through it");
     const low = await page.evaluate(() => farm.animals.find((a) => a.state === "lifted").y);
-    await page.mouse.dblclick((barn.left + barn.right) / 2, (barn.top + barn.bottom) / 2);
+    await dblclickBarn(page);
     assert.equal(await page.evaluate(() => farm.rancher), null, "there is only one of him");
     await until(async () => page.evaluate(() => document.querySelector(".on-roof .says")?.textContent === "april fools!"), "april fools!", 15_000);
     assert.ok((await page.evaluate(() => farm.animals.find((a) => a.state === "lifted")?.y)) < low - 20, "she went up");
@@ -2668,7 +2694,7 @@ test("new tab page", async (t) => {
     const bird = await b.context.newPage();
     bird.on("pageerror", (e) => errors.push(e.message));
     const go = (time, more = "") => bird.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-06-21T${time}&tz=America/New_York${more}`);
-    const all = () => bird.evaluate(() => roost.all.map((b) => ({ kind: b.kind, place: b.place, state: b.state, pose: b.c.el.dataset.pose, x: b.x, y: b.y, z: Number(b.c.el.style.zIndex) })));
+    const all = () => bird.evaluate(() => roost.all.filter((b) => b.kind !== "owl").map((b) => ({ kind: b.kind, place: b.place, state: b.state, pose: b.c.el.dataset.pose, x: b.x, y: b.y, z: Number(b.c.el.style.zIndex) })));
     // Others come of their own accord meanwhile: only those there now.
     const mark = () => bird.evaluate(() => { for (const b of roost.all) b.c.el.dataset.mine = "1"; });
     const marked = (state) => bird.evaluate((state) => roost.all.filter((b) => b.c.el.dataset.mine && b.place === "fence").every((b) => b.state === state), state);
@@ -2738,14 +2764,7 @@ test("new tab page", async (t) => {
     assert.equal((await all())[0].state, "sat");
 
     // Sunrise wakes them.
-    const sunrise = await bird.evaluate(async () => {
-      const { skyAt } = await import("../lib/sky.js");
-      const from = Date.parse("2026-06-21T04:00:00-04:00");
-      let s = 0;
-      while (skyAt(new Date(from + s * 1000), "America/New_York").sun.altitude <= 0) s += 1;
-      return new Date(from + (s - 4) * 1000 - 4 * 3600_000).toISOString().slice(11, 19);
-    });
-    await go(sunrise);
+    await go(await beforeSunrise(bird));
     await until(async () => { const b = await all(); return b.length >= 2 && b.every((o) => o.pose === "sleep"); }, "them asleep before sunrise", 3000);
     await alone();
     await bird.waitForTimeout(4000);
@@ -2882,18 +2901,93 @@ test("new tab page", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  await t.test("an owl is up on the barn at night, and birds go by the season", async () => {
+    const bird = await b.context.newPage();
+    bird.on("pageerror", (e) => errors.push(e.message));
+    const go = async (at, more = "&tz=America/New_York") => {
+      await bird.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=${at}${more}`);
+      await until(async () => bird.evaluate(() => !!globalThis.farm && !!globalThis.roost), "the farm");
+    };
+    const owls = () => bird.evaluate(() => roost.all.filter((b) => b.kind === "owl").map((o) => ({ state: o.state, pose: o.c.el.dataset.pose, says: o.c.el.querySelector(".says").textContent, x: o.x, y: o.y, z: Number(o.c.el.style.zIndex), blinks: getComputedStyle(o.c.el.querySelector(".eye")).animationName })));
+    // Where the barn's or the silo's top is as drawn.
+    const top = (what) => bird.evaluate((what) => {
+      const roof = [...document.querySelectorAll("#scene polygon")].find((p) => p.getAttribute("points") === "20,24 60,-2 100,24");
+      const m = roof.getScreenCTM();
+      const [x, y] = { barn: [60, -2], silo: [155, 12] }[what];
+      return { x: m.a * x + m.e, y: m.d * y + m.f };
+    }, what);
+    const isOn = (o, at) => Math.abs(o.x - at.x) < 1 && Math.abs(o.y - at.y) < 1.5;
+
+    // There when the page opens, awake, on the very top.
+    await go("2026-06-21T23:00");
+    await until(async () => (await owls()).length === 1, "the owl", 3000);
+    const [there] = await owls();
+    assert.ok(there.state === "sat" && there.z === 2 && there.blinks === "blink", JSON.stringify(there));
+    assert.ok(isOn(there, await top("barn")), "on the ridge");
+    assert.equal(await bird.evaluate(() => roost.arrive(1, "peak")), 0, "there is only one");
+    // Its head follows the pointer; it stays when that is close.
+    await bird.mouse.move(there.x + 160, there.y - 20);
+    await until(async () => (await owls())[0].pose === "right", "it to look right", 2000);
+    await bird.mouse.move(there.x + 5, there.y - 20);
+    await until(async () => (await owls())[0].says === "hoo?", "a hoo?", 2000);
+    await bird.mouse.move(there.x - 75, there.y - 30);
+    await until(async () => (await owls())[0].pose === "left", "it to look left", 2000);
+    assert.equal((await owls())[0].state, "sat");
+
+    // Off at sunrise, and not there by day, nor in the rain.
+    await go(`2026-06-21T${await beforeSunrise(bird)}`);
+    await until(async () => (await owls()).length === 1, "the owl before sunrise", 3000);
+    await bird.waitForTimeout(4000);
+    await bird.evaluate(() => dispatchEvent(new Event("resize"))); // the sky is looked at anew
+    await until(async () => (await owls()).every((o) => o.state === "out"), "it to be off", 5000);
+    assert.equal(await bird.evaluate(() => roost.arrive(1, "peak")), 0);
+    await go("2026-06-21T23:00", "&tz=America/New_York&weather=65&temp=12");
+    await bird.waitForTimeout(1500);
+    assert.deepEqual((await owls()).filter((o) => o.state !== "out"), []);
+    // A flag is on the barn: it takes the silo. With nothing moving, it sits there.
+    await bird.emulateMedia({ reducedMotion: "reduce" });
+    await go("2027-02-15T23:00");
+    await until(async () => (await owls()).length === 1, "the owl on Presidents' Day", 5000);
+    const [silo] = await owls();
+    assert.ok(isOn(silo, await top("silo")) && silo.pose === "sit" && silo.blinks === "none", JSON.stringify(silo));
+    await bird.emulateMedia({ reducedMotion: "no-preference" });
+
+    // Geese: one way in autumn, back in spring, the other way round down under.
+    // Robins: more of them in spring.
+    const season = () => bird.evaluate(() => {
+      const send = (way) => { const el = flyBirds({ way }); el.remove(); return el; };
+      const geese = new Set(Array.from({ length: 12 }, () => send("geese").classList.contains("leftward")));
+      const robins = Array.from({ length: 300 }, () => send("songbirds").firstElementChild.classList.contains("robin")).filter(Boolean).length / 300;
+      return { geese: [...geese], many: robins > 0.47 };
+    });
+    await go("2026-10-10T12:00");
+    assert.deepEqual(await season(), { geese: [false], many: false });
+    await go("2027-04-10T12:00");
+    assert.deepEqual(await season(), { geese: [true], many: true });
+    await go("2027-04-10T12:00", "&tz=Australia/Sydney");
+    assert.deepEqual(await season(), { geese: [false], many: false });
+    await bird.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {
     await until(
       async () => page.evaluate(() => farm.animals.length === Math.max(4, Math.min(8, Math.round(innerWidth / 240))) && farm.animals.every((a) => a.onGround || !!a.perch)),
       "all the animals to have dropped in",
       30_000
     );
-    const herd = await page.evaluate(() => farm.animals.map((a) => `${a.kind} ${a.skin}`).sort());
+    // None of them is to wander off meanwhile: another would come in its place.
+    const herd = await page.evaluate(() => {
+      for (const a of farm.animals) {
+        a.stays = true;
+        if (a.state === "leave") Object.assign(a, { state: "walk", until: a.clock + 5 });
+      }
+      return farm.animals.map((a) => `${a.kind} ${a.skin}`).sort();
+    });
     // Anywhere else does nothing.
     await page.mouse.dblclick(5, 5);
     assert.equal(await page.evaluate(() => farm.rancher), null);
-    const spot = await page.evaluate(() => ({ x: (barnAt.left + barnAt.right) / 2, y: barnAt.top + (barnAt.bottom - barnAt.top) * 0.3 }));
-    await page.mouse.dblclick(spot.x, spot.y);
+    await dblclickBarn(page);
     await page.locator(".rancher").waitFor();
     const start = await page.evaluate(() => ({ state: farm.rancher.state, scale: farm.rancher.scale, x: farm.rancher.x, door: barnAt.door }));
     assert.equal(start.state, "out");

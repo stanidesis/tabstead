@@ -602,6 +602,28 @@ await page.evaluate(() => { for (const b of roost.all) if (b.kind !== "crow") b.
 await film(() => true, 38);
 gif("crow", crow, 700);
 
+// The owl on the barn at night: it looks about, turns its head all the way
+// round, hoots, and watches the pointer go past.
+await farm("at=2026-06-21T23:00", 3000);
+const perch = await page.evaluate(() => {
+  const o = roost.all.find((b) => b.kind === "owl");
+  globalThis.owl = (pose, says) => { o.idle = 9; o.c.pose(pose); if (says) o.c.say(says); };
+  owl("sit");
+  return { x: o.x, y: o.y };
+});
+const owl = [];
+const acts = { 6: ["left"], 16: ["right"], 26: ["sit"], 32: ["spin"], 57: ["sit", "hoo-hoo!"] };
+for (let i = 0; i < 100; i++) {
+  if (acts[i]) await page.evaluate((a) => globalThis.owl(...a), acts[i]);
+  if (i >= 72 && i < 94) await page.mouse.move(perch.x - 110 + (i - 72) * 11, perch.y - 60); // over its head
+  const file = path.join(dir, `owl-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, clip: { x: 0, y: perch.y - 78, width: 196, height: 128 } });
+  await sleep(Math.max(0, 100 - (Date.now() - at)));
+  owl.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+}
+gif("owl", owl, 392);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });
