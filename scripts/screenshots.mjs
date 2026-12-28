@@ -625,7 +625,7 @@ await page.evaluate(() => {
 await page.waitForFunction(() => roost.pest(), null, { timeout: 15_000 });
 await page.evaluate(() => farm.chase(barnAt.door));
 const crow = [];
-const film = async (going, most) => {
+const follow = async (going, most) => {
   for (let i = 0; i < most && (await page.evaluate(going)); i++) {
     const file = path.join(dir, `crow-${crow.length}.png`);
     const at = Date.now();
@@ -635,10 +635,10 @@ const film = async (going, most) => {
   }
 };
 await page.waitForFunction(() => farm.rancher?.x > 700 && farm.rancher.plane === 2, null, { timeout: 20_000, polling: 50 });
-await film(() => farm.rancher.state !== "back" && farm.rancher.state !== "cross", 95);
+await follow(() => farm.rancher.state !== "back" && farm.rancher.state !== "cross", 95);
 await page.waitForFunction(() => { const b = roost.all.find((b) => b.kind === "crow" && b.state === "in"); return b && b.x > 760; }, null, { timeout: 40_000, polling: 50 });
 await page.evaluate(() => { for (const b of roost.all) if (b.kind !== "crow") b.c.el.style.display = "none"; });
-await film(() => true, 38);
+await follow(() => true, 38);
 gif("crow", crow, 700);
 
 // The owl on the barn at night: it looks about, turns its head all the way
