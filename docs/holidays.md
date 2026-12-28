@@ -55,7 +55,7 @@ decided. Each holiday gets its own design section before it is built.
 | Easter | Computed | Saturday evening the rabbit comes; the Sunday, with an egg roll in the afternoon | A rabbit hides a dozen eggs; clicked eggs hatch chicks, and their mother fetches them; bunny ears and bonnets |
 | Mother's Day | 2nd Sunday of May | The day; the portrait at 5:09 pm (on May 9th) | Animals followed by their young, flowers fetched for crowns, a painted banner, ducklings, the rancher's mother, a family portrait |
 | Memorial Day | Last Monday of May | The day; the flag raised at noon; a minute's silence at 3:00 | Quiet. Poppies, laid at the foot of the flagpole; the flag at half-staff until noon |
-| Father's Day | 3rd Sunday of Jun | The day | To be decided: the bulls' turn, and not their young again |
+| Father's Day | 3rd Sunday of Jun | The day; the cookout at 6:20 pm (on June 20th) | Bulls in socks and sandals who tell jokes and fix things that weren't broken, the lawn mown, a cookout |
 | Independence Day | Jul 4 | Bunting from Jul 1; fireworks at dusk on the 4th | Bunting on barn and fence, fireworks, 🎆 in the parade |
 | Columbus Day | 2nd Monday of Oct | The day | A toy sailboat on the pond, paper sailor hats |
 | Halloween | Oct 31 | Jack-o'-lanterns from Oct 24; costumes on the 31st | Costumes, lit pumpkins on the fence, bats across the moon, the scarecrow dressed up |
@@ -508,4 +508,45 @@ it, and there are no words, hats, banners or counters.
   Day: the moment at 3:00", the last two half a minute before.
 - **Reduced motion.** The poppies and the flag still, at the right height for
   the time; a clicked poppy is laid at once; no rancher and no silence.
+- **Hidden tabs** set nothing off.
+
+## Father's Day (built)
+
+Code: `lib/holidays.js` (the date, `cookoutAt`), `ui/fathers.js` (the jokes,
+how things look once fixed, the lawn, the grill and the clock), what the bulls
+and the rancher do in `ui/animals.js`.
+
+The bulls' day, and not their young again. Nothing is addressed to whoever is
+looking at the page.
+
+- **Outfits.** Bulls: white socks pulled up, sandals, reading glasses pushed up
+  on the head. The rest: a crooked necktie. There are always two bulls, four
+  for the cookout.
+- **Click something to have it fixed**: a fence post, the silo, a hay bale, the
+  scarecrow, the apple tree or the barn door. The nearest bull with nothing to
+  do comes with a toolbox, hammers, steps back and slaps it: "that's not going
+  anywhere." It is now crooked, with a plank and duct tape. It stays so for the
+  day, in new tabs too. If he is picked up on the way it is done afterwards.
+- **Click a bull** for a joke: the question, a wait that is a bit too long, the
+  answer. Those near him groan, one falls over, and he laughs by himself. None
+  comes round again until all of them have been told.
+- **Double-click the barn**: nobody is chased. The rancher comes out in very
+  white sneakers and mows a lawn in the middle field, in stripes that stay for
+  the day. The bulls approve of the lines. Then one of the others walks over
+  it ("hey! off the grass!") and leaves hoofprints. Not in the minute before
+  the cookout.
+- **The cookout**, at the time that reads like the date: 6:20 pm on June 20th.
+  One bull in an apron has the tongs, clicks them twice and won't be helped;
+  the others stand round with their arms folded. It flares up, and when the
+  smoke clears his eyebrows are gone ("…it's fine."). Everyone lines up for
+  corn on the cob, a little burnt. Corn only. The grill stands there covered
+  before, and open after, clear of the workspace cards. Where they leave no
+  room it is only out for the cookout, and clicks go through to them. In the rain it goes ahead under an umbrella.
+- **The weather**, if it is on: hot or cold, "who touched the thermostat?";
+  rain, "we needed this."
+- **Open / Find title bar:** the animals trail 👔.
+- **Settings:** "Father's Day" and "Father's Day: the cookout", which jumps to
+  half a minute before.
+- **Reduced motion.** The outfits and the jokes; what is clicked is fixed at
+  once; no cookout and no mowing.
 - **Hidden tabs** set nothing off.

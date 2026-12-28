@@ -339,7 +339,7 @@ const farm = async (query, settle = 9000) => {
   await page.waitForSelector(".card");
   await sleep(settle); // let the animals drop in and settle
 };
-await farm("at=2026-06-21T10:30");
+await farm("at=2026-06-22T10:30");
 await shoot(page, "newtab");
 for (const [name, query] of [
   ["weather-snow", "at=2026-01-12T14:00&weather=73&temp=-4"],
@@ -529,9 +529,25 @@ for (let i = 0; i < 230; i++) {
 }
 gif("memorial", raising, 760);
 
+// Father's Day: the cookout, from the click of the tongs to the corn.
+await farm("at=2027-06-20T18:19:32", 0);
+await page.waitForFunction(() => document.querySelector(".grill")?.dataset.stage === "lit", null, { timeout: 40_000 });
+await sleep(9000);
+const across = await page.evaluate(() => Math.max(0, Math.min(innerWidth - 760, Math.round(document.querySelector(".grill").getBoundingClientRect().x) - 260)));
+const cookout = [];
+for (let i = 0; i < 260; i++) {
+  const file = path.join(dir, `fathers-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: across, y: 455, width: 760, height: 260 } });
+  await sleep(Math.max(0, 125 - (Date.now() - at)));
+  cookout.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+  if (await page.evaluate(() => document.querySelector(".grill").dataset.stage === "eaten")) break;
+}
+gif("fathers", cookout, 760);
+
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {
-  await farm("at=2026-06-21T10:30");
+  await farm("at=2026-06-22T10:30");
   const kinds = await page.evaluate(() => {
     farm.stop(); // only them
     roost.arrive(3, "fence");
@@ -558,7 +574,7 @@ for (let i = 0; i < 120; i++) {
 gif("birds", birds, 700);
 
 // One rides on a cow: it lands, the cow walks, hops, and the pointer comes.
-await farm("at=2026-06-21T10:30");
+await farm("at=2026-06-22T10:30");
 await page.evaluate(() => {
   const cow = farm.animals.find((a) => a.kind === "cow") ?? farm.animals.find((a) => a.kind !== "dog");
   for (const a of [...farm.animals]) if (a !== cow) { a.el.remove(); farm.animals.splice(farm.animals.indexOf(a), 1); }
@@ -600,7 +616,7 @@ for (let i = 0; i < 114; i++) {
 gif("ride", ride, 700);
 
 // The crow on the scarecrow's hat: the rancher shoos it off, and it comes back.
-await farm("at=2026-06-21T10:30");
+await farm("at=2026-06-22T10:30");
 await page.evaluate(() => {
   for (const a of farm.animals) a.el.remove();
   farm.animals.length = 0; // he has seen them off already
@@ -627,7 +643,7 @@ gif("crow", crow, 700);
 
 // The owl on the barn at night: it looks about, turns its head all the way
 // round, hoots, and watches the pointer go past.
-await farm("at=2026-06-21T23:00", 3000);
+await farm("at=2026-06-22T23:00", 3000);
 const perch = await page.evaluate(() => {
   const o = roost.all.find((b) => b.kind === "owl");
   globalThis.owl = (pose, says) => { o.idle = 9; o.c.pose(pose); if (says) o.c.say(says); };

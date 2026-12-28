@@ -2461,6 +2461,379 @@ footer button:hover {
   }
 }
 
+/* Father's Day: neckties, socks and sandals, a bull up on his hind legs, the
+   jokes, the grill, and the rancher with his mower */
+.animal .dads,
+.animal .soot,
+.animal .corncob,
+.animal .carried,
+.animal .beside,
+.animal .apron,
+.animal .pose,
+.rancher .mower,
+.rancher .sneaker {
+  display: none;
+}
+.fathers-time .dads,
+.fathers-time .browless .soot,
+.animal.corned .corncob,
+.animal.with-toolbox .carried,
+.animal.chef .apron,
+.animal .pose.far-side,
+.rancher.mowing .sneaker {
+  display: inline;
+}
+.fathers-time .browless .brows,
+.fathers-time .on-head,
+.fathers-time .on-neck,
+.fathers-time .bull .woolhat {
+  display: none;
+}
+.animal[data-state="trudge"] .l1 {
+  animation: step 0.38s ease-in-out infinite;
+}
+.animal[data-state="trudge"] .l2 {
+  animation: step 0.38s ease-in-out -0.19s infinite;
+}
+.animal[data-state="trudge"] .whole {
+  animation: bob 0.38s ease-in-out infinite;
+}
+.animal[data-state="trudge"] .carried {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: swish 0.76s ease-in-out infinite;
+}
+
+/* forelegs for arms */
+.animal[data-state="folded"] .arms-folded,
+.animal[data-state="nodding"] .arms-folded,
+.animal[data-state="tongs"] .arms-tongs,
+.animal[data-state="singed"] .arms-tongs,
+.animal[data-state="serve"] .arms-tongs,
+.animal[data-state="hammer"] .arms-hammer,
+.animal[data-state="slap"] .arms-slap,
+.animal[data-state="hammer"] .beside {
+  display: inline;
+}
+.animal[data-state="folded"] .far-side,
+.animal[data-state="nodding"] .far-side,
+.animal[data-state="hammer"] .far-side {
+  display: none;
+}
+.animal[data-state="nodding"] .head {
+  animation: nod 1.5s ease-in-out infinite;
+}
+@keyframes nod {
+  0%, 46%, 100% { transform: rotate(0); }
+  12%, 34% { transform: rotate(9deg); }
+  23% { transform: rotate(1deg); }
+}
+.animal .tongs path {
+  transform-box: view-box;
+  transform-origin: 56px 13px;
+}
+.animal.clicking .t1 {
+  animation: pinching 0.3s ease-in-out 1;
+}
+.animal.clicking .t2 {
+  animation: pinching 0.3s ease-in-out 1 reverse;
+}
+@keyframes pinching {
+  0%, 100% { transform: rotate(0); }
+  50% { transform: rotate(5deg); }
+}
+.animal[data-state="serve"] .arms-tongs {
+  transform-box: view-box;
+  transform-origin: 41px 22px;
+  animation: flinging 0.45s ease-out;
+}
+@keyframes flinging {
+  0% { transform: rotate(16deg); }
+  40% { transform: rotate(-42deg); }
+  100% { transform: rotate(0); }
+}
+.animal[data-state="singed"] .eye {
+  animation: none;
+  transform: scale(1.28);
+}
+.animal[data-state="singed"] .whole {
+  transform: rotate(-5deg);
+}
+.animal .swing,
+.animal .swat {
+  transform-box: view-box;
+  transform-origin: 41px 22px;
+}
+.animal[data-state="hammer"] .swing {
+  animation: hammering 0.46s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
+}
+@keyframes hammering {
+  0%, 100% { transform: rotate(-34deg); }
+  52%, 62% { transform: rotate(34deg); }
+}
+.animal[data-state="slap"] .swat {
+  animation: slapping 0.35s ease-out 2;
+}
+@keyframes slapping {
+  0%, 100% { transform: rotate(-26deg); }
+  50% { transform: rotate(6deg); }
+}
+.props .wobble,
+#scene .wobble {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: wobbling 0.9s ease-out;
+}
+@keyframes wobbling {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(3.4deg); }
+  35% { transform: rotate(-2.4deg); }
+  55% { transform: rotate(1.6deg); }
+  78% { transform: rotate(-0.7deg); }
+}
+
+/* what they make of a joke */
+.animal[data-state="chuckle"] .whole {
+  animation: shiver 0.17s linear infinite;
+}
+.animal[data-state="chuckle"] .eye {
+  animation: none;
+  transform: scaleY(0.2);
+}
+.animal[data-state="groan"] .head {
+  transform-origin: 40% 90%;
+  animation: groaning 0.9s ease-in-out infinite;
+}
+.animal[data-state="groan"] .eye {
+  animation: none;
+  transform: scaleY(0.12);
+}
+@keyframes groaning {
+  0%, 100% { transform: rotate(8deg) translateY(3px); }
+  50% { transform: rotate(15deg) translateY(4px); }
+}
+.animal[data-state="topple"] .whole {
+  transform-origin: 50% 78%;
+  animation: toppling 3.2s ease-in-out;
+}
+.animal[data-state="topple"] .eye {
+  animation: none;
+  transform: scaleY(0.12);
+}
+@keyframes toppling {
+  0% { transform: rotate(0); }
+  14% { transform: rotate(-186deg) translateY(4px); }
+  18% { transform: rotate(-176deg) translateY(4px); }
+  22%, 80% { transform: rotate(-180deg) translateY(4px); }
+  100% { transform: rotate(0); }
+}
+.animal[data-state="feast"] .head {
+  animation: chewing 0.34s ease-in-out infinite alternate;
+}
+.animal[data-state="feast"] .corncob {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: nibbling 1.1s ease-in-out infinite alternate;
+}
+@keyframes chewing {
+  from { transform: rotate(3deg); }
+  to { transform: rotate(6deg) translateY(1px); }
+}
+@keyframes nibbling {
+  from { transform: translateX(-4px); }
+  to { transform: translateX(4px); }
+}
+.animal .says.slow.show {
+  animation-duration: 2.9s;
+}
+
+.joke {
+  position: absolute;
+  z-index: 10;
+  max-width: 230px;
+  width: max-content;
+  transform: translate(-50%, -100%);
+  background: #fffaf0;
+  color: var(--aubergine);
+  font: 700 14px/1.3 var(--font);
+  text-align: center;
+  text-wrap: balance;
+  border-radius: 14px;
+  padding: 7px 13px 8px;
+  box-shadow: 0 3px 10px rgba(28, 14, 36, 0.35);
+  pointer-events: none;
+  animation: joking 0.22s ease-out;
+}
+.joke::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + var(--tail, 0px) - 7px);
+  bottom: -8px;
+  border: 7px solid transparent;
+  border-bottom-width: 0;
+  border-top: 9px solid #fffaf0;
+}
+.joke.punch {
+  background: var(--sun);
+}
+.joke.punch::after {
+  border-top-color: var(--sun);
+}
+@keyframes joking {
+  from { opacity: 0; }
+}
+
+.grill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.grill .umbrella,
+.grill .fire,
+.grill .open,
+.grill .cover,
+.grill .smoke,
+.grill .billows {
+  display: none;
+}
+.grill[data-stage="covered"] .cover,
+.grill:is([data-stage="lit"], [data-stage="flare"], [data-stage="smoke"], [data-stage="serving"], [data-stage="eaten"]) .open,
+.grill:is([data-stage="lit"], [data-stage="serving"], [data-stage="eaten"], [data-stage="after"]) .smoke,
+.grill[data-stage="flare"] .fire,
+.grill:is([data-stage="flare"], [data-stage="smoke"]) .billows,
+.grill.in-rain:not([data-stage="covered"], [data-stage="after"]) .umbrella {
+  display: inline;
+}
+/* Where there is only room in front of the cards it is out for the cookout
+   and no longer, and clicks go through those standing round it. */
+.grill-over-cards .grill:is([data-stage="covered"], [data-stage="after"]) {
+  display: none;
+}
+.grill-over-cards .animal:is([data-state="folded"], [data-state="nodding"], [data-state="tongs"], [data-state="singed"], [data-state="serve"]) {
+  pointer-events: none;
+}
+/* The lid leans on the grill while it is open. */
+.grill:is([data-stage="lit"], [data-stage="flare"], [data-stage="smoke"], [data-stage="serving"], [data-stage="eaten"]) .lid {
+  transform: translate(35px, -13px) rotate(68deg) scale(0.86) translateY(53px);
+}
+.grill[data-stage="covered"] .lid {
+  display: none;
+}
+.grill circle.puffing {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  opacity: 0;
+  animation: smoking 3.3s ease-out infinite;
+}
+@keyframes smoking {
+  0% { opacity: 0; transform: translateY(6px) scale(0.5); }
+  25% { opacity: 0.6; }
+  100% { opacity: 0; transform: translate(14px, -62px) scale(2.1); }
+}
+.grill .fire {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: flaring 1.35s ease-out forwards;
+}
+@keyframes flaring {
+  0% { transform: scale(0.3, 0.1); }
+  14% { transform: scale(1.5, 1.7); }
+  28% { transform: scale(1.3, 1.45); }
+  40% { transform: scale(1.45, 1.75); }
+  56% { transform: scale(1.25, 1.35); }
+  72% { transform: scale(1.35, 1.5); }
+  100% { transform: scale(0.8, 0); }
+}
+.grill .billows circle {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  opacity: 0;
+}
+.grill[data-stage="smoke"] .billows circle {
+  animation: clouding 3.4s ease-out var(--late) both;
+}
+@keyframes clouding {
+  0% { opacity: 0; transform: scale(0.4); }
+  12% { opacity: 0.97; transform: scale(1.15); }
+  45% { opacity: 0.95; transform: scale(1.3) translateY(-6px); }
+  100% { opacity: 0; transform: scale(1.7) translateY(-34px); }
+}
+.tossed {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 40px;
+  height: 20px;
+  margin: -10px 0 0 -20px;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.mowing-now {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+.rancher.mowing:is([data-state="stroll"], [data-state="mow"], [data-state="proud"], [data-state="yell"], [data-state="cross"], [data-state="back"]) .mower {
+  display: inline;
+}
+.rancher.mowing:is([data-state="stroll"], [data-state="mow"], [data-state="cross"], [data-state="back"]) .arm,
+.rancher.mowing:is([data-state="proud"], [data-state="yell"]) .arm.back {
+  display: none;
+}
+.rancher[data-state="mow"] .l1 {
+  animation: step 0.42s ease-in-out infinite;
+}
+.rancher[data-state="mow"] .l2 {
+  animation: step 0.42s ease-in-out -0.21s infinite;
+}
+.rancher[data-state="proud"] .arm.front {
+  transform: rotate(150deg);
+}
+.rancher[data-state="yell"] .arm.front {
+  animation: shake 0.16s ease-in-out infinite alternate;
+}
+.rancher:is([data-state="mow"], [data-state="proud"]) .brow,
+.rancher.mowing .sweat {
+  opacity: 0;
+}
+.rancher .clippings {
+  display: none;
+}
+.rancher[data-state="mow"] .clippings {
+  display: inline;
+}
+.rancher .clippings path {
+  transform-box: fill-box;
+  animation: clipping 0.5s ease-out infinite;
+}
+.rancher .clippings path:nth-child(2) {
+  animation-delay: -0.17s;
+}
+.rancher .clippings path:nth-child(3) {
+  animation-delay: -0.34s;
+}
+@keyframes clipping {
+  0% { opacity: 1; transform: translate(0, 0); }
+  60% { opacity: 1; transform: translate(-13px, -11px) rotate(120deg); }
+  100% { opacity: 0; transform: translate(-22px, 1px) rotate(260deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .joke,
+  .wobble,
+  .grill * {
+    animation: none !important;
+  }
+}
+
 /* a firework lighting up the farm */
 .glow {
   position: absolute;

@@ -233,6 +233,16 @@ export const portraitAt = (year) => 17 * 3600 + nthWeekday(year, 5, 0, 2) * 60;
 // How many flowers make a crown.
 export const CROWN = 5;
 
+// Father's Day: all of the third Sunday of June. `seconds` since midnight.
+export function fathersDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 6 || t.day !== nthWeekday(t.year, 6, 0, 3)) return null;
+  return { year: t.year, month: 6, day: t.day, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+// The cookout is at the time that reads like the date: 6:20 pm on June 20th.
+export const cookoutAt = (year) => 18 * 3600 + nthWeekday(year, 6, 0, 3) * 60;
+
 // Memorial Day: all of the last Monday of May. `seconds` since midnight.
 export function memorialDay(date, timeZone) {
   if (!date) return null;
@@ -528,6 +538,20 @@ export const HOLIDAYS = [
         name: "the moment at 3:00",
         about: "Half a minute before three, the National Moment of Remembrance: for one minute the animals stop and face the flag, the birds sit still, and the rancher stands with his hat over his heart.",
         at: () => [14, 59, 30],
+      },
+    ],
+  },
+  {
+    id: "fathers-day",
+    name: "Father's Day",
+    about: "The bulls are dads for the day, in tall socks and sandals, and everyone else has a crooked necktie. Click a bull for a joke. Click the fence, the silo, a hay bale, the scarecrow, the apple tree or the barn door, and a bull comes and fixes it, whether or not it was broken. Double-click the barn and the rancher mows the lawn.",
+    date: (year) => [6, nthWeekday(year, 6, 0, 3)],
+    moments: [
+      {
+        key: "cookout",
+        name: "the cookout",
+        about: "Half a minute before the cookout: one bull lights the grill, the others stand round it with their arms folded, and the rest line up for corn on the cob. Something is bound to flare up.",
+        at: (year) => [Math.floor((cookoutAt(year) - 30) / 3600), Math.floor((cookoutAt(year) - 30) / 60) % 60, 30],
       },
     ],
   },

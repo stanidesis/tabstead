@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, seasonAt, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
+import { cookoutAt, dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fathersDay, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -703,7 +703,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
     "st-patricks-day", "st-patricks-day@dance", "april-fools-day", "april-fools-day@visitors",
     "easter", "easter@rabbit", "easter@roll", "mothers-day", "mothers-day@portrait",
-    "memorial-day", "memorial-day@noon", "memorial-day@remembrance",
+    "memorial-day", "memorial-day@noon", "memorial-day@remembrance", "fathers-day", "fathers-day@cookout",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -939,6 +939,29 @@ test("Memorial Day: all of the last Monday of May; the flag is out from sunrise 
   const jump = (show) => memorialDay(new Date(june.getTime() + holidayShift({ on: true, show }, june, tz).page), tz).seconds;
   assert.equal(jump("memorial-day@noon"), MEMORIAL_NOON - 30);
   assert.equal(jump("memorial-day@remembrance"), REMEMBRANCE_AT - 30);
+});
+
+test("Father's Day: all of the third Sunday of June, and the cookout at the time that reads like the date", () => {
+  const tz = "America/New_York";
+  const at = (iso, zone = tz) => fathersDay(new Date(iso), zone);
+  assert.equal(at("2027-06-19T23:59:59-04:00"), null);
+  assert.deepEqual(at("2027-06-20T00:00:00-04:00"), { year: 2027, month: 6, day: 20, hour: 0, seconds: 0 });
+  assert.equal(at("2027-06-20T23:59:59-04:00").hour, 23);
+  assert.equal(at("2027-06-21T00:00:00-04:00"), null);
+  assert.equal(at("2026-06-21T12:00:00-04:00").day, 21);
+  assert.equal(at("2026-06-14T12:00:00-04:00"), null, "not the second Sunday");
+  // By the page's own clock: Sunday morning in Tokyo is still Saturday in New York.
+  assert.ok(at("2027-06-19T23:00:00Z", "Asia/Tokyo"));
+  assert.equal(at("2027-06-19T23:00:00Z"), null);
+  assert.equal(fathersDay(null, tz), null, "holidays off");
+
+  assert.equal(cookoutAt(2027), 18 * 3600 + 20 * 60);
+  assert.equal(cookoutAt(2026), 18 * 3600 + 21 * 60);
+  for (const now of ["2025-07-10T15:00:00Z", "2026-07-10T15:00:00Z"]) {
+    const page = new Date(Date.parse(now) + holidayShift({ on: true, show: "fathers-day@cookout" }, new Date(now), tz).page);
+    const p = fathersDay(page, tz);
+    assert.equal(p.seconds, cookoutAt(p.year) - 30);
+  }
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {
