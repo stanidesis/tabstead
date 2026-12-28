@@ -186,6 +186,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, season, stil
   let grudge = false; // the crow has been shooed off, and will be back
   let crowAt = Infinity; // when
   let owlAt = null; // when the owl comes, this evening
+  let hushed = false; // Memorial Day, for a minute
   const pointer = { x: -1e4, y: -1e4, at: -1e9 };
   addEventListener("pointermove", (e) => Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() }), { passive: true });
 
@@ -472,11 +473,17 @@ export function createRoost({ layer, spots, farm, awake, rough, on, season, stil
     b.idle = between(0.8, 2.4);
     b.c.pose("sit");
   }
+  // Still, unless what it is on is gone.
+  function stay(b) {
+    if (b.on && !carried(b)) return;
+    if (!["sleep", "peek"].includes(b.c.el.dataset.pose)) b.c.pose("sit");
+  }
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); // a hidden page stops where it is
     last = now;
     for (const b of [...birds]) {
-      if (b.state === "sat") (b.on ? ride : b.kind === "crow" ? lord : b.kind === "owl" ? keep : idle)(b, dt);
+      if (b.state === "sat" && hushed && !b.hop && !(b.on && b.on.state === "fall")) stay(b);
+      else if (b.state === "sat") (b.on ? ride : b.kind === "crow" ? lord : b.kind === "owl" ? keep : idle)(b, dt);
       else wing(b, dt);
       show(b);
     }
@@ -531,6 +538,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, season, stil
       crowAt = Infinity;
       if (!about("crow")) arrive(1, "hat");
     }
+    if (hushed) return; // nobody comes
     const many = small().filter((b) => b.state !== "out").length;
     if (night) {
       if (!settled) {
@@ -577,6 +585,8 @@ export function createRoost({ layer, spots, farm, awake, rough, on, season, stil
   return {
     arrive,
     pest,
+    // For a while they all sit still, or do again as they like.
+    hush: (on) => (hushed = on),
     // Those on it, or on their way to it, are off. No place: all of them.
     scare(place, from) {
       for (const b of birds) if (!place || b.place === place) leave(b, from);

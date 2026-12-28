@@ -506,6 +506,29 @@ for (let i = 0; i < 125; i++) {
 }
 gif("mothers", sitting, 900);
 
+// Memorial Day at noon: an animal lays a poppy with those that are there
+// already, and the rancher raises the flag from half-staff to the top.
+await farm("at=2027-05-31T10:00", 0);
+await page.evaluate(() => localStorage.setItem("tabstead.memorial", JSON.stringify({ year: 2027, picked: [], laid: 9 })));
+await farm("at=2027-05-31T11:59:26", 6000);
+await page.evaluate(() => {
+  // The poppies nearest the pole that aren't under the cards.
+  const pole = document.querySelector("#scene .flagpole").getBoundingClientRect();
+  const near = [...document.querySelectorAll('#scene [data-poppy^="0-"]')].map((el) => el.getBoundingClientRect()).filter((b) => b.y < 565).sort((a, b) => Math.abs(a.x - pole.x) - Math.abs(b.x - pole.x));
+  for (const b of near.slice(0, 4)) document.getElementById("scene").dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: b.x + b.width / 2, clientY: b.y + b.height * 0.3 }));
+});
+await page.waitForFunction(() => farm.animals.some((a) => a.state === "lay") || farm.rancher, null, { timeout: 40_000 });
+const raising = [];
+for (let i = 0; i < 230; i++) {
+  const file = path.join(dir, `memorial-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css", clip: { x: 0, y: 325, width: 760, height: 330 } });
+  await sleep(Math.max(0, 160 - (Date.now() - at)));
+  raising.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+  if (await page.evaluate(() => farm.rancher?.state === "stroll" && document.querySelector("#scene .staff-flag")?.style.transform.includes("-149"))) break;
+}
+gif("memorial", raising, 760);
+
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {
   await farm("at=2026-06-21T10:30");

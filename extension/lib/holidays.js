@@ -233,6 +233,50 @@ export const portraitAt = (year) => 17 * 3600 + nthWeekday(year, 5, 0, 2) * 60;
 // How many flowers make a crown.
 export const CROWN = 5;
 
+// Memorial Day: all of the last Monday of May. `seconds` since midnight.
+export function memorialDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 5 || t.day !== nthWeekday(t.year, 5, 1, -1)) return null;
+  return { year: t.year, month: 5, day: t.day, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+// At noon the flag goes from half-staff to the top. At three, a minute's silence.
+export const MEMORIAL_NOON = 12 * 3600;
+export const REMEMBRANCE_AT = 15 * 3600;
+export const REMEMBRANCE_SECONDS = 60;
+// The flag is out from sunrise to sunset: { up, down }, in seconds since
+// midnight. Where the sun doesn't rise or set that day, from six to nine.
+// place: { lat, lon }.
+export function flagHours(year, timeZone, place = placeFor(timeZone)) {
+  const midnight = instant(timeZone, year, 5, nthWeekday(year, 5, 1, -1), 0, 0, 0);
+  const high = (seconds) => sunAt(new Date(midnight + seconds * 1000), place.lat, place.lon).altitude > -0.8;
+  const first = (from, to, is) => {
+    if (is(from)) return null;
+    for (let t = from; t <= to; t += 60) if (is(t)) return t;
+    return null;
+  };
+  return { up: first(2 * 3600, 11 * 3600, high) ?? 6 * 3600, down: first(16 * 3600, 86_340, (t) => !high(t)) ?? 21 * 3600 };
+}
+// When it moves, and between which heights (0 the foot of the pole, 1 the
+// top): briskly to the top first and down to half in the morning, slowly up at
+// noon and down at sunset. [when, seconds it takes, from, to]
+export const flagMoves = ({ up, down }) => [
+  [up, 6, 0, 1],
+  [up + 8, 10, 1, 0.5],
+  [MEMORIAL_NOON, 20, 0.5, 1],
+  [down, 20, 1, 0],
+];
+// Where it is at `seconds`: { height }, or while it moves { from, to, since,
+// lasts } as well; null when it is not out.
+export function flagAt(seconds, hours) {
+  const last = flagMoves(hours).findLast(([at]) => seconds >= at);
+  if (!last) return null;
+  const [at, lasts, from, to] = last;
+  const since = seconds - at;
+  if (since < lasts) return { height: from + ((to - from) * since) / lasts, from, to, since, lasts };
+  return to ? { height: to } : null;
+}
+
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
 // Day and the Lantern Festival. On its other days Valentine's Day or
 // Presidents' Day, whose main day it is, wins the barn and the rancher.
@@ -464,6 +508,26 @@ export const HOLIDAYS = [
         name: "the portrait",
         about: "Half a minute before the family portrait: everyone lines up, the little ones won't stand still, and the rancher takes a photograph that hangs on the barn for the rest of the day.",
         at: (year) => [Math.floor((portraitAt(year) - 30) / 3600), Math.floor((portraitAt(year) - 30) / 60) % 60, 30],
+      },
+    ],
+  },
+  {
+    id: "memorial-day",
+    name: "Memorial Day",
+    about: "A quiet day. Red poppies come up over the fields, and the flag beside the barn is at half-staff until noon. The animals go about as usual, but nobody shouts or runs. Click a poppy and one of them lays it at the foot of the flagpole; double-click the barn and the rancher does the same.",
+    date: (year) => [5, nthWeekday(year, 5, 1, -1)],
+    moments: [
+      {
+        key: "noon",
+        name: "the flag at noon",
+        about: "Half a minute before noon: the rancher comes out, takes off his hat, and raises the flag slowly from half-staff to the top.",
+        at: () => [11, 59, 30],
+      },
+      {
+        key: "remembrance",
+        name: "the moment at 3:00",
+        about: "Half a minute before three, the National Moment of Remembrance: for one minute the animals stop and face the flag, the birds sit still, and the rancher stands with his hat over his heart.",
+        at: () => [14, 59, 30],
       },
     ],
   },

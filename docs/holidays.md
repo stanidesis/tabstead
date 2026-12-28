@@ -54,7 +54,7 @@ decided. Each holiday gets its own design section before it is built.
 | April Fools' Day | Apr 1 | The day; the visitors at 4:01 pm | Swapped voices, fake moustaches, five things wrong, the animals chase the rancher, a saucer on a string |
 | Easter | Computed | Saturday evening the rabbit comes; the Sunday, with an egg roll in the afternoon | A rabbit hides a dozen eggs; clicked eggs hatch chicks, and their mother fetches them; bunny ears and bonnets |
 | Mother's Day | 2nd Sunday of May | The day; the portrait at 5:09 pm (on May 9th) | Animals followed by their young, flowers fetched for crowns, a painted banner, ducklings, the rancher's mother, a family portrait |
-| Memorial Day | Last Monday of May | The day | No characters. Poppies; the flag at half-staff until noon |
+| Memorial Day | Last Monday of May | The day; the flag raised at noon; a minute's silence at 3:00 | Quiet. Poppies, laid at the foot of the flagpole; the flag at half-staff until noon |
 | Father's Day | 3rd Sunday of Jun | The day | To be decided: the bulls' turn, and not their young again |
 | Independence Day | Jul 4 | Bunting from Jul 1; fireworks at dusk on the 4th | Bunting on barn and fence, fireworks, 🎆 in the parade |
 | Columbus Day | 2nd Monday of Oct | The day | A toy sailboat on the pond, paper sailor hats |
@@ -468,4 +468,44 @@ whoever is looking at it, no "call your mom!": the day is a hard one for some.
 - **Reduced motion.** The families, the banner, the ducklings and the crowns,
   standing still (a clicked flower is in the crown at once); no portrait, and
   the rancher stays in.
+- **Hidden tabs** set nothing off.
+
+## Memorial Day (built)
+
+Code: `lib/holidays.js` (the date, the flag's timetable: `flagHours`,
+`flagMoves`, `flagAt`), `ui/memorial.js` (the poppies, the flagpole and the
+clock), the errand, the silence and the rancher's part in `ui/animals.js`, and
+the birds' in `ui/birds.js`.
+
+The one quiet day. Nothing on the page is addressed to whoever is looking at
+it, and there are no words, hats, banners or counters.
+
+- **Poppies** in drifts over all three fields, most on the furthest. They sway
+  with the real wind and close at dusk. None when snow is lying.
+- **The flag**, on a tall pole between the barn and the workspace cards, by
+  the custom: out from sunrise to sunset; in the morning briskly to the top
+  and then down to half-staff; at noon slowly to the top. The rancher does it,
+  his hat held to his chest, and in the evening takes the flag in, folded. If
+  he can't be there (the animals are hidden, say) it moves by itself, so it is
+  always right for the time. It flies with the real wind, or over the silo
+  where the cards leave no room. Where the cards cover the barn, the pole is on
+  the nearest field.
+- **3:00 pm, the National Moment of Remembrance.** For a minute the animals
+  stop where they are and face the flag, the birds sit still and none come,
+  and the rancher stands with his hat over his heart. The search box and the
+  cards work as ever, and an animal can still be picked up.
+- **Click a poppy** and the nearest animal that is free walks over, picks it,
+  carries it to the pole, lays it down and stands a moment. Those laid stay
+  for the day, in new tabs too. Once there are none left to pick they come up
+  again.
+- **Double-click the barn**: nobody is chased. The rancher lays a poppy, takes
+  off his hat for a moment and goes back in. (Not in the half minute before
+  he is needed at the flag.)
+- **The rest of the day** they wander, graze, nap, can be picked up and have
+  young, but don't speak or leap about.
+- **Open / Find title bar:** as on any day.
+- **Settings:** "Memorial Day", "Memorial Day: the flag at noon" and "Memorial
+  Day: the moment at 3:00", the last two half a minute before.
+- **Reduced motion.** The poppies and the flag still, at the right height for
+  the time; a clicked poppy is laid at once; no rancher and no silence.
 - **Hidden tabs** set nothing off.

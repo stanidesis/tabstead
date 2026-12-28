@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, seasonAt, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
+import { dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -703,6 +703,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "lunar-new-years-eve", "lunar-new-years-eve@midnight", "lunar-new-year", "lunar-new-year@parade", "lantern-festival", "lantern-festival@dusk",
     "st-patricks-day", "st-patricks-day@dance", "april-fools-day", "april-fools-day@visitors",
     "easter", "easter@rabbit", "easter@roll", "mothers-day", "mothers-day@portrait",
+    "memorial-day", "memorial-day@noon", "memorial-day@remembrance",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -900,6 +901,44 @@ test("Mother's Day: all of the second Sunday of May, with the portrait at the da
   const june = new Date("2026-06-10T15:00:00Z");
   const page = new Date(june.getTime() + holidayShift({ on: true, show: "mothers-day@portrait" }, june, tz).page);
   assert.equal(mothersDay(page, tz).seconds, portraitAt(2027) - 30);
+});
+
+test("Memorial Day: all of the last Monday of May; the flag is out from sunrise to sunset, at half-staff until noon", () => {
+  const tz = "America/New_York";
+  const at = (iso, zone = tz) => memorialDay(new Date(iso), zone);
+  assert.equal(at("2027-05-30T23:59:59-04:00"), null);
+  assert.deepEqual(at("2027-05-31T00:00:00-04:00"), { year: 2027, month: 5, day: 31, hour: 0, seconds: 0 });
+  assert.equal(at("2027-05-31T23:59:59-04:00").hour, 23);
+  assert.equal(at("2027-06-01T00:00:00-04:00"), null);
+  assert.equal(at("2026-05-18T12:00:00-04:00"), null, "not the last Monday but one");
+  assert.equal(memorialDay(null, tz), null, "holidays off");
+
+  // New York, May 31: sunrise 5:27, sunset 20:20 by the almanac.
+  const hours = flagHours(2027, tz);
+  assert.ok(Math.abs(hours.up - (5 * 3600 + 27 * 60)) < 5 * 60, `up at ${hours.up / 3600}`);
+  assert.ok(Math.abs(hours.down - (20 * 3600 + 20 * 60)) < 5 * 60, `down at ${hours.down / 3600}`);
+  // Where the sun doesn't set, from six to nine; and everywhere it is out by noon and at three.
+  assert.deepEqual(flagHours(2027, "Arctic/Longyearbyen", { lat: 78.2, lon: 15.6 }), { up: 6 * 3600, down: 21 * 3600 });
+  for (const zone of ["America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "Europe/London", "Australia/Sydney", "Asia/Tokyo"]) {
+    const { up, down } = flagHours(2027, zone);
+    assert.ok(up + 60 < MEMORIAL_NOON && down > REMEMBRANCE_AT + 120, zone);
+  }
+
+  assert.equal(flagAt(hours.up - 1, hours), null, "in at night");
+  assert.deepEqual(flagAt(hours.up + 3, hours), { height: 0.5, from: 0, to: 1, since: 3, lasts: 6 }, "to the top first");
+  assert.deepEqual(flagAt(hours.up + 7, hours), { height: 1 });
+  assert.equal(flagAt(hours.up + 13, hours).to, 0.5, "then down to half");
+  assert.deepEqual(flagAt(hours.up + 60, hours), { height: 0.5 });
+  assert.deepEqual(flagAt(MEMORIAL_NOON - 1, hours), { height: 0.5 });
+  assert.equal(flagAt(MEMORIAL_NOON + 10, hours).height, 0.75, "slowly up at noon");
+  assert.deepEqual(flagAt(REMEMBRANCE_AT, hours), { height: 1 });
+  assert.equal(flagAt(hours.down + 10, hours).height, 0.5);
+  assert.equal(flagAt(hours.down + 21, hours), null, "taken in at sunset");
+
+  const june = new Date("2026-06-10T15:00:00Z");
+  const jump = (show) => memorialDay(new Date(june.getTime() + holidayShift({ on: true, show }, june, tz).page), tz).seconds;
+  assert.equal(jump("memorial-day@noon"), MEMORIAL_NOON - 30);
+  assert.equal(jump("memorial-day@remembrance"), REMEMBRANCE_AT - 30);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

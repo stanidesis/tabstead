@@ -8,9 +8,10 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, seasonAt, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { easterDay, foolsDay, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
+import { easterDay, foolsDay, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
 import { clover, fourLeafAt, fourLeafClover, potOfGold, rainbow, startPatrick } from "./patrick.js";
 import { daffodils, eggInPlace, startEaster } from "./easter.js";
+import { flagpole, POLE, poppies, startMemorial } from "./memorial.js";
 import { duckFamily, HUNG, hungPortrait, meadow, mothersBanner, pickable, startMothers } from "./mothers.js";
 import { carrots, doughnut, duckOver, googly, lolly, pencil, sharkFin, startFools, sunglasses, wrong } from "./fools.js";
 import { barnSale, bunting, clothAt, priceTag, rushmore, saleSign, startPresidents } from "./presidents.js";
@@ -149,6 +150,7 @@ let patrick = null; // St. Patrick's Day, see patrick.js
 let fools = null; // April Fools' Day, see fools.js
 let easter = null; // Easter, see easter.js
 let mothers = null; // Mother's Day, see mothers.js
+let memorial = null; // Memorial Day, see memorial.js
 let carved = null; // Presidents' Day: { year, faces } once the faces on the mountain are settled
 // Where the groundhog's burrow is: on the front field, right of the middle.
 const burrowX = () => innerWidth * 0.6;
@@ -157,6 +159,27 @@ function potAt({ field, x }) {
   const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
   const px = x * innerWidth;
   return { x: px, y: [farY, midY, groundY][field](px) + 5 * u, k: u * [0.62, 0.76, 0.9][field] };
+}
+
+// Where the flagpole stands on Memorial Day, its foot, how big it is, and
+// which way the flag flies (1: to the right): between the barn and the
+// workspace cards. Where those are over the barn, on the nearest field, under
+// them.
+function poleAt() {
+  const w = innerWidth;
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  const cards = grid.querySelector(".card") ? grid.getBoundingClientRect() : null;
+  const from = cards ? cards.left : Math.max((w - 880) / 2, barnAt.right + 110 * u);
+  const gap = from - barnAt.right;
+  if (gap > 26 * u) {
+    const x = barnAt.right + Math.max(15 * u, Math.min(38 * u, gap * 0.48));
+    const room = 52 * u;
+    const across = windAcross();
+    return { x, y: farY(x) + 5 * u, k: u, field: 0, way: from - x < room ? -1 : across < -0.12 ? -1 : 1 };
+  }
+  const x = w * 0.2;
+  const y = groundY(x) + 6 * u;
+  return { x, y, k: Math.max(0.42, Math.min(u, (y - cards.bottom - 8) / (POLE + 6))), field: 2, way: windAcross() < -0.12 ? -1 : 1 };
 }
 
 function drawScene() {
@@ -181,6 +204,7 @@ function drawScene() {
   const pat = patricksDay(holidayNow(), timeZone);
   const spring = easterDay(holidayNow(), timeZone)?.part === "day";
   const mum = mothersDay(holidayNow(), timeZone);
+  const mem = memorial?.state; // Memorial Day
   const posies = mothers?.state ?? { picked: new Set(), wanted: new Set() }; // the flowers that are gone, on Mother's Day
   const off = fools?.wrong ?? new Set(); // on April Fools' Day, what isn't as it should be
   // Both at once: Lunar New Year keeps the barn on its own days, else it is
@@ -452,6 +476,19 @@ function drawScene() {
     gold && gold.spot.field === field ? rainbow({ x: potOn.x, y: potOn.y, w, u, strength: daylight * (raining ? 0.85 : air?.kind === "fog" ? 0.3 : 0.66), double: raining, pot: gold }) : "";
   const potOf = (field) => (gold && gold.spot.field === field ? potOfGold({ ...potOn, c, lit: sun.altitude < 0, pot: gold }) : "");
   const green = (hex, keep) => c(snowy(hex, 0.35), keep);
+  const inPond = (x, y) => Math.hypot((x - w * 0.77) / (100 * u), (y - pondY) / (26 * u)) < 1;
+  const poppyField = (field) =>
+    !mem || air?.snowLying ? "" : poppies({
+      field, w, u, c, clock,
+      top: [farY, midY, groundY][field],
+      deep: [(x) => midY(x) - farY(x), (x) => groundY(x) - midY(x), fieldDepth][field],
+      skip: (x, y) => (field === 1 && inPond(x, y)) || (x > w - 185 && y > vh - 48),
+      picked: mem.picked,
+      closed: sun.altitude < 2,
+      wind: stillPage ? 0 : air ? breeze : null,
+    });
+  const mast = mem ? poleAt() : null;
+  const flagOn = (field) => (mast?.field === field ? flagpole({ at: mast, flag: mem.flag, laid: mem.laid, c, wind: air ? breeze : null, still: stillPage }) : "");
   const pondY = midY(w * 0.77) + Math.max(34 * u, (groundY(w * 0.77) - midY(w * 0.77)) * 0.5);
   // … or at Easter, daffodils, or on Mother's Day, flowers to pick, unless they are under snow.
   const grown = (field) =>
@@ -459,7 +496,7 @@ function drawScene() {
       field, w, u, c: green,
       top: [farY, midY, groundY][field],
       deep: [(x) => midY(x) - farY(x), (x) => groundY(x) - midY(x), fieldDepth][field],
-      skip: (x, y) => (field === 1 && Math.hypot((x - w * 0.77) / (100 * u), (y - pondY) / (26 * u)) < 1) || (!pat && x > w - 185 && y > vh - 48), // the pond; other flowers, where the buttons are
+      skip: (x, y) => (field === 1 && inPond(x, y)) || (!pat && x > w - 185 && y > vh - 48), // the pond; other flowers, where the buttons are
       state: posies,
     });
 
@@ -494,7 +531,8 @@ function drawScene() {
     `${eggs(0, true)}${trees}
      ${room > 150 * u ? bush(clear + room * 0.56, farY, 0.62, "#8a2f55") : ""}
      ${barn}
-     ${farGap > 64 * u ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
+     ${flagOn(0)}
+     ${farGap > 64 * u && mast?.field !== 0 ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
      ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}${eggs(0)}`,
     `${eggs(1, true)}${fence}${potOf(1)}
      ${off.has("doughnut") && underCard(w * 0.178, midY(w * 0.178) - 30 * u) ? treat(0.105, 0.74) : bale(0.105, 0.74, pd && priceTag(c, "$5", -6)) + (off.has("doughnut") ? treat(0.178, 0.7) : "")}${off.has("doughnut") ? "" : bale(0.172, 0.56, pd && priceTag(c, "$3", 5))}
@@ -503,7 +541,7 @@ function drawScene() {
      ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}${eggs(1)}`,
     `${eggs(2, true)}${potOf(2)}${off.has("scarecrow") ? wrong("scarecrow", scarecrow(w * 0.12, groundY, 0.95)) : scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
      ${rock(w * 0.965, groundY, 1, off.has("rock"))}
-     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}`,
+     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}${flagOn(2)}`,
   ];
 
   scene.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -516,12 +554,12 @@ function drawScene() {
     ${skyline}
     ${bow(0)}
     ${hill(farY, "#8fcf6a", "#bfe98f", "#cbd9ec")}
-    ${grown(0)}
+    ${grown(0)}${poppyField(0)}
     ${standing[0]}
     ${lny?.day === 1 && lny.hour < 12 && lny.seconds > 20 ? redPaper(lny.year, hornSpot(), farY, u) : ""}
     ${bow(1)}
     ${hill(midY, "#6aa83a", "#8cc152", "#dfe9f6")}
-    ${grown(1)}
+    ${grown(1)}${poppyField(1)}
     ${standing[1]}
     ${pond(w * 0.77, 0.9)}${eggs(3)}
     ${flower(0.3, midY, 26, "#ffffff")}${flower(0.36, midY, 44, "#ffb7a8")}${flower(0.44, midY, 22, "#ffffff")}${flower(0.52, midY, 40, "#fff6cf")}${flower(0.08, midY, 36, "#ffb7a8")}${flower(0.57, midY, 20, "#ffb7a8")}
@@ -534,7 +572,7 @@ function drawScene() {
     ${bar(0.1, 0.42, 30, -1.5)}${bar(0.52, 0.9, 26, 1)}${bar(0.24, 0.76, 54, 0)}
     ${mushroom(w * 0.055, groundY, 24, 1)}${mushroom(w * 0.07, groundY, 30, 0.7)}
     ${tulip(0.46, groundY, 24, "#ffb7a8")}${tulip(0.855, groundY, 26, "#ffd35a")}
-    ${pat ? grown(2) + fourLeafClover({ ...fourLeafAt(pat.year, { w, top: groundY }), u, c: green, found: patrick?.found === pat.year }) : grown(2)}
+    ${pat ? grown(2) + fourLeafClover({ ...fourLeafAt(pat.year, { w, top: groundY }), u, c: green, found: patrick?.found === pat.year }) : grown(2)}${poppyField(2)}
     ${fireflies}`);
   props.forEach((el, i) => {
     el.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -736,7 +774,7 @@ function birdSpots() {
 const stillPage = matchMedia("(prefers-reduced-motion: reduce)").matches;
 (function nextBirds(first) {
   setTimeout(() => {
-    if (!tooRough() && !document.hidden && !stillPage && birdsAwake() && birdLayer.childElementCount < 2) flyBirds();
+    if (!tooRough() && !memorial?.hushed && !document.hidden && !stillPage && birdsAwake() && birdLayer.childElementCount < 2) flyBirds();
     nextBirds(false);
   }, (first ? 5 + Math.random() * 10 : 28 + Math.random() * 50) * 1000);
 })(true);
@@ -956,7 +994,8 @@ function setAnimals() {
 // firecrackers; on Valentine's Day he takes the scarecrow a flower; on
 // Presidents' Day he salutes the mountain in his stovepipe hat; on St.
 // Patrick's Day he goes for the pot of gold; on April Fools' Day they go for
-// him; at Easter he is a rabbit; on Mother's Day his mother comes out too.
+// him; at Easter he is a rabbit; on Mother's Day his mother comes out too; on
+// Memorial Day he runs after nobody, and lays a poppy at the flagpole.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
@@ -964,7 +1003,8 @@ document.addEventListener("dblclick", (e) => {
   const ny = newYear(holidayNow(), timeZone);
   const lny = lunarNewYear(holidayNow(), timeZone);
   const pd = presidentsDay(holidayNow(), timeZone);
-  if (mothersDay(holidayNow(), timeZone)) mothers?.call();
+  if (memorialDay(holidayNow(), timeZone)) memorial?.call();
+  else if (mothersDay(holidayNow(), timeZone)) mothers?.call();
   else if (easterDay(holidayNow(), timeZone)?.part === "day") {
     farm.celebrate(barnAt.door, { chaseAfter: true, act: "bunny", hat: "bunny", words: "hop hop!", at: hornSpot() });
   } else if (foolsDay(holidayNow(), timeZone)) farm.turnTables(barnAt.door);
@@ -1106,6 +1146,19 @@ mothers = startMothers({
     const kb = 0.66 * Math.max(0.7, Math.min(1.35, innerHeight / 800));
     return { x: barnAt.left + (8 + HUNG.x) * kb, y: barnAt.top + (6 + HUNG.y) * kb, w: HUNG.w * kb, h: HUNG.h * kb };
   },
+  seen: (x, y) => x > 0 && x < innerWidth && y < innerHeight && !underPage(x, y, 3),
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+memorial = startMemorial({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door },
+  pole: poleAt,
+  place: () => sky.place,
+  birds: () => roost,
   seen: (x, y) => x > 0 && x < innerWidth && y < innerHeight && !underPage(x, y, 3),
   redraw: () => drawScene(),
   still: stillPage,

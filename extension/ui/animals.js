@@ -375,7 +375,7 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${eye(46)}${eye(54)}
-        <g class="${wear === "tag" ? "" : "fairwear"} on-neck">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${crown?.length ? "" : worn}</g>${wool.hat}${dress}
+        <g class="${wear === "tag" ? "" : "fairwear"} on-neck">${neck}</g>${wool.scarf}${muzzle}${extras}<g class="${wear === "tag" ? "" : "fairwear"} on-head">${crown?.length ? "" : worn}</g>${wool.hat}${dress}${bare ? "" : poppyInMouth(hy)}
         ${bare ? "" : `<g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>`}
       </g>
       ${bare ? "" : rosette(by)}
@@ -383,6 +383,10 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
     ${bare ? "" : rollEgg(kind, skin)}
   </svg>`);
 }
+
+// Memorial Day: the poppy it carries to the flagpole.
+const POPPY = `<path d="M-6 -0.6 q-1.6 -4.8 2.2 -5.4 q3.8 -2 7.6 0 q3.8 0.6 2.2 5.4 q-1 5.4 -6 5.4 q-5 0 -6 -5.4 z" fill="#b8221a"/><path d="M-6 -1 q0.4 -2.4 3 -2 q3 1.8 6 0 q2.6 -0.4 3 2 q-0.6 5.8 -6 5.8 q-5.4 0 -6 -5.8 z" fill="#df3222"/><ellipse cy="-2" rx="2.5" ry="1.7" fill="#2a1626"/>`;
+const poppyInMouth = (hy) => `<g class="mouthful"><path d="M41 ${hy + 10.2} Q52 ${hy + 7} 62 ${hy + 7.4}" fill="none" stroke="#3f7a33" stroke-width="1.7" stroke-linecap="round"/><g transform="translate(64.5 ${hy + 6.6}) scale(0.95)">${POPPY}</g></g>`;
 
 // The rancher, on a 48×64 frame, facing right, boots on y=62.
 const PINK = "#ff9ebf"; // his rabbit suit
@@ -447,6 +451,12 @@ export function drawRancher() {
         ${[[-4.5, -12, -16], [0.5, -15, 4], [5.5, -11.5, 20]].map(([x, y, a]) => `<path d="M47 20 L${47 + x} ${20 + y}" stroke="#257a38" stroke-width="1.2" stroke-linecap="round"/><g transform="translate(${47 + x} ${20 + y}) rotate(${a}) scale(0.72)" ${part("#3fa34a", 0.8)}>${SHAMROCK}</g>`).join("")}
         <circle cx="47" cy="20.5" r="2.6" ${part("#f2c79b", 0.6)}/>
       </g>
+      <g class="poppy-held"><path d="M46.6 28 Q48 18 52.4 11" fill="none" stroke="#3f7a33" stroke-width="1.5" stroke-linecap="round"/><g transform="translate(52.8 9.6)">${POPPY}</g><circle cx="47" cy="20.5" r="2.6" ${part("#f2c79b", 0.6)}/></g>
+      <g class="folded-flag"><path d="M14 41.5 L34.5 41.5 L24.2 28.5 z" ${part("#2b3f7e", 0.5)}/><g fill="#fffaf0"><circle cx="24.2" cy="33" r="0.9"/><circle cx="21" cy="37.2" r="0.9"/><circle cx="27.4" cy="37.2" r="0.9"/><circle cx="24.2" cy="38.8" r="0.9"/></g><path d="M13.2 30 Q12.6 41.5 22 41" fill="none" stroke="#c23a24" stroke-width="5.2" stroke-linecap="round"/><circle cx="23.6" cy="41" r="2.7" ${part("#f2c79b", 0.6)}/></g>
+      <g class="hat-at-heart">
+        <g transform="translate(29 34) rotate(14)"><ellipse rx="8.6" ry="10" ${part("#b97b40")}/><ellipse cx="0.4" cy="-0.4" rx="5.7" ry="6.8" fill="#6b2647"/><ellipse cx="0.7" cy="-0.8" rx="4.9" ry="5.9" ${part("#d19455")}/><path d="M0.6 -4.6 q1.4 3.6 0 7.4" fill="none" stroke="#a9713a" stroke-width="1.1" stroke-linecap="round"/></g>
+        <path d="M13.2 30 Q10.6 42 20.6 39.4" fill="none" stroke="#c23a24" stroke-width="5.2" stroke-linecap="round"/><circle cx="22.4" cy="39" r="2.8" ${part("#f2c79b", 0.6)}/>
+      </g>
       <g class="scroll">
         <path d="M41.5 21 h11 v15 q-5.5 1.6 -11 0 z" ${part("#fff1d0", 0.6)}/>
         <path d="M43.5 24.5 h7 M43.5 27.5 h7 M43.5 30.5 h5" stroke="#8a5433" stroke-width="0.9" stroke-linecap="round" opacity="0.7"/>
@@ -461,6 +471,7 @@ export function drawRancher() {
         <path class="brow" d="M20.5 13.2 l4 1.6 M32 13.2 l-4 1.6" ${line()}/>
         <path d="M20.5 21.5 q3 -2.4 5.7 0 q2.8 -2.4 5.8 0 q-3 3 -5.8 0.6 q-2.7 2.4 -5.7 -0.6 z" ${part("#8a5433", 0.55)}/>
         <path class="sweat" d="M37 14 q2.4 3.6 0 5 q-2.4 -1.4 0 -5 z" ${part("#9fd8ff", 0.45)}/>
+        <g class="hair"><path d="M15.6 15.4 q-1.6 -9.6 9.4 -10 q11.2 0.2 9.4 9.4 q-1 -3.6 -4 -4.4 q-6 1.6 -11.4 0.2 q-2.6 1.4 -3.4 4.8 z" ${part("#8a5433")}/><path d="M20 7.6 q4 -1.8 8.6 -0.6" fill="none" stroke="#b07a4e" stroke-width="1.2" stroke-linecap="round"/></g>
         <g class="strawhat">
           <ellipse cx="25" cy="10" rx="15.5" ry="3.6" ${part("#b97b40")}/>
           <path d="M16 10 q-0.5 -10.5 9 -10.5 q9.5 0 9 10.5 z" ${part("#d19455")}/>
@@ -547,7 +558,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     a.el.dataset.dir = dir > 0 ? "right" : "left";
   }
 
-  function say(a, text) {
+  let quiet = false; // Memorial Day: nobody shouts, or jumps about
+  // aloud: even then.
+  function say(a, text, aloud = false) {
+    if (quiet && !aloud) return;
     a.bubble.textContent = text;
     a.bubble.classList.remove("show");
     void a.bubble.offsetWidth;
@@ -610,6 +624,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   function remove(a) {
     if (a.slot) a.slot.who = null;
     if (a.sweet?.sweet === a) a.sweet.sweet = null;
+    a.errand?.lost?.();
+    a.errand = null;
     a.el.remove();
     animals.splice(animals.indexOf(a), 1);
   }
@@ -669,10 +685,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   // own, and grows up over the next while.
   function breed(a) {
     if (animals.length >= MAX_ANIMALS) {
-      say(a, "no room!");
+      say(a, "no room!", true);
       return null;
     }
-    say(a, "♥");
+    say(a, "♥", true);
     const young = spawn(a.kind, { x: clamp(a.x - a.dir * 14, 30, innerWidth - 30), y: a.y - 4, young: true, plane: a.perch ? FRONT : a.plane });
     young.vy = -rand(240, 340);
     young.vx = -a.dir * rand(30, 90);
@@ -706,7 +722,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   // Thunder: most of them jump, those asleep too. A firework far off makes
   // fewer of them jump: `share` is how many, about.
   function startle(share = 0.7) {
-    if (still) return;
+    if (still || hush != null) return;
     for (const a of animals) {
       if (["fall", "held", "flee", "creep", "leave", "lifted", "stare", "charge", "roll"].includes(a.state) || a.creepTo != null || Math.random() >= share) continue;
       a.perch = null;
@@ -1349,9 +1365,115 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     setState(a, "fall");
   }
 
+  // ---- Memorial Day ---------------------------------------------------------------
+
+  const setQuiet = (on) => (quiet = on);
+
+  // At three: for a minute they all stop where they are, facing the flag at x;
+  // null: it is over.
+  let hush = null;
+  const SETTLES = ["walk", "graze", "nap", "look", "stand", "shiver", "shake", "swelter", "creep", "leave", "fetch", "pay"];
+  function setHush(x) {
+    if (still) return;
+    hush = x;
+    for (const a of animals) {
+      if (x != null && SETTLES.includes(a.state)) standStill(a);
+      else if (x == null && a.state === "hush") {
+        // Not all at once.
+        a.landed = a.clock;
+        a.until = a.clock + rand(0.4, 3.5);
+      }
+    }
+  }
+  function standStill(a) {
+    if (Math.abs(hush - a.x) > 4) face(a, Math.sign(hush - a.x));
+    setState(a, "hush");
+  }
+
+  // The nearest animal that is free goes for the poppy at x, y (its foot) on
+  // the field `plane`, picks it, takes it to the foot of the flagpole, lays it
+  // there, and stands a moment. to(): where that is, { x, plane }. picked(),
+  // laid(): when it does; lost(): it is gone, or was taken away. True if one
+  // set off.
+  function fetch(errand) {
+    if (still || hush != null || gathering || hunting()) return false;
+    const far = (a) => Math.abs(a.x - errand.x) + Math.abs((a.perch ? FRONT : a.plane) - errand.plane) * 170 + (a.perch ? 90 : 0);
+    const free = animals.filter((a) => !a.errand && a.grown > 0.8 && ["walk", "graze", "look", "stand", "nap", "land"].includes(a.state));
+    if (!free.length) return false;
+    const a = free.reduce((best, b) => (far(b) < far(best) ? b : best));
+    a.errand = { ...errand, has: false };
+    goOn(a);
+    return true;
+  }
+  // Where it is off to: beside the poppy, and then beside the pole.
+  function headedFor(a) {
+    const e = a.errand;
+    if (!e.has) return { x: clamp(e.x + (e.side ??= Math.sign(a.x - e.x) || 1) * 21 * a.scale, 20, innerWidth - 20), plane: e.plane, at: e.x, sag: clamp(e.y - planes[e.plane].y(e.x) + 2, 0, 200) };
+    const { x, plane } = e.to();
+    e.berth ??= rand(27, 44);
+    return { x: clamp(x + (e.side ??= Math.sign(a.x - x) || 1) * e.berth * planes[plane].scale, 20, innerWidth - 20), plane, at: x, sag: 0 };
+  }
+  // On with it.
+  function goOn(a) {
+    const to = headedFor(a);
+    if (a.perch) {
+      a.perch = null;
+      a.plane = to.plane;
+      a.vx = (Math.sign(to.x - a.x) || a.dir) * 60;
+      a.vy = -rand(120, 170);
+      a.onGround = false;
+      a.through = true;
+      return setState(a, "fall");
+    }
+    if (a.plane !== to.plane) {
+      a.sag = 0;
+      return bound(a, a.plane + Math.sign(to.plane - a.plane), to.x);
+    }
+    setState(a, "fetch");
+  }
+  function stepErrand(a, dt) {
+    if (!a.errand) return setState(a, "walk", rand(1, 3));
+    const to = headedFor(a);
+    if (a.plane !== to.plane) return goOn(a);
+    const dx = to.x - a.x;
+    if (Math.abs(dx) > 1.5 && Math.sign(dx) !== a.dir) face(a, Math.sign(dx));
+    a.x += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(a.species.speed * 1.7, 50) * a.depth * dt);
+    // Down the field to the flower, over the last stretch, and up again.
+    const sag = to.sag * clamp(1 - (Math.abs(dx) - 6) / 120, 0, 1);
+    a.sag = (a.sag || 0) + clamp(sag - (a.sag || 0), -70 * dt, 70 * dt);
+    a.y = gy(a) + a.sag;
+    if (Math.abs(dx) > 1 || Math.abs(a.sag - sag) > 1) return;
+    face(a, Math.sign(to.at - a.x) || a.dir);
+    setState(a, a.errand.has ? "lay" : "pluck", 1.5);
+    const e = a.errand;
+    setTimeout(() => {
+      if (a.errand !== e || !["pluck", "lay"].includes(a.state)) return;
+      if (a.state === "pluck") {
+        Object.assign(e, { has: true, side: undefined });
+        e.picked();
+      } else {
+        a.errand = null;
+        e.laid();
+      }
+      a.el.classList.toggle("with-poppy", a.state === "pluck");
+    }, 900);
+  }
+
+  // Those near x look up at the flag there for so many seconds.
+  function regard(x, seconds, within) {
+    for (const a of animals) {
+      if (!["walk", "graze", "look", "stand"].includes(a.state) || Math.abs(a.x - x) > within) continue;
+      face(a, Math.sign(x - a.x) || a.dir);
+      setState(a, "look", seconds + rand(0, 2));
+      a.regards = a.until;
+    }
+  }
+
   function decide(a) {
     if (joinMob(a)) return;
     if (gatherTo(a)) return;
+    if (hush != null) return standStill(a);
+    if (a.errand) return goOn(a);
     if (minds(a)) return;
     if (lucky === "morning" && Math.random() < 0.2 && sneak(a)) return;
     if (a.sweet && Math.random() < 0.3 && seek(a)) return;
@@ -1364,6 +1486,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       return;
     }
     if (roll < 0.52) return setState(a, "nap", rand(5, 11));
+    if (roll < 0.62 && quiet) return setState(a, "graze", rand(3, 7));
     if (roll < 0.62) {
       a.vy = -rand(260, 380);
       a.vx = a.dir * a.species.speed * 1.6 * a.depth;
@@ -1389,7 +1512,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     a.clock += dt;
     if (a.state === "held") return;
 
+    if (a.state === "fetch") return stepErrand(a, dt);
+
     if (a.state === "fall") {
+      a.sag = 0;
       const before = a.y;
       a.vy = Math.min(a.vy + GRAVITY * dt, 950);
       a.y += a.vy * dt;
@@ -1596,7 +1722,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
           face(a, -a.dir);
         }
       }
-      a.y = gy(a);
+      if (a.sag && !["pluck", "hush"].includes(a.state)) a.sag = Math.max(0, a.sag - 40 * dt);
+      a.y = gy(a) + (a.sag || 0);
       // After a good while in the field, wander off; a new one drops in.
       if (a.state === "walk" && a.clock - a.landed > a.stay && a !== odd && !a.stays) {
         face(a, a.x < innerWidth / 2 ? -1 : 1);
@@ -1607,7 +1734,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     if (a.clock >= a.until) {
       if (a.state === "nuzzle") return afterNuzzle(a);
       if (a.state === "pair") return endPair(a);
-      if (a.state === "land") return gathering || mob ? decide(a) : setState(a, "walk", rand(1.5, 5));
+      if (a.state === "land") return gathering || mob || a.errand || hush != null ? decide(a) : setState(a, "walk", rand(1.5, 5));
+      if (a.state === "lay") return setState(a, "pay", rand(3, 4.5)); // a moment there
       if (a.creepTo != null) return setState(a, "creep", rand(0.9, 1.8));
       decide(a);
     }
@@ -1817,6 +1945,41 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     comeBack();
   }
 
+  // Memorial Day: he comes out to the flagpole at `at` on the field `plane`,
+  // takes off his hat and stands there. haul(): he has the rope, for so many
+  // seconds (last: and is done after that; folds: with the flag, which he
+  // takes in). dismiss(): his hat goes on and he goes back in. folded: he
+  // brings the flag with him. laid(): instead he has a poppy, and lays it.
+  function flagDuty(door, { at, plane = 0, folded = false, laid = null }) {
+    if (!comeOut(door, laid ? "lay" : "duty", "", at, null, at)) return false;
+    const r = rancher;
+    // By the pole, on the side he comes from.
+    Object.assign(r, { toPlane: plane, onLay: laid });
+    r.spot = at + (Math.sign(r.reach - at) || -1) * (laid ? 27 : 20) * planes[plane].scale;
+    r.el.classList.add("solemn");
+    r.el.classList.toggle("folded", folded);
+    r.el.classList.toggle("with-poppy", !!laid);
+    return true;
+  }
+  function haul(seconds, { last = true, folds = false } = {}) {
+    if (rancher?.act !== "duty") return false;
+    rancher.work = { seconds, last, folds, from: performance.now() };
+    if (["honour", "haul"].includes(rancher.state)) startHaul();
+    return true;
+  }
+  function startHaul() {
+    const { seconds, from } = rancher.work;
+    const left = seconds - (performance.now() - from) / 1000;
+    rancher.el.classList.remove("folded");
+    rancher.el.classList.add("bareheaded");
+    if (left > 0.2) rancherState("haul", left);
+  }
+  function dismiss() {
+    if (rancher?.act !== "duty") return;
+    rancher.dismissed = true; // if he is still on his way there
+    if (rancher.state === "honour") rancher.until = rancher.clock;
+  }
+
   // One of a kind drops in, if there is room.
   const bring = (kind) => (animals.length < MAX_ANIMALS ? spawn(kind, { y: -70 }) : null);
 
@@ -1872,6 +2035,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         r.walkTo = clamp(r.spot, 40, innerWidth - 40);
         r.then = "ready";
         cross(FRONT, "stroll");
+      } else if (r.clock >= r.until && ["duty", "lay"].includes(r.act)) {
+        r.walkTo = clamp(r.spot, 24, innerWidth - 24);
+        r.then = r.act;
+        r.toPlane === r.plane ? rancherState("stroll") : cross(r.toPlane, "stroll");
       } else if (r.clock >= r.until && r.act === "fools") {
         disperse();
         stare();
@@ -1933,6 +2100,21 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
             rancherSay(r.words);
           } else if (r.cue) clap();
           else rancherState("watch", 25); // if it doesn't come off, he claps anyway
+        } else if (r.then === "duty" || r.then === "lay") {
+          r.dir = Math.sign(r.facing - r.x) || 1;
+          r.el.dataset.dir = r.dir > 0 ? "right" : "left";
+          if (r.then === "lay") {
+            rancherState("lay", 2);
+            setTimeout(() => {
+              if (rancher !== r) return;
+              r.el.classList.remove("with-poppy");
+              r.onLay?.();
+            }, 1100);
+          } else {
+            r.el.classList.toggle("bareheaded", !r.el.classList.contains("folded"));
+            rancherState("honour", r.dismissed ? 1 : 90); // if nothing comes of it, he goes back in
+            if (r.work) startHaul();
+          }
         } else if (r.then === "marks") {
           r.dir = 1;
           r.el.dataset.dir = "right";
@@ -1958,6 +2140,27 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
           r.el.dataset.dir = r.door.x > r.reach ? "right" : "left";
           rancherState("home", 2.4);
         }
+      }
+    } else if (r.state === "haul") {
+      if (r.clock >= r.until) {
+        // Then a while to look at it; in the evening he takes it with him.
+        r.el.classList.toggle("bareheaded", !r.work.folds);
+        r.el.classList.toggle("folded", r.work.folds);
+        rancherState("honour", r.work.folds ? 1.6 : r.work.last ? 5 : 30);
+        r.work = null;
+      }
+    } else if (r.state === "lay") {
+      if (r.clock >= r.until) {
+        r.el.classList.add("bareheaded");
+        rancherState("honour", 4.5);
+      }
+    } else if (r.state === "honour") {
+      if (r.clock >= r.until) {
+        r.el.classList.remove("bareheaded");
+        if (r.plane !== 0) return cross(0, "back");
+        r.walkTo = r.reach;
+        r.then = "home";
+        rancherState("stroll");
       }
     } else if (r.state === "marks" || r.state === "flag") {
       if (r.state === "flag" && r.until === Infinity && !animals.some((a) => a.state === "roll")) r.until = r.clock + 2; // they were all taken away
@@ -2172,7 +2375,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
     // He comes out of the barn's door, so in front of the barn; after that he
     // is on a field like the rest. With his horn he stays in front of it.
-    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute", "ready", "fiddle", "bow", "dive", "sprawl", "handful", "gulp", "bolt", "tiptoe", "shh", "bunny", "marks", "flag", "duck", "snapped", "caught", "led", "shoo"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
+    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute", "ready", "fiddle", "bow", "dive", "sprawl", "handful", "gulp", "bolt", "tiptoe", "shh", "bunny", "marks", "flag", "duck", "snapped", "caught", "led", "shoo", "honour", "haul", "lay"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
@@ -2222,6 +2425,9 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       if (a.state === "watch" && gathering) {
         a.el.style.setProperty("--px", gathering.up ? "0.7px" : "1px"); // at the spot, which it faces
         a.el.style.setProperty("--py", gathering.up ? "-1.1px" : "0.5px");
+      } else if (a.state === "hush" || a.state === "pay" || (a.state === "look" && a.regards > a.clock)) {
+        a.el.style.setProperty("--px", "1px"); // up at the flag
+        a.el.style.setProperty("--py", "-0.9px");
       } else if (a.state === "stare") {
         a.el.style.setProperty("--px", "1.1px"); // at the rancher
         a.el.style.setProperty("--py", "0px");
@@ -2322,6 +2528,13 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     snap,
     freeze,
     takeIn,
+    setQuiet,
+    setHush,
+    fetch,
+    regard,
+    flagDuty,
+    haul,
+    dismiss,
     rancherSay,
     rancherState,
     startLine,

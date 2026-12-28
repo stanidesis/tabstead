@@ -604,6 +604,9 @@ footer button:hover {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  /* A layer of its own. Sharing one with a bird that lands at the same z-index,
+     Chromium now and then forgets the clip and draws it over the cards. */
+  will-change: transform;
 }
 
 #props-far {
@@ -2184,6 +2187,120 @@ footer button:hover {
   .blossom.wanted {
     animation: none;
   }
+}
+
+/* Memorial Day: the flag going up and down its pole, an animal with a poppy,
+   everyone still at three, and the rancher with his hat off */
+.staff-flag.moving {
+  animation: hoist linear both;
+}
+@keyframes hoist {
+  from { transform: translateY(var(--from)); }
+  to { transform: translateY(var(--to)); }
+}
+.animal .mouthful,
+.rancher .poppy-held,
+.rancher .folded-flag,
+.rancher .hat-at-heart,
+.rancher .hair {
+  display: none;
+}
+.animal.with-poppy .mouthful,
+.rancher.with-poppy .poppy-held,
+.rancher.folded .folded-flag,
+.rancher.bareheaded .hat-at-heart,
+.rancher.bareheaded .hair {
+  display: inline;
+}
+.rancher.bareheaded .strawhat,
+.rancher.bareheaded .arm.back,
+.rancher.folded .arm.back {
+  display: none;
+}
+.animal[data-state="fetch"] .l1 {
+  animation: step 0.46s ease-in-out infinite;
+}
+.animal[data-state="fetch"] .l2 {
+  animation: step 0.46s ease-in-out -0.23s infinite;
+}
+.animal[data-state="fetch"] .whole {
+  animation: bob 0.46s ease-in-out infinite;
+}
+.animal[data-state="pluck"] .head,
+.animal[data-state="lay"]:not(.rancher) .head {
+  transform: rotate(42deg) translate(1px, 5px);
+}
+.animal[data-state="hush"] .tail,
+.animal[data-state="pay"] .tail {
+  animation: none;
+}
+.animal[data-state="hush"] .tongue {
+  display: none;
+}
+.rancher.solemn .brow,
+.rancher.solemn .sweat {
+  opacity: 0;
+}
+.rancher.solemn .whole {
+  animation: none;
+}
+.rancher.solemn:is([data-state="honour"], [data-state="haul"]) .eye {
+  animation: none;
+  transform: translate(0.6px, -1.2px);
+}
+.rancher.solemn .arm.front {
+  animation: none;
+  transform: rotate(168deg);
+}
+.rancher.solemn[data-state="out"] .l1 {
+  animation: step 0.5s ease-in-out infinite;
+}
+.rancher.solemn[data-state="out"] .l2 {
+  animation: step 0.5s ease-in-out -0.25s infinite;
+}
+.rancher.solemn[data-state="out"] .arm.back {
+  animation: none;
+}
+.rancher.solemn.with-poppy .arm.front {
+  transform: rotate(62deg);
+}
+.rancher.solemn[data-state="haul"] .arm.front {
+  animation: haul 1.1s ease-in-out infinite;
+}
+@keyframes haul {
+  0%, 100% { transform: rotate(14deg); }
+  55% { transform: rotate(66deg); }
+}
+.rancher.solemn[data-state="lay"] .whole {
+  animation: lay-down 2s ease-in-out both;
+}
+@keyframes lay-down {
+  0%, 100% { transform: none; }
+  38%, 68% { transform: translateY(8.5px) rotate(11deg); }
+}
+.rancher.solemn[data-state="lay"] .leg {
+  animation: crouch 2s ease-in-out both;
+}
+@keyframes crouch {
+  0%, 100% { transform: none; }
+  38%, 68% { transform: scaleY(0.55); }
+}
+.rancher.solemn[data-state="lay"] .arm.front {
+  animation: reach-down 2s ease-in-out both;
+}
+@keyframes reach-down {
+  0% { transform: rotate(62deg); }
+  38%, 68% { transform: rotate(100deg); }
+  100% { transform: rotate(168deg); }
+}
+.rancher.solemn[data-state="lay"] .poppy-held {
+  transform-box: view-box;
+  transform-origin: 33px 27px;
+  animation: hand-down 2s ease-in-out both;
+}
+@keyframes hand-down {
+  0% { transform: none; }
+  38%, 100% { transform: rotate(38deg); }
 }
 
 /* sky lanterns on the night of the Lantern Festival */

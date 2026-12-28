@@ -194,7 +194,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day, Easter and Mother's Day.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day, Easter, Mother's Day and Memorial Day.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -233,6 +233,10 @@ At **Easter** a rabbit comes on the Saturday evening as the sun gets low and hid
 On **Mother's Day** some of the animals have little ones, who trail about after them in single file, the last one dawdling and running to catch up; the duck has six. A banner they painted hangs on the barn. Click any flower and the nearest little one fetches it for its mother, who wears it in her crown; five make a whole one, and she has a nuzzle for each of them. Double-click the barn and the rancher storms out after the animals as usual, until his own mother comes out after him. At a time that reads like the date (5:09 pm on May 9th) everyone lines up for a family portrait, which hangs on the barn for the rest of the day; click it for a better look.
 
 <img src="docs/screenshots/mothers.gif" alt="Mother's Day: animals and their little ones line up while the rancher ducks under the cloth of an old camera on a tripod, there is a flash, and the framed photograph is held up and then hung on the barn" width="900" />
+
+**Memorial Day** is a quiet one. Red poppies come up over the fields, and a flag flies beside the barn: at half-staff until noon, when the rancher comes out, takes off his hat and raises it slowly to the top. At three, the National Moment of Remembrance, everyone stops for a minute and faces it, the birds too. Click a poppy and one of the animals carries it over and lays it at the foot of the flagpole; double-click the barn and the rancher does the same. He takes the flag in at sunset.
+
+<img src="docs/screenshots/memorial.gif" alt="Memorial Day: animals lay red poppies at the foot of a flagpole beside the barn, and the rancher, his hat over his heart, raises the flag from half-staff to the top" width="760" />
 
 Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 
