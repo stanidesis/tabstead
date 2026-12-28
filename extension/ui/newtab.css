@@ -236,6 +236,14 @@ body::before {
 @keyframes bird-peck {
   50% { transform: rotate(38deg) translateX(-2px); }
 }
+/* The crow is in no hurry, and not impressed. */
+.visitor.crow[data-pose="fly"] .wing {
+  animation-duration: 0.42s;
+}
+.visitor.crow[data-pose="stare"] .eye {
+  animation: none;
+  transform: scaleY(0.55);
+}
 /* Asleep: down on its feet, fluffed up, its head drawn in. */
 .visitor:is([data-pose="sleep"], [data-pose="peek"]) .whole {
   transform: translate(3px, 5px) rotate(-16deg) scale(0.94, 1.2);
@@ -922,6 +930,20 @@ footer button:hover {
 .rancher[data-state="out"] .arm.back,
 .rancher[data-state="chase"] .arm.back {
   animation: step 0.26s ease-in-out infinite;
+}
+/* waving his arms at the crow, up on the scarecrow */
+.rancher[data-state="shoo"] .whole {
+  animation: bob 0.3s ease-in-out infinite;
+}
+.rancher[data-state="shoo"] .arm.front {
+  animation: shake 0.16s ease-in-out infinite alternate;
+}
+.rancher[data-state="shoo"] .arm.back {
+  animation: shooing 0.32s ease-in-out infinite;
+}
+@keyframes shooing {
+  0%, 100% { transform: rotate(-150deg); }
+  50% { transform: rotate(-95deg); }
 }
 .rancher[data-state="tired"] .whole {
   transform: translateY(1.5px) rotate(7deg);

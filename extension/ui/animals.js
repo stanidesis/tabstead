@@ -511,7 +511,7 @@ const H = 56;
 // Things standing on a field (a fence, a tree) can be put in the same layer
 // to have that field's animals walk behind them: animals are at z-index
 // 2 × field + 1, so such things go at 2 × field + 2.
-export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, still = false, sleepy = () => false, feel = () => ({}) }) {
+export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, still = false, sleepy = () => false, feel = () => ({}), pest = () => null }) {
   const planes = grounds?.length ? grounds : [{ y: groundY, scale: 1 }];
   const FRONT = planes.length - 1;
   const zOf = (plane) => 2 * plane + 1;
@@ -2096,7 +2096,21 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       }
     } else if (r.state === "chase") {
       const left = animals.filter((a) => a.state !== "held");
-      if (!left.length) {
+      const crow = left.length ? null : pest();
+      if (crow) {
+        // The crow on the scarecrow is next, which isn't impressed.
+        if (r.plane !== FRONT) return cross(FRONT, "chase");
+        const to = crow.x + (crow.x < 110 ? 62 : -62) * r.depth;
+        r.dir = Math.sign(to - r.x) || 1;
+        r.x += r.dir * Math.min(Math.abs(to - r.x), RANCHER.speed * r.depth * dt);
+        r.y = planes[r.plane].y(r.x);
+        if (Math.abs(to - r.x) < 1) {
+          r.dir = Math.sign(crow.x - r.x) || 1;
+          r.beat = 0;
+          rancherState("shoo", 4.4);
+        }
+        r.el.dataset.dir = r.dir > 0 ? "right" : "left";
+      } else if (!left.length) {
         rancherState("tired", 2.6);
         rancherSay("phew…");
       } else {
@@ -2118,6 +2132,12 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
           rancherSay(pick(r.act === "bunny" ? ["hop hop!", "boing!", "come back here!"] : HIS_WORDS));
         }
       }
+    } else if (r.state === "shoo") {
+      // "shoo!" "caw?" "SHOO!" and off it goes, when it feels like it.
+      const beats = [[0, () => rancherSay("shoo!")], [1, () => pest()?.stare(r.x)], [2.3, () => rancherSay("SHOO!")], [3.2, () => pest()?.go(r.x)]];
+      const t = 4.4 - (r.until - r.clock);
+      while (r.beat < beats.length && t >= beats[r.beat][0]) beats[r.beat++][1]();
+      if (r.clock >= r.until) rancherState("chase");
     } else if (r.state === "cross") {
       const c = r.crossing;
       const t = clamp(1 - (r.until - r.clock) / 0.7, 0, 1);
@@ -2152,7 +2172,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
     // He comes out of the barn's door, so in front of the barn; after that he
     // is on a field like the rest. With his horn he stays in front of it.
-    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute", "ready", "fiddle", "bow", "dive", "sprawl", "handful", "gulp", "bolt", "tiptoe", "shh", "bunny", "marks", "flag", "duck", "snapped", "caught", "led"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
+    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute", "ready", "fiddle", "bow", "dive", "sprawl", "handful", "gulp", "bolt", "tiptoe", "shh", "bunny", "marks", "flag", "duck", "snapped", "caught", "led", "shoo"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;

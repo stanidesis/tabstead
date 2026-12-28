@@ -576,6 +576,32 @@ for (let i = 0; i < 114; i++) {
 }
 gif("ride", ride, 700);
 
+// The crow on the scarecrow's hat: the rancher shoos it off, and it comes back.
+await farm("at=2026-06-21T10:30");
+await page.evaluate(() => {
+  for (const a of farm.animals) a.el.remove();
+  farm.animals.length = 0; // he has seen them off already
+  roost.arrive(1, "hat");
+});
+await page.waitForFunction(() => roost.pest(), null, { timeout: 15_000 });
+await page.evaluate(() => farm.chase(barnAt.door));
+const crow = [];
+const film = async (going, most) => {
+  for (let i = 0; i < most && (await page.evaluate(going)); i++) {
+    const file = path.join(dir, `crow-${crow.length}.png`);
+    const at = Date.now();
+    await page.screenshot({ path: file, scale: "css", clip: { x: 740, y: 520, width: 540, height: 240 } });
+    await sleep(Math.max(0, 100 - (Date.now() - at)));
+    crow.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+  }
+};
+await page.waitForFunction(() => farm.rancher?.x > 700 && farm.rancher.plane === 2, null, { timeout: 20_000, polling: 50 });
+await film(() => farm.rancher.state !== "back" && farm.rancher.state !== "cross", 95);
+await page.waitForFunction(() => { const b = roost.all.find((b) => b.kind === "crow" && b.state === "in"); return b && b.x > 760; }, null, { timeout: 40_000, polling: 50 });
+await page.evaluate(() => { for (const b of roost.all) if (b.kind !== "crow") b.c.el.style.display = "none"; });
+await film(() => true, 38);
+gif("crow", crow, 700);
+
 await ctx.close();
 proxy.close();
 fs.rmSync(dir, { recursive: true, force: true });

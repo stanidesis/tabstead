@@ -693,8 +693,8 @@ const birdsAwake = () => sky.sun.altitude > 0;
 globalThis.birdsAwake = birdsAwake;
 const tooRough = () => (weather?.forecast.fall || 0) > 0.3; // they sit out rain and snow
 
-// Where a songbird can sit: along the fence, on the barn's roof and the silo,
-// and on the search box. Not where the page covers it, nor in front of what
+// Where a bird can sit: along the fence, on the barn's roof and the silo, on
+// the search box, and the crow on the scarecrow's hat. Not where the page covers it, nor in front of what
 // the day has put there.
 function birdSpots() {
   if (!barnAt) return [];
@@ -720,6 +720,9 @@ function birdSpots() {
       spots.push({ key: `roof-${i}`, place: "roof", x: barnAt.left + (8 + x) * kb, y: barnAt.top + (6 + y) * kb, k: 0.42 * u, z: 2 });
     }
   }
+  // Unless there is an egg on it.
+  if (!(eggs && easter?.laid.some(({ key }) => key === "scarecrow")))
+    spots.push({ key: `hat-${Math.round(crow)}`, place: "hat", x: crow, y: groundY(crow) + (4 - 105.5 * 0.95) * u, k: 0.66 * u, z: 6 });
   const box = document.getElementById("bar").getBoundingClientRect();
   const onBox = [];
   for (let i = 0, x = box.left + 34; !input.value && x < box.right - 34; i++, x += 24) onBox.push({ key: `box-${i}`, place: "box", x, y: box.top + 1, k: 0.56 * Math.min(1.1, Math.max(0.9, u)), z: 8 });
@@ -938,6 +941,7 @@ function setAnimals() {
     // At night, and the morning after New Year's Eve.
     sleepy: () => sky.name === "night" || (newYear(holidayNow(), timeZone)?.part === "day" && newYear(holidayNow(), timeZone).hour < 12),
     feel: () => feelOf(weather?.forecast),
+    pest: () => roost.pest(),
   });
   globalThis.farm = farm;
 }

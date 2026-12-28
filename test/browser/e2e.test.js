@@ -2829,6 +2829,59 @@ test("new tab page", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  await t.test("the crow sits on the scarecrow's hat and minds nobody, until the rancher has shooed it twice; then it is back", async () => {
+    const bird = await b.context.newPage();
+    bird.on("pageerror", (e) => errors.push(e.message));
+    const go = async (at) => {
+      await bird.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=${at}&tz=America/New_York`);
+      await until(async () => bird.evaluate(() => !!globalThis.farm && !!globalThis.roost), "the farm");
+    };
+    const crow = () => bird.evaluate(() => { const c = roost.all.find((b) => b.kind === "crow"); return c && { state: c.state, pose: c.c.el.dataset.pose, says: c.c.el.querySelector(".says").textContent, x: c.x, y: c.y, dir: c.dir, z: Number(c.c.el.style.zIndex), pest: !!roost.pest() }; });
+
+    await go("2026-06-21T12:00");
+    assert.equal(await bird.evaluate(() => roost.arrive(1, "hat")), 1);
+    assert.equal(await bird.evaluate(() => roost.arrive(1, "hat")), 0, "there is only one");
+    await until(async () => (await crow())?.state === "sat", "it on the hat", 9000);
+    const there = await crow();
+    assert.ok(Math.abs(there.x - (await bird.evaluate(() => innerWidth)) * 0.895) < 1);
+    assert.equal(there.z, 6, "among what stands on the nearest field");
+    // The pointer right beside it gets a look, and that is all.
+    await bird.mouse.move(there.x - 20, there.y - 10);
+    await until(async () => (await crow()).pose === "stare", "it to look", 2000);
+    assert.equal((await crow()).dir, -1);
+    await bird.waitForTimeout(1200);
+    assert.equal((await crow()).state, "sat");
+
+    // The field is cleared; then it is the crow's turn.
+    await bird.evaluate(() => (roost.all.find((b) => b.kind === "crow").c.el.querySelector(".says").textContent = ""));
+    await until(async () => bird.evaluate(() => { for (const a of farm.animals) a.el.remove(); farm.animals.length = 0; return farm.kinds().length === 0; }), "nobody left to drop in", 15_000);
+    assert.equal(await bird.evaluate(() => farm.chase(barnAt.door)), true);
+    const said = await bird.evaluate(() => new Promise((done, fail) => {
+      const seen = [];
+      const note = (who, what) => { const s = `${who}: ${what}`; if (what && !seen.includes(s)) seen.push(s); };
+      const start = performance.now();
+      const timer = setInterval(() => {
+        const r = farm.rancher;
+        const c = roost.all.find((b) => b.kind === "crow");
+        if (r?.state === "shoo") note("he", r.bubble.textContent);
+        if (r?.state === "shoo" && c) note("crow", `${c.c.el.querySelector(".says").textContent} ${c.state}`);
+        if (r?.state === "tired") (clearInterval(timer), done(seen));
+        if (performance.now() - start > 30_000) (clearInterval(timer), fail(new Error(`${r?.state} ${seen}`)));
+      }, 20);
+    }));
+    const order = ["he: shoo!", "crow: caw? sat", "he: SHOO!", "crow: caw! out"].map((s) => said.indexOf(s));
+    assert.ok(order.every((at, i) => at >= 0 && (!i || at > order[i - 1])), said.join(" / "));
+    // Once he is back in the barn, so is the crow on the hat.
+    await until(async () => bird.evaluate(() => farm.rancher === null), "him to go back in", 30_000);
+    await until(async () => (await crow())?.state === "sat", "the crow to be back", 20_000);
+
+    // Not at night.
+    await go("2026-06-21T23:00");
+    assert.equal(await bird.evaluate(() => roost.arrive(1, "hat")), 0);
+    await bird.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("double-clicking the barn brings out the rancher, who clears the field; then the animals come back", async () => {
     await until(
       async () => page.evaluate(() => farm.animals.length === Math.max(4, Math.min(8, Math.round(innerWidth / 240))) && farm.animals.every((a) => a.onGround || !!a.perch)),

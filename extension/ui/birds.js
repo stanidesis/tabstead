@@ -10,6 +10,10 @@
 // off when the pointer or an animal gets close. From sunset a few of them
 // sleep on the fence and the barn. Or one comes down on the back of an animal
 // that stands about, and rides along until it runs.
+//
+// The crow sits on the scarecrow's hat, and minds nobody: not the pointer, not
+// the animals. When the rancher has seen off the rest he comes over to shoo it
+// away too (see "shoo" in animals.js); once he is indoors it is back.
 
 import { critter } from "./chicks.js";
 import { edge, shaded } from "./shade.js";
@@ -116,7 +120,7 @@ export function flyBy({ layer, light, way = lot(), count, fromLeft = Math.random
 
 // ---- the ones that land ----
 
-const SAYS = { bluebird: ["tweet!", "chirp!"], robin: ["cheer up!", "tweet!"], goldfinch: ["potato chip!", "tweet!"] };
+const SAYS = { bluebird: ["tweet!", "chirp!"], robin: ["cheer up!", "tweet!"], goldfinch: ["potato chip!", "tweet!"], crow: ["caw!"] };
 const WIDE = 74; // their frame
 const MOST = 4; // by day, at once
 const SHY = 74; // px: the pointer is too close
@@ -135,7 +139,7 @@ function backOf(a, side = a.dir) {
 }
 
 // layer: the animals'. spots(): where one can sit just now, [{ key, place:
-// "fence", "roof" or "box", x, y (its feet), k (its size), z }]. farm(): the
+// "fence", "roof", "box" or "hat" (the crow's), x, y (its feet), k (its size), z }]. farm(): the
 // animals, or null. awake(): whether it is day for birds. rough(): rain or
 // snow, which they sit out elsewhere. on(): whether they may land at all.
 // still: with nothing to move.
@@ -146,6 +150,8 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
   let settled = false; // those that were here already when the page opened
   let next = performance.now() + between(8, 20) * 1000;
   const want = 2 + Math.floor(Math.random() * 3); // that sleep here
+  let grudge = false; // the crow has been shooed off, and will be back
+  let crowAt = Infinity; // when
   const pointer = { x: -1e4, y: -1e4, at: -1e9 };
   addEventListener("pointermove", (e) => Object.assign(pointer, { x: e.clientX, y: e.clientY, at: performance.now() }), { passive: true });
 
@@ -169,7 +175,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     (farm()?.animals ?? [])
       .filter((a) => a.kind !== "dog" && a.grown > 0.9 && STANDS.includes(a.state) && a.x > 60 && a.x < innerWidth - 60 && !birds.some((b) => b.on === a && b.state !== "out"))
       .map((a) => ({ key: `back-${a.id}`, place: "back", on: a, ...backOf(a) }));
-  const free = (but, room) => [...spots(), ...(awake() ? backs() : [])].filter((s) => !taken(s, but) && !byPointer(s) && !(s.on ? farm().rancher : byAnimal(s, room)));
+  const free = (but, room) => [...spots(), ...(awake() ? backs() : [])].filter((s) => !taken(s, but) && (s.place === "hat" || (!byPointer(s) && !(s.on ? farm().rancher : byAnimal(s, room)))));
 
   function add(kind, s) {
     const c = critter(layer, `visitor ${kind}`, drawBird(kind, undefined, true), WIDE);
@@ -189,17 +195,18 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
   }
 
   // Some come down together, next to each other, somewhere or on `at` (a
-  // place); on an animal's back, one. Returns how many.
+  // place); on an animal's back, one, and on the hat, the crow, if asked for.
+  // Returns how many.
   function arrive(many = pick([1, 1, 2, 2, 3]), at = null) {
     const all = free(null, 60);
     const dark = !awake();
-    const places = ["fence", "fence", "fence", "box", "box", "roof", "back", "back", "back"].filter((p) => (!at || p === at) && !(dark && p === "box") && all.some((s) => s.place === p));
+    const places = (at ? [at] : ["fence", "fence", "fence", "box", "box", "roof", "back", "back", "back"]).filter((p) => !(dark && ["box", "hat"].includes(p)) && all.some((s) => s.place === p));
     if (!places.length) return 0;
     const place = pick(places);
     const first = pick(all.filter((s) => s.place === place));
     const near = all.filter((s) => s.place === place).sort((a, b) => Math.abs(a.x - first.x) - Math.abs(b.x - first.x));
-    const kind = pick(SONGBIRDS);
-    const alike = Math.random() < 0.6;
+    const kind = place === "hat" ? "crow" : pick(SONGBIRDS);
+    const alike = place === "hat" || Math.random() < 0.6;
     const side = first.x < innerWidth * 0.3 ? 1 : first.x > innerWidth * 0.7 ? -1 : pick([1, -1]); // 1: flying left, from the right
     if (place === "back") many = Math.min(many, 1);
     let came = 0;
@@ -240,7 +247,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
   function fright(b, from) {
     b.c.say("!");
     leave(b, from);
-    for (const o of sat()) if (Math.abs(o.x - b.x) < 150 && Math.abs(o.y - b.y) < 60 && !(o.goes > 0)) Object.assign(o, { goes: between(0.08, 0.45), after: from });
+    for (const o of sat()) if (o.kind !== "crow" && Math.abs(o.x - b.x) < 150 && Math.abs(o.y - b.y) < 60 && !(o.goes > 0)) Object.assign(o, { goes: between(0.08, 0.45), after: from });
   }
 
   // ---- sitting about ----
@@ -301,6 +308,46 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     b.c.pose(what < 0.5 ? "sit" : what < 0.72 ? "look" : what < 0.88 ? "peck" : "sit");
     if (what >= 0.88) b.c.say(pick(SAYS[b.kind]));
   }
+  // The crow on the hat: it looks at whoever comes near, and stays.
+  function lord(b, dt) {
+    if (!awake() || (b.stay -= dt) < 0) return leave(b);
+    b.mute = (b.mute ?? 0) - dt;
+    if (b.eyeing) return; // the rancher
+    if (byPointer(b)) {
+      if (Math.abs(pointer.x - b.x) > 6) b.dir = Math.sign(pointer.x - b.x);
+      b.c.pose("stare");
+      if (b.mute <= 0) b.c.say(pick(["caw?", "…"]));
+      Object.assign(b, { mute: Math.max(b.mute, 6), idle: 1.4 });
+      return;
+    }
+    if ((b.idle -= dt) > 0) return;
+    b.idle = between(1.3, 3.8);
+    const what = Math.random();
+    if (what < 0.2) b.dir = -b.dir;
+    b.c.pose(what < 0.4 ? "sit" : what < 0.62 ? "look" : what < 0.84 ? "peck" : "sit");
+    if (what >= 0.84) b.c.say(pick(SAYS.crow));
+  }
+  const crow = () => birds.find((b) => b.kind === "crow" && b.state === "sat");
+  // For the rancher: where the crow is, if it is; how it looks at him (at x)
+  // when he shouts; and how it goes in the end.
+  function pest() {
+    const b = crow();
+    if (!b) return null;
+    return {
+      x: b.x,
+      stare(x) {
+        Object.assign(b, { eyeing: true, dir: Math.sign(x - b.x) || 1, stay: Math.max(b.stay, 10) });
+        b.c.pose("stare");
+        b.c.say("caw?");
+      },
+      go(x) {
+        b.c.say("caw!");
+        leave(b, x);
+        grudge = true;
+      },
+    };
+  }
+
   // On an animal's back.
   function ride(b, dt) {
     if (b.goes > 0 && (b.goes -= dt) <= 0) return leave(b, b.after);
@@ -364,7 +411,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
     const dt = Math.min(0.05, (now - last) / 1000); // a hidden page stops where it is
     last = now;
     for (const b of [...birds]) {
-      if (b.state === "sat") (b.on ? ride : idle)(b, dt);
+      if (b.state === "sat") (b.on ? ride : b.kind === "crow" ? lord : idle)(b, dt);
       else wing(b, dt);
       show(b);
     }
@@ -408,7 +455,15 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
       }
       return;
     }
-    const about = birds.filter((b) => b.state !== "out").length;
+    if (grudge && !farm()?.rancher) {
+      grudge = false;
+      crowAt = performance.now() + between(4, 9) * 1000;
+    }
+    if (performance.now() > crowAt) {
+      crowAt = Infinity;
+      if (!birds.some((b) => b.kind === "crow" && b.state !== "out")) arrive(1, "hat");
+    }
+    const about = birds.filter((b) => b.state !== "out" && b.kind !== "crow").length;
     if (night) {
       if (!settled) {
         // They have been asleep for a while when the page opens.
@@ -421,7 +476,8 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
         next = performance.now() + between(5, 14) * 1000;
       }
     } else if (performance.now() > next) {
-      if (about < MOST) arrive(Math.min(MOST - about, pick([1, 1, 2, 2, 3])));
+      const visit = Math.random() < 0.25 && !birds.some((b) => b.kind === "crow") && arrive(1, "hat");
+      if (!visit && about < MOST) arrive(Math.min(MOST - about, pick([1, 1, 2, 2, 3])));
       next = performance.now() + between(35, 90) * 1000;
     }
     settled = true;
@@ -430,7 +486,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
   function here(many) {
     const first = Math.floor(Math.random() * 3);
     while (birds.length < many) {
-      const all = spots().filter((s) => s.place !== "box" && !taken(s));
+      const all = spots().filter((s) => ["fence", "roof"].includes(s.place) && !taken(s));
       // Side by side, mostly.
       const next = birds.length ? all.filter((s) => s.place === birds[0].place).sort((a, b) => Math.abs(a.x - birds[0].x) - Math.abs(b.x - birds[0].x))[0] : null;
       const s = next && (still || Math.random() < 0.7) ? next : pick(all.filter((s) => s.place === "fence")) || pick(all);
@@ -443,6 +499,7 @@ export function createRoost({ layer, spots, farm, awake, rough, on, still }) {
   setTimeout(tick, 60); // once the farm has been drawn
   return {
     arrive,
+    pest,
     // Those on it, or on their way to it, are off. No place: all of them.
     scare(place, from) {
       for (const b of birds) if (!place || b.place === place) leave(b, from);
