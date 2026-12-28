@@ -56,7 +56,7 @@ decided. Each holiday gets its own design section before it is built.
 | Mother's Day | 2nd Sunday of May | The day; the portrait at 5:09 pm (on May 9th) | Animals followed by their young, flowers fetched for crowns, a painted banner, ducklings, the rancher's mother, a family portrait |
 | Memorial Day | Last Monday of May | The day; the flag raised at noon; a minute's silence at 3:00 | Quiet. Poppies, laid at the foot of the flagpole; the flag at half-staff until noon |
 | Father's Day | 3rd Sunday of Jun | The day; the cookout at 6:20 pm (on June 20th) | Bulls in socks and sandals who tell jokes and fix things that weren't broken, the lawn mown, a cookout |
-| Independence Day | Jul 4 | Bunting from Jul 1; fireworks at dusk on the 4th | Bunting on barn and fence, fireworks, 🎆 in the parade |
+| Independence Day | Jul 4 | Bunting from Jul 1; the 4th, with fireworks once it is dark | Boaters and bandanas, ear defenders at night; seed spitting for a record; a declaration signed with hooves; the rancher's own fireworks, and the silo goes up with them |
 | Columbus Day | 2nd Monday of Oct | The day | A toy sailboat on the pond, paper sailor hats |
 | Halloween | Oct 31 | Jack-o'-lanterns from Oct 24; costumes on the 31st | Costumes, lit pumpkins on the fence, bats across the moon, the scarecrow dressed up |
 | Veterans Day | Nov 11 | The day | Quiet: the flag on the barn, no characters |
@@ -550,3 +550,45 @@ looking at the page.
 - **Reduced motion.** The outfits and the jokes; what is clicked is fixed at
   once; no cookout and no mowing.
 - **Hidden tabs** set nothing off.
+
+## Independence Day (built)
+
+Code: `lib/holidays.js` (the dates, `showAt`), `ui/independence.js` (the silo,
+the melon, the declaration and the show), the pictures in `ui/fireworks.js`,
+what the animals and the rancher do in `ui/animals.js`.
+
+- **July 1st to 3rd:** bunting on the barn and the fence, and the silo painted
+  as a giant firecracker with a fuse on top. Everything else is on the 4th only
+  and gone at midnight.
+- **Outfits.** Straw boaters, starry bandanas, or both. After dark they put ear
+  defenders on instead of the hats, a dog's extra big, and fireworks don't make
+  them jump.
+- **Watermelon** lies in the grass. Click a slice: the nearest animal eats it,
+  takes aim and spits a seed. A flag stands at the day's record, and beating it
+  gets a cheer. Now and then one only dribbles. When every slice you can see is
+  eaten there are more. Rinds and record are kept for the day, per year.
+- **Click the sky:** after dark a firework goes off right there; by day only a
+  bang and a puff of smoke.
+- **Double-click the barn:** nobody is chased. The rancher, in a tricorn, reads
+  a declaration "when in the course of farm events…". The scroll unrolls down
+  the hill and they nod off one by one. Then up to six of them sign it with a
+  hoof, the last one enormously. Not in the minute and a half before the show.
+- **The show** begins when the sun is 6° down where you are (half past ten where
+  it doesn't get that dark), from a box that says "probably fine", which stands
+  there all day with its fuse running to the silo. The first is a dud ("pfft.").
+  Good ones burst into a cow, a pig, a sheep, an ear of corn or a star; "it's
+  me!" says the one it looks like. After about four minutes he lights the last
+  fuse and it is the silo's: it takes off, bursts over the farm and comes back
+  down on a parachute, slightly crooked, where it stays until midnight. After
+  that a stray one now and then until eleven.
+- **Rain, snow and fog:** the clouds light up in the colours. The silo still
+  goes.
+- **Workspace cards.** The box stands clear of them, as the grill does on
+  Father's Day. Where they leave no room it is only out for the show, and clicks
+  go through it. Rockets go up behind the page.
+- **Open / Find title bar:** the animals trail 🎆.
+- **Settings:** "Independence Day", "the fireworks" (half a minute before) and
+  "the finale" (just before it).
+- **Reduced motion.** Outfits and decorations; a melon is eaten and its seed
+  measured at once; after dark two fireworks drawn still. Nothing launches.
+- **Hidden tabs** set nothing off, and miss what went on meanwhile.

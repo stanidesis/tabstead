@@ -8,10 +8,11 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, seasonAt, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { easterDay, fathersDay, foolsDay, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
+import { easterDay, fathersDay, foolsDay, groundhogDay, holidayChoice, holidayShift, independenceDay, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
 import { clover, fourLeafAt, fourLeafClover, potOfGold, rainbow, startPatrick } from "./patrick.js";
 import { daffodils, eggInPlace, startEaster } from "./easter.js";
 import { mendable, mendedBale, mendedDoor, mendedFence, mendedScarecrow, mendedSilo, mendedTree, mown, startFathers } from "./fathers.js";
+import { barnFans, firecracker, recordFlag, slice, SLICES, startIndependence } from "./independence.js";
 import { flagpole, POLE, poppies, startMemorial } from "./memorial.js";
 import { duckFamily, HUNG, hungPortrait, meadow, mothersBanner, pickable, startMothers } from "./mothers.js";
 import { carrots, doughnut, duckOver, googly, lolly, pencil, sharkFin, startFools, sunglasses, wrong } from "./fools.js";
@@ -153,6 +154,8 @@ let easter = null; // Easter, see easter.js
 let mothers = null; // Mother's Day, see mothers.js
 let memorial = null; // Memorial Day, see memorial.js
 let fathers = null; // Father's Day, see fathers.js
+let july = null; // Independence Day, see independence.js
+let inLight = (hex) => hex; // a colour in the light there is, see c() in drawScene()
 let carved = null; // Presidents' Day: { year, faces } once the faces on the mountain are settled
 // Where the groundhog's burrow is: on the front field, right of the middle.
 const burrowX = () => innerWidth * 0.6;
@@ -208,6 +211,7 @@ function drawScene() {
   const mum = mothersDay(holidayNow(), timeZone);
   const mem = memorial?.state; // Memorial Day
   const dad = fathers?.state; // Father's Day
+  const usa = july?.state; // Independence Day, and the days before
   // What a bull can fix that day, as it is or as he left it.
   const mend = (key, drawn, how) => (dad ? mendable(key, dad.fixed[key] !== undefined ? how(drawn, c) : drawn) : drawn);
   const posies = mothers?.state ?? { picked: new Set(), wanted: new Set() }; // the flowers that are gone, on Mother's Day
@@ -220,6 +224,7 @@ function drawScene() {
   const clock = Date.now() / 1000;
   const n = (v) => v.toFixed(1);
   const c = (hex, keep = 0) => mix(hex, look.tint, look.shade * (1 - keep)); // a colour in this light
+  inLight = c;
   const dark = sun.altitude < 4;
 
   const top = (fn, dy = 0) => {
@@ -334,7 +339,7 @@ function drawScene() {
   const windowGlow = dark ? "#ffe08a" : c("#ffe9a6");
   const barn = `<g transform="translate(${n(hx)} ${n(hy)}) scale(${n(kb)})">
       <g transform="translate(132 0)">
-        ${off.has("pencil") ? wrong("pencil", pencil(c)) : mend("silo", `<rect x="0" y="34" width="46" height="114" fill="shade(${c("#f1e7cf")})"/>
+        ${usa ? (usa.silo === "away" ? "" : firecracker(c, { landed: usa.silo === "down" })) : off.has("pencil") ? wrong("pencil", pencil(c)) : mend("silo", `<rect x="0" y="34" width="46" height="114" fill="shade(${c("#f1e7cf")})"/>
         <path d="M-4,38 q27,-52 54,0 z" fill="shade(${c(snowy("#8a2f55", 0.9))})"/>
         <path d="M0,70 h46 M0,104 h46" stroke-width="4" stroke="${c("#c9b890")}"/>`, mendedSilo)}
       </g>
@@ -349,6 +354,7 @@ function drawScene() {
         ${val && !lunarBarn ? barnHearts({ c, lit: sun.altitude < 2 }) : ""}
         ${pd && !lunarBarn ? barnSale({ c }) : ""}
         ${mum ? mothersBanner({ c }) : ""}
+        ${usa ? barnFans(c) : ""}
       </g>
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
       ${mum && mothers?.shot ? hungPortrait(mothers.shot, { colour: look.tint, by: look.shade * 0.7 }) : ""}
@@ -459,8 +465,8 @@ function drawScene() {
   // On the Lantern Festival, lanterns hang from the top rail between the posts.
   let hung = "";
   if (lny?.day === 15) for (let x = fenceFrom + 22 * u; x < fenceTo; x += 44 * u) hung += lantern(x, midY(x) - 20 * u, 5 * u, { c, lit: sun.altitude < 2, drop: 2 * u });
-  // On Presidents' Day, bunting.
-  const draped = pd && !lunarBarn ? bunting({ posts: postXs, y: (x) => midY(x) - 21 * u, u, c }) : "";
+  // On Presidents' Day and Independence Day, bunting.
+  const draped = (pd && !lunarBarn) || usa ? bunting({ posts: postXs, y: (x) => midY(x) - 21 * u, u, c }) : "";
   if (mendedPost !== null) posts += mendable("fence", mendedFence({ xs: postXs.slice(mendedPost - 1, mendedPost + 2), y: midY, u, c }), ` data-post="${mendedPost}"`);
   const fence = rail(10) + rail(20) + draped + (off.has("lollies") ? wrong("lollies", posts) : posts) + hung;
 
@@ -499,6 +505,10 @@ function drawScene() {
       closed: sun.altitude < 2,
       wind: stillPage ? 0 : air ? breeze : null,
     });
+  // Independence Day: watermelon in the grass, and a flag at the day's record.
+  const melons = (field) =>
+    usa?.part !== "day" ? "" : slicesAt().filter((s) => s.field === field).map((s) => slice({ ...s, u, c, eaten: usa.eaten.has(s.key) })).join("") +
+      (usa.record?.field === field ? recordFlag({ x: usa.record.x * w, y: [farY, midY, groundY][field](usa.record.x * w) + 7 * u, u, c, feet: usa.record.feet }) : "");
   const mast = mem ? poleAt() : null;
   const flagOn = (field) => (mast?.field === field ? flagpole({ at: mast, flag: mem.flag, laid: mem.laid, c, wind: air ? breeze : null, still: stillPage }) : "");
   const pondY = midY(w * 0.77) + Math.max(34 * u, (groundY(w * 0.77) - midY(w * 0.77)) * 0.5);
@@ -550,10 +560,10 @@ function drawScene() {
      ${off.has("doughnut") && underCard(w * 0.178, midY(w * 0.178) - 30 * u) ? treat(0.105, 0.74) : bale(0.105, 0.74, pd && priceTag(c, "$5", -6), "bale") + (off.has("doughnut") ? treat(0.178, 0.7) : "")}${off.has("doughnut") ? "" : bale(0.172, 0.56, pd && priceTag(c, "$3", 5), "bale2")}
      ${rock(w * 0.025, midY, 0.9)}${rock(w * 0.565, midY, 0.7)}
      ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}
-     ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}${eggs(1)}`,
+     ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}${eggs(1)}${melons(1)}`,
     `${eggs(2, true)}${potOf(2)}${off.has("scarecrow") ? wrong("scarecrow", scarecrow(w * 0.12, groundY, 0.95)) : scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
      ${rock(w * 0.965, groundY, 1, off.has("rock"))}
-     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}${flagOn(2)}`,
+     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}${flagOn(2)}${melons(2)}`,
   ];
 
   scene.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -721,6 +731,7 @@ function clipProps() {
   const hole = box.width && box.height ? ` M${box.left - 6} ${box.top - 6} H${box.right + 6} V${box.bottom + 6} H${box.left - 6} Z` : "";
   const cut = `path(evenodd, "M0 0 H${innerWidth} V${innerHeight} H0 Z${hole}")`;
   for (const el of props) el.style.clipPath = cut;
+  document.getElementById("animals").style.setProperty("--cut", cut); // for others that need it
 }
 const clipped = new ResizeObserver(() => {
   clipProps();
@@ -771,7 +782,7 @@ function birdSpots() {
   if (!fools?.visiting) {
     const flag = presidentsDay(holidayNow(), timeZone) || eggs;
     for (const [i, [x, y]] of [[37, 12.6], [83, 12.6], [60, -2], [155, 11.6]].entries()) {
-      if ((i === 2 && flag) || (i === 3 && (wrongs.has("pencil") || mended.silo))) continue;
+      if ((i === 2 && flag) || (i === 3 && (wrongs.has("pencil") || mended.silo || july?.state))) continue;
       const owls = !birdsAwake() && i === (flag ? 3 : 2);
       spots.push({ key: `roof-${i}${owls ? "-owl" : ""}`, place: owls ? "peak" : "roof", x: barnAt.left + 8 * kb + x * drawn(kb), y: barnAt.top + 6 * kb + y * drawn(kb), k: (owls ? 0.58 : 0.42) * u, z: 2 });
     }
@@ -860,12 +871,23 @@ function mendSpots(post = 1) {
 // Where the grill stands: somewhere on the nearest field with room for those
 // round it that isn't in front of the cards, or at least where it isn't
 // itself; `over` where there is no such place. fixed: an x it has to stay at.
-function grillAt(fixed) {
+// beside: room for one more to the left of it, if there is any to be had.
+function grillAt(fixed, beside = 38) {
   const cards = [...document.querySelectorAll(".card")].map((el) => el.getBoundingClientRect());
   const clear = (x, left, right, up) => !cards.some((box) => box.right > x - left && box.left < x + right && box.bottom > groundY(x) - up && box.top < groundY(x) + 6);
   const xs = Array.from({ length: 12 }, (_, i) => innerWidth * (0.24 + i * 0.03));
-  const x = fixed ?? xs.find((x) => clear(x, 150, 100, 165)) ?? xs.find((x) => clear(x, 150, 100, 115)) ?? xs.find((x) => clear(x, 38, 38, 86)) ?? xs[0];
+  const x = fixed ?? xs.find((x) => clear(x, 150, 100, 165)) ?? xs.find((x) => clear(x, 150, 100, 115)) ?? xs.find((x) => clear(x, beside, 38, 100)) ?? xs.find((x) => clear(x, 38, 38, 86)) ?? xs[0];
   return { x, y: groundY(x) + 4, k: 1.15, over: !clear(x, 38, 38, 86) };
+}
+// Independence Day: where the slices of watermelon lie (SLICES in
+// independence.js): { key, field, x, y }, y its foot. Not where the pond is.
+function slicesAt() {
+  const w = innerWidth;
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  return SLICES.map(({ key, field, x, dy }) => {
+    const deep = field === 1 ? groundY(x * w) - midY(x * w) : fieldDepth();
+    return { key, field, x: x * w, y: [farY, midY, groundY][field](x * w) + Math.min(dy * u, deep * 0.62) };
+  });
 }
 // … and what the rancher mows: the middle of the field in between the hay and
 // the fence, y(x, f) being f of the way down it.
@@ -901,8 +923,9 @@ const fireworks = createFireworks({
   wind: windAcross,
   onBurst(burst) {
     lightUp(burst);
-    // Now and then one makes a few of them jump.
-    if (Math.random() < 0.3) farm?.startle(0.2);
+    // Now and then one makes a few of them jump, unless they have their ear
+    // defenders on.
+    if (!july?.muffs && Math.random() < 0.3) farm?.startle(0.2);
   },
 });
 globalThis.fireworks = fireworks;
@@ -1049,7 +1072,7 @@ function setAnimals() {
 // Patrick's Day he goes for the pot of gold; on April Fools' Day they go for
 // him; at Easter he is a rabbit; on Mother's Day his mother comes out too; on
 // Memorial Day he runs after nobody, and lays a poppy at the flagpole; on
-// Father's Day he mows the lawn.
+// Father's Day he mows the lawn; on Independence Day he reads out a declaration.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
@@ -1060,6 +1083,7 @@ document.addEventListener("dblclick", (e) => {
   if (memorialDay(holidayNow(), timeZone)) memorial?.call();
   else if (mothersDay(holidayNow(), timeZone)) mothers?.call();
   else if (fathersDay(holidayNow(), timeZone)) fathers?.call();
+  else if (independenceDay(holidayNow(), timeZone)?.part === "day") july?.call();
   else if (easterDay(holidayNow(), timeZone)?.part === "day") {
     farm.celebrate(barnAt.door, { chaseAfter: true, act: "bunny", hat: "bunny", words: "hop hop!", at: hornSpot() });
   } else if (foolsDay(holidayNow(), timeZone)) farm.turnTables(barnAt.door);
@@ -1233,6 +1257,32 @@ fathers = startFathers({
   still: stillPage,
 });
 globalThis.fathers = fathers;
+july = startIndependence({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  sky: birdLayer,
+  fireworks,
+  farm: () => farm,
+  barn: () => {
+    if (!barnAt) return null;
+    const kb = 0.66 * Math.max(0.7, Math.min(1.35, innerHeight / 800));
+    const k = Number(kb.toFixed(1)); // as it is drawn, see n() in drawScene()
+    return { door: barnAt.door, spot: hornSpot(), box: barnAt, silo: { x: barnAt.left + 8 * kb + 132 * k, y: barnAt.top + 6 * kb, k } };
+  },
+  rack: (x) => grillAt(x, 100),
+  ready: () => grid.childElementCount > 0, // the cards are there
+  horizon: backY,
+  grounds: [farY, midY, groundY],
+  slicesAt,
+  seen: (x, y) => x > 0 && x < innerWidth && y < innerHeight && !underPage(x, y, 3),
+  light: (hex, keep) => inLight(hex, keep),
+  dark: () => sky.sun.altitude < -4,
+  place: () => sky.place,
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+globalThis.july = july;
 const roost = createRoost({
   layer: document.getElementById("animals"),
   spots: birdSpots,

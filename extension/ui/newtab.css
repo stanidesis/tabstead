@@ -2834,6 +2834,253 @@ footer button:hover {
   }
 }
 
+/* Independence Day: boaters, starry bandanas and, after dark, ear defenders;
+   spitting seeds; the rancher with his fireworks and his declaration; the silo */
+.animal .july,
+.animal .defenders,
+.rancher .taper,
+.rancher .tricorn,
+.rancher .hushers {
+  display: none;
+}
+.july-time .july,
+.july-night .defenders,
+.rancher.showman .taper,
+.rancher.showman .hushers,
+.rancher.founding .tricorn {
+  display: inline;
+}
+.july-night .by-day,
+.july-time .on-head,
+.july-time .woolhat,
+.july-time .on-neck,
+.rancher.founding .strawhat {
+  display: none;
+}
+.animal[data-state="munch"] .head {
+  animation: munch 0.24s ease-in-out infinite alternate;
+}
+.animal[data-state="aim"] .head {
+  transform: rotate(-15deg);
+}
+.animal[data-state="aim"] .whole {
+  transform: rotate(-5deg) translateX(-3px);
+  transition: transform 0.5s;
+}
+.animal[data-state="spit"] .head {
+  animation: spitting 0.42s ease-out;
+}
+@keyframes spitting {
+  0% { transform: rotate(-22deg) translateX(-4px); }
+  30% { transform: rotate(9deg) translateX(6px); }
+  100% { transform: rotate(0); }
+}
+.animal[data-state="stamp"] .whole {
+  animation: stamping 0.5s ease-in;
+}
+@keyframes stamping {
+  0%, 100% { transform: none; }
+  45% { transform: rotate(-13deg) translateY(-7px); }
+  70% { transform: rotate(5deg) translateY(1px); }
+}
+.seed {
+  position: absolute;
+  left: -2px;
+  top: -3px;
+  width: 4px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3a1a22;
+  z-index: 8;
+  pointer-events: none;
+}
+.declaration,
+.cord {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.declaration {
+  z-index: 5;
+  filter: drop-shadow(0 2px 3px rgb(60 20 50 / 0.28));
+}
+.rancher[data-state="declaim"] .arm.front {
+  transform: rotate(38deg);
+}
+.rancher[data-state="declaim"] .head {
+  animation: nod 1.5s ease-in-out infinite;
+}
+.rancher[data-state="light"] .arm.front {
+  transform: rotate(128deg);
+}
+.rancher[data-state="light"] .whole {
+  transform: rotate(9deg);
+}
+.rancher[data-state="show"] .head {
+  transform: rotate(-11deg);
+}
+.rancher[data-state="puzzled"] .head {
+  animation: tilt 0.7s ease-in-out infinite alternate;
+}
+.rancher[data-state="puzzled"] .arm.front {
+  transform: rotate(-24deg);
+}
+.rancher[data-state="aghast"] .arm {
+  animation: shake 0.14s ease-in-out infinite alternate;
+}
+.rancher[data-state="aghast"] .eye {
+  animation: none;
+  transform: scale(1.4);
+}
+.rancher:is([data-state="show"], [data-state="light"], [data-state="declaim"]) .brow,
+.rancher.showman .sweat {
+  opacity: 0;
+}
+.rancher .ember {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: embers 0.35s ease-in-out infinite alternate;
+}
+@keyframes embers {
+  from { transform: scale(0.8); }
+  to { transform: scale(1.25); }
+}
+.rack {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  transform-origin: 0 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.cord {
+  z-index: 1;
+  clip-path: var(--cut);
+}
+.cord .string {
+  fill: none;
+  stroke: #8a7a68;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.cord .spark {
+  display: none;
+}
+.cord.burning .spark {
+  display: inline;
+  filter: drop-shadow(0 0 6px #ffb23e);
+}
+.cord.burnt .string,
+.rack.in-the-way,
+.cord.in-the-way {
+  display: none;
+}
+.rocket {
+  position: absolute;
+  left: -2.5px;
+  top: -8px;
+  width: 5px;
+  height: 16px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(#fbf6ec 25%, #c8102e 25%);
+  z-index: 4;
+  pointer-events: none;
+}
+.rocket::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 15px;
+  width: 5px;
+  height: 26px;
+  border-radius: 3px;
+  background: linear-gradient(#fff4c2, #ff9a3c 40%, transparent);
+  animation: embers 0.09s linear infinite alternate;
+}
+.rocket.spent {
+  z-index: 6;
+  opacity: 1;
+  animation: fade-away 1s 8s forwards;
+}
+.rocket.spent::after {
+  display: none;
+}
+@keyframes fade-away {
+  to { opacity: 0; }
+}
+.puffs {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+.puffs i {
+  position: absolute;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1);
+  border-radius: 50%;
+  background: #e9e4f0;
+  opacity: 0;
+  animation: puffing-out 1.8s ease-out var(--late) both;
+}
+@keyframes puffing-out {
+  0% { opacity: 0; transform: scale(0.2); }
+  15% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) - 14px)) scale(1.3); }
+}
+.silo-flight {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+.silo-flight svg {
+  overflow: visible;
+}
+.silo-flight .chute,
+.silo-flight.hanging .blast {
+  display: none;
+}
+.silo-flight.hanging .chute {
+  display: inline;
+}
+.silo-flight .blast {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: embers 0.08s linear infinite alternate;
+}
+.rumbling .firecracker {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: rumble 0.09s linear infinite alternate;
+}
+@keyframes rumble {
+  from { transform: rotate(-1.6deg); }
+  to { transform: rotate(1.6deg) translateY(-1px); }
+}
+.settling .canopy {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: settle 1.4s ease-out;
+}
+@keyframes settle {
+  0% { transform: translateY(-46px) scale(1.5, 1.2); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rack *,
+  .settling .canopy {
+    animation: none !important;
+  }
+}
+
 /* a firework lighting up the farm */
 .glow {
   position: absolute;

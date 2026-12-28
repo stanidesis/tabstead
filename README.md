@@ -194,7 +194,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day, Easter, Mother's Day, Memorial Day and Father's Day.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day, Easter, Mother's Day, Memorial Day, Father's Day and Independence Day.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -241,6 +241,10 @@ On **Mother's Day** some of the animals have little ones, who trail about after 
 **Father's Day** belongs to the bulls: tall white socks, sandals, and reading glasses pushed up on the head (everyone else has a crooked necktie). Click one for a joke. Click the fence, the silo, a hay bale, the scarecrow, the apple tree or the barn door and a bull comes with his toolbox, hammers, and slaps it: "that's not going anywhere." It stays fixed like that all day. Double-click the barn and the rancher mows the lawn, in very white sneakers; keep off it. At 6:20 pm there is a cookout, one bull in charge of the grill and the others nodding, and corn on the cob for everybody.
 
 <img src="docs/screenshots/fathers.gif" alt="Father's Day: bulls in socks and sandals stand round a grill with their arms folded, it flares up in the face of the one with the tongs, his eyebrows are gone when the smoke clears, and corn is tossed to the animals in line" width="760" />
+
+**Independence Day** starts early: from July 1st there is bunting on the barn and the fence, and the silo is painted as a giant firecracker. On the 4th the animals wear straw boaters and starry bandanas. Click a slice of watermelon and one of them eats it and spits a seed; a flag marks the day's record. Click the sky for a firework, and double-click the barn for a very long declaration, which everyone who is still awake signs. After dark it is ear defenders, and the rancher sets off his own fireworks. The first is a dud. The last fuse isn't the one he thought it was.
+
+<img src="docs/screenshots/independence.gif" alt="Independence Day, after dark: the rancher lights one last fuse, the spark runs to the silo, which is painted as a giant firecracker, it takes off, fireworks burst over the farm in the shapes of a cow and a pig, and the silo floats back down on a parachute and lands crooked" width="900" />
 
 Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 

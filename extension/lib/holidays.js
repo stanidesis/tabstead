@@ -243,6 +243,25 @@ export function fathersDay(date, timeZone) {
 // The cookout is at the time that reads like the date: 6:20 pm on June 20th.
 export const cookoutAt = (year) => 18 * 3600 + nthWeekday(year, 6, 0, 3) * 60;
 
+// Independence Day: July 4th (part "day"), and the three days before it, when
+// the farm is dressed for it already (part "lead"). `seconds` since midnight.
+export function independenceDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 7 || t.day > 4) return null;
+  return { year: t.year, month: 7, day: t.day, part: t.day === 4 ? "day" : "lead", hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+// The rancher's fireworks begin once it is dark: the sun 6° down (seconds
+// since midnight). Where it doesn't get dark, at half past ten.
+export function showAt(year, timeZone, place = placeFor(timeZone)) {
+  const midnight = instant(timeZone, year, 7, 4, 0, 0, 0);
+  const last = 22.5 * 3600;
+  for (let s = 15 * 3600; s < last; s += 60) if (sunAt(new Date(midnight + s * 1000), place.lat, place.lon).altitude <= -6) return s;
+  return last;
+}
+export const SHOW_SECONDS = 290; // how long it is, with the finale and what comes of it
+export const FINALE = 252; // when he announces it, that far into the show
+
 // Memorial Day: all of the last Monday of May. `seconds` since midnight.
 export function memorialDay(date, timeZone) {
   if (!date) return null;
@@ -555,6 +574,26 @@ export const HOLIDAYS = [
       },
     ],
   },
+  {
+    id: "independence-day",
+    name: "Independence Day",
+    about: "Bunting on the barn and the fence, and the silo painted as a giant firecracker. Click a slice of watermelon and an animal eats it and spits a seed, for the day's record. Click the sky for a firework. Double-click the barn for a very long declaration. Once it is dark, the rancher has fireworks of his own.",
+    date: () => [7, 4],
+    moments: [
+      {
+        key: "fireworks",
+        name: "the fireworks",
+        about: "Half a minute before the show, as soon as it is dark: the rancher comes out and lights them himself, about five minutes of them, and the animals have ear defenders on. The first one is a dud.",
+        at: (year, timeZone, place) => hms(showAt(year, timeZone, place) - 30),
+      },
+      {
+        key: "finale",
+        name: "the finale",
+        about: "The last of the show: the rancher lights one more fuse, and it isn't the one he thought it was.",
+        at: (year, timeZone, place) => hms(showAt(year, timeZone, place) + FINALE - 12),
+      },
+    ],
+  },
 ];
 
 // Before the groundhog comes out, the animals gather round its burrow.
@@ -566,6 +605,7 @@ const clockAt = (ms, timeZone) => {
 };
 
 // What Settings offers, in order: { value, name, about }.
+const hms = (seconds) => [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds % 60)];
 export function holidayChoices() {
   return HOLIDAYS.flatMap((h) => [
     { value: h.id, name: h.name, about: h.about },

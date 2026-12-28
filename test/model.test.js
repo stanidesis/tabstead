@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, seasonAt, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { cookoutAt, dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fathersDay, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac } from "../extension/lib/holidays.js";
+import { cookoutAt, dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -704,6 +704,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "st-patricks-day", "st-patricks-day@dance", "april-fools-day", "april-fools-day@visitors",
     "easter", "easter@rabbit", "easter@roll", "mothers-day", "mothers-day@portrait",
     "memorial-day", "memorial-day@noon", "memorial-day@remembrance", "fathers-day", "fathers-day@cookout",
+    "independence-day", "independence-day@fireworks", "independence-day@finale",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -962,6 +963,32 @@ test("Father's Day: all of the third Sunday of June, and the cookout at the time
     const p = fathersDay(page, tz);
     assert.equal(p.seconds, cookoutAt(p.year) - 30);
   }
+});
+
+test("Independence Day: July 4th, dressed for it from the 1st, and the fireworks once it is dark", () => {
+  const tz = "America/New_York";
+  const at = (iso, zone = tz) => independenceDay(new Date(iso), zone);
+  assert.equal(at("2027-06-30T23:59:59-04:00"), null);
+  assert.equal(at("2027-07-01T00:00:00-04:00").part, "lead");
+  assert.equal(at("2027-07-03T23:59:59-04:00").part, "lead");
+  assert.deepEqual(at("2027-07-04T00:00:00-04:00"), { year: 2027, month: 7, day: 4, part: "day", hour: 0, seconds: 0 });
+  assert.equal(at("2027-07-04T23:59:59-04:00").part, "day");
+  assert.equal(at("2027-07-05T00:00:00-04:00"), null);
+  assert.equal(at("2027-07-03T23:00:00Z", "Asia/Tokyo").part, "day", "by the page's own clock");
+  assert.equal(independenceDay(null, tz), null, "holidays off");
+
+  // The sun is 6° down then, wherever you are, unless it doesn't get that dark.
+  const around = (hour, h, m) => assert.ok(Math.abs(hour / 3600 - (h + m / 60)) < 0.1, `${hour / 3600}`);
+  around(showAt(2027, tz, { lat: 40.71, lon: -74.01 }), 21, 4);
+  around(showAt(2027, "America/Los_Angeles", { lat: 34.05, lon: -118.24 }), 20, 38);
+  around(showAt(2027, "Pacific/Honolulu", { lat: 21.31, lon: -157.86 }), 19, 43);
+  assert.equal(showAt(2027, "America/Anchorage", { lat: 61.22, lon: -149.9 }), 22.5 * 3600);
+
+  const june = new Date("2026-06-10T15:00:00Z");
+  const jump = (show) => independenceDay(new Date(june.getTime() + holidayShift({ on: true, show }, june, tz).page), tz);
+  const start = showAt(2026, tz);
+  assert.ok(Math.abs(jump("independence-day@fireworks").seconds - (start - 30)) < 1.01);
+  assert.ok(Math.abs(jump("independence-day@finale").seconds - (start + FINALE - 12)) < 1.01);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

@@ -9,6 +9,69 @@ const COLOURS = ["#e2522f", "#ffd35a", "#2f7fb8", "#4f9a3d", "#c86bd0", "#fff4e2
 const GOLD = "#ffd35a";
 const GRAVITY = 160; // px/s², before scaling
 
+// Some burst into a picture: lines in a square from -1 to 1, each a colour and
+// how many sparks are along it. The middle is where it goes off.
+const ring = (x, y, rx, ry) => `M${x - rx} ${y} a${rx} ${ry} 0 1 0 ${rx * 2} 0 a${rx} ${ry} 0 1 0 ${-rx * 2} 0`;
+const both = (d, colour, n) => [{ d, colour, n }, { d, colour, n, mirror: true }];
+const dot = (x, y, colour) => both(`M${x} ${y} h0.01`, colour, 1);
+const FLEECE = Array.from({ length: 10 }, (_, i) => [Math.cos((i / 9) * 2 * Math.PI) * 0.72, Math.sin((i / 9) * 2 * Math.PI) * 0.72 - 0.05])
+  .map(([x, y], i) => `${i ? "A0.29 0.29 0 0 1 " : "M"}${x.toFixed(3)} ${y.toFixed(3)}`)
+  .join(" ");
+const STAR = Array.from({ length: 10 }, (_, i) => [Math.sin((i / 5) * Math.PI) * (i % 2 ? 0.38 : 0.95), -Math.cos((i / 5) * Math.PI) * (i % 2 ? 0.38 : 0.95)]).map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(3)} ${y.toFixed(3)}`).join(" ");
+export const PICTURES = {
+  cow: [
+    { d: "M-0.34 0.26 Q-0.5 -0.1 -0.36 -0.48 Q0 -0.68 0.36 -0.48 Q0.5 -0.1 0.34 0.26", colour: "#fff4e2", n: 26 },
+    { d: ring(0, 0.48, 0.48, 0.27), colour: "#ff9fc0", n: 26 },
+    ...both("M-0.46 -0.36 L-0.92 -0.46 L-0.5 -0.1", "#fff4e2", 9),
+    ...both("M-0.24 -0.62 Q-0.56 -0.66 -0.46 -1", GOLD, 7),
+    ...dot(-0.18, -0.16, "#8fd0ff"),
+    ...dot(-0.17, 0.48, "#ff6f91"),
+  ],
+  pig: [
+    { d: ring(0, 0.02, 0.76, 0.74), colour: "#ff9fc0", n: 42 },
+    ...both("M-0.66 -0.4 L-0.74 -0.98 L-0.24 -0.74", "#ff7faa", 9),
+    { d: ring(0, 0.22, 0.32, 0.22), colour: "#ff5f8f", n: 20 },
+    ...dot(-0.12, 0.22, "#ff5f8f"),
+    ...dot(-0.32, -0.2, "#fff4e2"),
+  ],
+  sheep: [
+    { d: FLEECE, colour: "#fff4e2", n: 56 },
+    { d: ring(0, 0.14, 0.32, 0.4), colour: "#8f9bff", n: 26 },
+    ...both("M-0.32 -0.02 L-0.6 0.1 L-0.33 0.18", "#8f9bff", 6),
+    ...dot(-0.13, 0.04, GOLD),
+  ],
+  corn: [
+    { d: ring(0, -0.2, 0.34, 0.78), colour: GOLD, n: 34 },
+    { d: "M0 -0.86 V0.4", colour: "#ffb23e", n: 9 },
+    ...both("M-0.17 -0.72 V0.3", "#ffb23e", 7),
+    ...both("M-0.04 0.96 Q-0.86 0.74 -0.7 -0.22 Q-0.4 0.1 -0.3 0.5", "#5fd05a", 18),
+  ],
+  star: [
+    { d: `${STAR} Z`, colour: "#fff4e2", n: 50 },
+    { d: ring(0, 0, 0.2, 0.2), colour: "#ff4a4a", n: 12 },
+    { d: ring(0, 0, 1.12, 1.12), colour: "#4f8fff", n: 26 },
+  ],
+};
+// Where its sparks end up: [{ x, y, colour }].
+const plotted = new Map();
+function plot(name) {
+  if (!plotted.has(name)) {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    plotted.set(
+      name,
+      PICTURES[name].flatMap(({ d, colour, n, mirror }) => {
+        line.setAttribute("d", d);
+        const long = line.getTotalLength();
+        return Array.from({ length: n }, (_, i) => {
+          const at = line.getPointAtLength((long * (i + 0.5)) / n);
+          return { x: mirror ? -at.x : at.x, y: at.y, colour };
+        });
+      })
+    );
+  }
+  return plotted.get(name);
+}
+
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -43,14 +106,22 @@ export function createFireworks({ canvas, horizon, dark = () => true, muffled = 
 
   // One shell, from x (0 … 1 across the page) up to a height (0 … 1 of the
   // page from the top), bursting in a shape. All optional.
-  function launch({ x = rand(0.06, 0.94), height = rand(0.1, 0.36), shape, colour, big = Math.random() < 0.25 } = {}) {
+  // One of PICTURES, or "bang": just a bang. quick: it doesn't take its time,
+  // and goes straight up.
+  function launch({ x = rand(0.06, 0.94), height = rand(0.1, 0.36), shape, colour, big = Math.random() < 0.25, quick = false } = {}) {
     const px = x * innerWidth;
     const from = horizon(px) + 12;
     const to = height * innerHeight;
-    const g = GRAVITY * unit();
+    const g = GRAVITY * unit() * (quick ? 5 : 1);
     // Fast enough to get there and slow to nothing at the top.
     const vy = -Math.sqrt(2 * g * Math.max(40, from - to));
-    shells.push({ x: px, y: from, vx: rand(-14, 14), vy, g, shape: shape || pick(["peony", "peony", "willow", "ring", "crackle"]), colour: colour || pick(COLOURS), big });
+    shells.push({ x: px, y: from, vx: quick ? 0 : rand(-14, 14), vy, g, shape: shape || pick(["peony", "peony", "willow", "ring", "crackle"]), colour: colour || pick(COLOURS), big });
+    start();
+  }
+
+  // One goes off at a point on the page.
+  function burstAt({ x, y, shape = "peony", colour = pick(COLOURS), big = false }) {
+    burst({ x, y, shape, colour, big });
     start();
   }
 
@@ -69,7 +140,16 @@ export function createFireworks({ canvas, horizon, dark = () => true, muffled = 
     const add = (angle, speed, extra) =>
       sparks.push({ x: s.x, y: s.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, age: 0, life: rand(1.3, 2), drag: 1.6, colour: s.colour, size: (day ? 2.6 : 2.4) * unit(), ...extra });
     if (!day) glows.push({ x: s.x, y: s.y, colour: "#fffbe8", r: size * 0.3, age: 0, life: 0.25, flash: true }); // the flash as it goes
-    if (s.shape === "ring") {
+    if (PICTURES[s.shape]) {
+      // Each spark goes where it belongs and hangs there a while.
+      const far = size * 0.92;
+      for (const at of plot(s.shape)) {
+        const [dx, dy] = [at.x * far, at.y * far];
+        add(Math.atan2(dy, dx), Math.hypot(dx, dy) * 3.6, { colour: at.colour, drag: 3.6, fall: 0.09, life: rand(2.7, 3.4), size: (day ? 3 : 3.6) * unit(), steady: true });
+      }
+    } else if (s.shape === "bang") {
+      for (let i = 0; i < 16; i++) add(rand(0, Math.PI * 2), size * rand(1.2, 2.4), { colour: "#fffbe8", life: rand(0.15, 0.4), drag: 4 });
+    } else if (s.shape === "ring") {
       const tilt = rand(0.45, 1);
       const spin = rand(0, Math.PI);
       for (let i = 0; i < 40; i++) {
@@ -151,7 +231,7 @@ export function createFireworks({ canvas, horizon, dark = () => true, muffled = 
     ctx.lineCap = "round";
     for (const p of sparks) {
       const left = 1 - p.age / p.life;
-      ctx.globalAlpha = (p.trail ? 0.5 : 1) * left * left * veil;
+      ctx.globalAlpha = (p.trail ? 0.5 : 1) * (p.steady ? Math.min(1, left * 2.4) : left * left) * veil;
       ctx.strokeStyle = p.colour;
       ctx.lineWidth = p.size;
       // After dark a spark leaves a streak behind it.
@@ -201,20 +281,31 @@ export function createFireworks({ canvas, horizon, dark = () => true, muffled = 
   }
 
   // For those who would rather nothing moved: a few bursts, drawn still.
-  function stillLife(count = 3) {
+  // pictures: of these.
+  function stillLife(count = 3, pictures = null) {
     fit();
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     if (!dark()) return;
     for (let i = 0; i < count; i++) {
-      const x = innerWidth * (0.12 + (0.76 * (i + 0.5)) / count) + rand(-30, 30);
-      const y = innerHeight * rand(0.12, 0.3);
       const r = 70 * unit() * rand(0.8, 1.2);
+      // A picture where you can see all of it: beside what is on the page.
+      const x = innerWidth * (pictures ? 0.14 + (0.72 * i) / Math.max(1, count - 1) : 0.12 + (0.76 * (i + 0.5)) / count) + (pictures ? 0 : rand(-30, 30));
+      const y = pictures ? r * 1.4 + innerHeight * rand(0.04, 0.12) : innerHeight * rand(0.12, 0.3);
       const colour = COLOURS[i % COLOURS.length];
       ctx.globalCompositeOperation = "lighter";
       ctx.strokeStyle = colour;
       ctx.lineWidth = 2 * unit();
       ctx.lineCap = "round";
       ctx.globalAlpha = muffled() > 0.6 ? 0.25 : 0.85;
+      if (pictures) {
+        for (const at of plot(pictures[i % pictures.length])) {
+          ctx.fillStyle = at.colour;
+          ctx.beginPath();
+          ctx.arc(x + at.x * r * 1.25, y + at.y * r * 1.25, 2 * unit(), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        continue;
+      }
       for (let k = 0; k < 28; k++) {
         const a = (k / 28) * Math.PI * 2;
         ctx.beginPath();
@@ -243,6 +334,7 @@ export function createFireworks({ canvas, horizon, dark = () => true, muffled = 
 
   return {
     launch,
+    burstAt,
     stillLife,
     clear,
     get flying() {

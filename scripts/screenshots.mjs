@@ -545,6 +545,20 @@ for (let i = 0; i < 260; i++) {
 }
 gif("fathers", cookout, 760);
 
+// Independence Day: the finale, from the last fuse to the landing.
+await farm("at=2027-07-04T22:34:02", 0); // the show is at half past ten there
+await page.waitForFunction(() => july.into >= 254, null, { timeout: 40_000, polling: 50 });
+const finale = [];
+for (let i = 0; i < 300; i++) {
+  const file = path.join(dir, `independence-${i}.png`);
+  const at = Date.now();
+  await page.screenshot({ path: file, scale: "css" });
+  await sleep(Math.max(0, 125 - (Date.now() - at)));
+  finale.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+  if (await page.evaluate(() => july.into > 281)) break;
+}
+gif("independence", finale, 900);
+
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {
   await farm("at=2026-06-22T10:30");
