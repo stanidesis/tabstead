@@ -3429,6 +3429,13 @@ test("new tab page", async (t) => {
     await until(async () => page.evaluate(() => farm.animals.some((a) => a.el.classList.contains("with-letter") && a.el.querySelector(".envelope").getBoundingClientRect().width > 0)), "somebody with a letter", 3000);
     await until(async () => page.evaluate(() => veterans.state.letters === 7), "it posted", 25_000);
     assert.equal((await kept()).posted, 1);
+    // What it has to say can be read: it doesn't drop back behind the barn.
+    const talker = () => page.evaluate(() => {
+      const a = farm.animals.find((a) => !a.job && ["posted!", "don't tell him.", "first class!", "he'll love it."].includes(a.el.querySelector(".says").textContent));
+      return a && { z: Number(a.el.style.zIndex), barn: Number(getComputedStyle(document.getElementById(["props-far", "props-mid", "props-front"][a.plane])).zIndex), first: !!(a.el.compareDocumentPosition(document.getElementById("props-far")) & Node.DOCUMENT_POSITION_PRECEDING) };
+    });
+    const spoke = await until(talker, "it to say so", 4000);
+    assert.ok(spoke.z > spoke.barn || (spoke.z === spoke.barn && spoke.first), JSON.stringify(spoke));
     await until(async () => page.evaluate(() => farm.animals.every((a) => !a.job && !a.el.classList.contains("with-letter"))), "back to grazing", 4000);
 
     // The pile: another each time, then round again; anywhere else puts it down.
@@ -3525,8 +3532,7 @@ test("new tab page", async (t) => {
     // Never on the ground.
     assert.ok(await page.evaluate(() => document.querySelector(".folding .spread").getBoundingClientRect().bottom < Math.min(...veterans.duty.who.map((a) => a.y)) - 2));
     for (const [shape, words] of [["laundry", "that's laundry."], ["boat", "that's a boat."], ["folded", "now THAT'S a flag."]]) {
-      await until(async () => (await rancher())?.says === words, words, 9000);
-      assert.equal(await page.evaluate(() => document.querySelector(".folding").dataset.shape), shape);
+      await until(async () => page.evaluate(([shape, words]) => farm.rancher?.bubble.textContent === words && document.querySelector(".folding").dataset.shape === shape, [shape, words]), words, 9000);
     }
     assert.ok((await said()).includes("it's a GOOD boat."));
     await until(async () => (await rancher())?.says === "thank you both.", "thanks", 9000);
@@ -3823,6 +3829,11 @@ test("new tab page", async (t) => {
     // Animals are at 1, 3 and 5: each hill's things are one above its animals.
     assert.deepEqual(layers.map((l) => l.z), [2, 4, 6]);
     assert.ok(layers.every((l) => l.drawn && l.inLayer && l.cut), "drawn among the animals, and cut away over the cards");
+    // The fence is drawn again there, so the rushes in the pond, nearer than it, are too.
+    assert.ok(await page.evaluate(() => {
+      const [there, again] = ["#scene .rushes", "#props-mid .rushes"].map((sel) => document.querySelector(sel).getBoundingClientRect());
+      return again.width > 0 && Math.abs(there.x - again.x) < 1 && Math.abs(there.y - again.y) < 1;
+    }), "and the rushes in front of the fence");
     const flock = await page.evaluate(() => {
       const el = flyBirds({ count: 3, seconds: 0.4 });
       el.dataset.test = "1"; // the page sends flocks of its own, which take longer

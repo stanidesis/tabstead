@@ -2888,7 +2888,13 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         a.scale = scale;
         a.el.style.setProperty("--scale", scale.toFixed(3));
       }
-      const z = a.perch || a.aloft || a.state === "held" ? TOP : zOf(a.plane) + (a.job && a.state !== "cower" ? a.job.z ?? 1 : 0); // nearer ones in front; at work, in front of what stands there, unless it hides behind that
+      // Nearer ones in front. At work, in front of what stands there, unless it
+      // hides behind that; and so it stays afterwards, for as long as it is on
+      // that hill: it doesn't jump behind the barn with something still to say.
+      const off = a.perch || a.aloft || a.state === "held";
+      if (off || a.state === "cower") a.fore = null;
+      else if (a.job) a.fore = a.plane;
+      const z = off ? TOP : zOf(a.plane) + (a.fore === a.plane ? a.job?.z ?? 1 : 0);
       if (a.z !== z) a.el.style.zIndex = a.z = z;
       if (!still) step(a, dt, list);
       else if (!a.perch) a.y = gy(a);

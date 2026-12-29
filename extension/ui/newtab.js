@@ -434,21 +434,21 @@ function drawScene() {
   const duck = `<path d="M-15,0 q-3,-12 9,-11 q5,0 8,-5 q1,-9 9,-9 q8,1 7,9 l7,3 l-8,2 q-1,9 -9,11 q-13,3 -23,0 z" fill="shade(${c(pat ? "#d3f0c4" : "#fffaf0")})"/>
           <path d="M18,-13 l7,3 l-8,2 z" fill="shade(${c("#ffb23e", 0.3)})"/>
           <circle cx="12.5" cy="-18" r="1.4" fill="${INK}"/>`;
-  const pond = (px, size) => {
-    const py = midY(px) + Math.max(34 * u, (groundY(px) - midY(px)) * 0.5);
-    return `<g transform="translate(${n(px)} ${n(py)}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">
+  const rushes = `<g class="rushes">
+        <path d="M-84,4 q-3,-24 2,-44 M-72,8 q2,-22 -2,-36 M-94,2 q-6,-14 -4,-28" fill="none" stroke="${c("#4c8f34")}" stroke-width="3.5"/>
+        <rect x="-86" y="-52" width="9" height="20" rx="4.5" fill="shade(${c("#8a5a3a")})"/>
+        <rect x="-79" y="-40" width="8" height="17" rx="4" fill="shade(${c("#8a5a3a")})"/>
+      </g>`;
+  const atPond = (px, size, drawn) => `<g transform="translate(${n(px)} ${n(midY(px) + Math.max(34 * u, (groundY(px) - midY(px)) * 0.5))}) scale(${n(size * u)})" stroke-linejoin="round" stroke-linecap="round">${drawn}</g>`;
+  const pond = (px, size) =>
+    atPond(px, size, `
         <ellipse rx="96" ry="19" fill="shade(${c(pat ? "#2fb457" : "#6fbfe6")})"/>
         <path d="M-66,-5 q22,-9 50,-8 M18,9 q24,5 52,-3" fill="none" stroke="${c(pat ? "#a6efad" : "#c9ecfb")}" stroke-width="4" opacity="0.9"/>
         <ellipse cx="44" cy="-3" rx="15" ry="5" fill="shade(${c("#4f9a3d")})"/>
-        <g>
-          <path d="M-84,4 q-3,-24 2,-44 M-72,8 q2,-22 -2,-36 M-94,2 q-6,-14 -4,-28" fill="none" stroke="${c("#4c8f34")}" stroke-width="3.5"/>
-          <rect x="-86" y="-52" width="9" height="20" rx="4.5" fill="shade(${c("#8a5a3a")})"/>
-          <rect x="-79" y="-40" width="8" height="17" rx="4" fill="shade(${c("#8a5a3a")})"/>
-        </g>
+        ${rushes}
         ${off.has("fin") ? wrong("fin", sharkFin(c, clock)) : ""}
         ${off.has("duck") ? `<g transform="translate(-12 -4)">${wrong("duck", duckOver(duck, c("#6fbfe6"), c))}</g>` : val ? pondPair(duck, clock) : mum ? duckFamily(duck, clock, c) : sails ? "" : `<g transform="translate(-12 -4)">${duck}${boo?.day ? swanOver(c) : ""}</g>`}
-      </g>`;
-  };
+      `);
   // Halloween: the pumpkins on a hill, and the scarecrow, wherever he is, in
   // front of what stands there or behind it.
   const patch = boo ? pumpkinSpots() : [];
@@ -602,7 +602,7 @@ function drawScene() {
      ${flagOn(0)}${mailOn(0)}
      ${farGap > 64 * u && mast?.field !== 0 ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
      ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}${eggs(0)}${roaming(0)}${pumpkins(0)}`,
-    `${eggs(1, true)}${chart("fence", fence)}${potOf(1)}${roaming(1, true)}
+    `${eggs(1, true)}${chart("fence", fence)}${atPond(w * 0.77, 0.9, rushes) /* they are nearer than the fence, which is drawn again over the pond */}${potOf(1)}${roaming(1, true)}
      ${off.has("doughnut") && underCard(w * 0.178, midY(w * 0.178) - 30 * u) ? treat(0.105, 0.74) : bale(0.105, 0.74, pd && priceTag(c, "$5", -6), "bale") + (off.has("doughnut") ? treat(0.178, 0.7) : "")}${off.has("doughnut") ? "" : bale(0.172, 0.56, pd && priceTag(c, "$3", 5), "bale2")}
      ${rock(w * 0.025, midY, 0.9)}${chart("rock", rock(w * 0.565, midY, 0.7))}
      ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}

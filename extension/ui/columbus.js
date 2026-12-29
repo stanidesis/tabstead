@@ -335,6 +335,8 @@ export function startColumbus({ now, timeZone, layer, sky, farm, barn, horizon, 
     const me = { f, crew: [], shy: null };
     const timers = [];
     const later = (seconds, what) => timers.push(setTimeout(() => muster === me && what(), seconds * 1000));
+    // One in the middle of a hop can't be asked; it is asked again once it is down.
+    const ask = (seconds, go) => later(seconds, () => me.off || go() || ask(0.2, go));
     me.end = () => {
       if (muster !== me) return;
       muster = null;
@@ -355,17 +357,18 @@ export function startColumbus({ now, timeZone, layer, sky, farm, barn, horizon, 
       f.captain("scan", 2.6);
       later(1, () => f.captain(null, 0, "there is an ocean out there."));
       later(2.7, () => f.captain("point", 2.4, "who sails with me?"));
-      if (me.shy) later(3.4, () => f.employ(me.shy, { x: hay.x, plane: 1, face: 1, speed: 190, there: () => f.pose(me.shy, "cower", 60) }));
-      me.crew.forEach((a, i) => later(3.8 + i * 0.7, () => line(a, i, AYES[i % AYES.length])));
+      if (me.shy) ask(3.4, () => f.employ(me.shy, { x: hay.x, plane: 1, face: 1, speed: 190, there: () => f.pose(me.shy, "cower", 60) }));
+      me.crew.forEach((a, i) => ask(3.8 + i * 0.7, () => line(a, i, AYES[i % AYES.length])));
       const all = 11;
       if (me.shy) {
         later(all, () => f.captain("point", 2.2, "…and you, behind the hay?", Math.sign(hay.x - spot)));
         later(all + 2, () => f.say(me.shy, "…me?"));
         later(all + 3.8, () => f.captain(null, 0, "I need a brave one."));
-        later(all + 5.6, () => line(me.shy, me.crew.length, "AYE!"));
+        ask(all + 5.6, () => line(me.shy, me.crew.length, "AYE!"));
       }
       const end = me.shy ? all + 10.5 : all;
       later(end, () => {
+        me.off = true;
         f.captain("scan", 2.6, "westward!", 1);
         for (const a of [...me.crew, me.shy]) f.release(a);
         f.cheer(["westward!", "hooray!", "land ho!", "♪ heave, ho ♪"]);
