@@ -194,7 +194,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day, Easter, Mother's Day, Memorial Day, Father's Day and Independence Day.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day, Easter, Mother's Day, Memorial Day, Father's Day, Independence Day and Columbus Day.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -245,6 +245,10 @@ On **Mother's Day** some of the animals have little ones, who trail about after 
 **Independence Day** starts early: from July 1st there is bunting on the barn and the fence, and the silo is painted as a giant firecracker. On the 4th the animals wear straw boaters and starry bandanas. Click a slice of watermelon and one of them eats it and spits a seed; a flag marks the day's record. Click the sky for a firework, and double-click the barn for a very long declaration, which everyone who is still awake signs. After dark it is ear defenders, and the rancher sets off his own fireworks. The first is a dud. The last fuse isn't the one he thought it was.
 
 <img src="docs/screenshots/independence.gif" alt="Independence Day, after dark: the rancher lights one last fuse, the spark runs to the silo, which is painted as a giant firecracker, it takes off, fireworks burst over the farm in the shapes of a cow and a pig, and the silo floats back down on a parachute and lands crooked" width="900" />
+
+**Columbus Day** is about a brave explorer. The rancher is the captain, in a feathered hat and a cape, the animals are his crew in striped shirts and sailor caps, and the *Niña*, the *Pinta* and the *Santa María* lie on the pond. The map in the corner starts out blank: click the barn, the silo, the pond and so on, and one of the crew runs over with a spyglass and draws it in. After dark the ships have their lanterns lit, and a click on the sky joins the stars up into a ship, an anchor or a cow. Double-click the barn and he climbs on a barrel to ask who sails with him. At 10:12 am, for October 12, 1492, the farm turns into the ocean and they sail across it: fair winds, a storm, a crew that wants to turn back and a captain who doesn't, birds, and then somebody shouts "TIERRA!".
+
+<img src="docs/screenshots/columbus.gif" alt="Columbus Day: three ships with red crosses on their sails ride out a storm on the ocean where the farm was, the captain points ahead and says three more days, land comes into sight, and he jumps ashore to plant his banner" width="760" />
 
 Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
 

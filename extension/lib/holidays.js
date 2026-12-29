@@ -262,6 +262,16 @@ export function showAt(year, timeZone, place = placeFor(timeZone)) {
 export const SHOW_SECONDS = 290; // how long it is, with the finale and what comes of it
 export const FINALE = 252; // when he announces it, that far into the show
 
+// Columbus Day: all of the second Monday of October. `seconds` since midnight.
+export function columbusDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 10 || t.day !== nthWeekday(t.year, 10, 1, 2)) return null;
+  return { year: t.year, month: 10, day: t.day, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+export const VOYAGE_AT = 10 * 3600 + 12 * 60; // 10:12, for October 12, 1492
+export const VOYAGE_SECONDS = 76; // until they are home again
+
 // Memorial Day: all of the last Monday of May. `seconds` since midnight.
 export function memorialDay(date, timeZone) {
   if (!date) return null;
@@ -591,6 +601,20 @@ export const HOLIDAYS = [
         name: "the finale",
         about: "The last of the show: the rancher lights one more fuse, and it isn't the one he thought it was.",
         at: (year, timeZone, place) => hms(showAt(year, timeZone, place) + FINALE - 12),
+      },
+    ],
+  },
+  {
+    id: "columbus-day",
+    name: "Columbus Day",
+    about: "The Niña, the Pinta and the Santa María lie on the pond, and the animals are the crew. Click ten places on the farm to have them drawn on the map in the corner, and after dark click the sky for a constellation. Double-click the barn and the captain asks who sails with him. The voyage is at 10:12 am.",
+    date: (year) => [10, nthWeekday(year, 10, 1, 2)],
+    moments: [
+      {
+        key: "voyage",
+        name: "the voyage",
+        about: "Just before 10:12 am: the captain calls all hands, the farm turns into the ocean, and three ships cross it, through a storm and a crew that wants to turn back, until somebody sees land.",
+        at: () => hms(VOYAGE_AT - 25),
       },
     ],
   },

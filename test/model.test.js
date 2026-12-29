@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, seasonAt, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { cookoutAt, dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt } from "../extension/lib/holidays.js";
+import { columbusDay, cookoutAt, dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt, VOYAGE_AT } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -705,6 +705,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "easter", "easter@rabbit", "easter@roll", "mothers-day", "mothers-day@portrait",
     "memorial-day", "memorial-day@noon", "memorial-day@remembrance", "fathers-day", "fathers-day@cookout",
     "independence-day", "independence-day@fireworks", "independence-day@finale",
+    "columbus-day", "columbus-day@voyage",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -989,6 +990,22 @@ test("Independence Day: July 4th, dressed for it from the 1st, and the fireworks
   const start = showAt(2026, tz);
   assert.ok(Math.abs(jump("independence-day@fireworks").seconds - (start - 30)) < 1.01);
   assert.ok(Math.abs(jump("independence-day@finale").seconds - (start + FINALE - 12)) < 1.01);
+});
+
+test("Columbus Day: all of the second Monday of October, and the voyage at 10:12", () => {
+  const tz = "America/New_York";
+  const at = (iso, zone = tz) => columbusDay(new Date(iso), zone);
+  assert.equal(at("2027-10-10T23:59:59-04:00"), null);
+  assert.deepEqual(at("2027-10-11T00:00:00-04:00"), { year: 2027, month: 10, day: 11, hour: 0, seconds: 0 });
+  assert.equal(at("2027-10-11T10:12:30-04:00").seconds, VOYAGE_AT + 30);
+  assert.equal(at("2027-10-12T00:00:00-04:00"), null);
+  for (const [year, day] of [[2026, 12], [2028, 9], [2029, 8], [2032, 11]]) assert.equal(at(`${year}-10-${String(day).padStart(2, "0")}T12:00:00-04:00`)?.day, day, `${year}`);
+  assert.equal(at("2027-10-10T20:00:00Z", "Asia/Tokyo").day, 11, "by the page's own clock");
+  assert.equal(columbusDay(null, tz), null, "holidays off");
+
+  const june = new Date("2026-06-10T15:00:00Z");
+  const jump = columbusDay(new Date(june.getTime() + holidayShift({ on: true, show: "columbus-day@voyage" }, june, tz).page), tz);
+  assert.ok(Math.abs(jump.seconds - (VOYAGE_AT - 25)) < 1.01);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

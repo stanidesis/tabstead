@@ -29,6 +29,8 @@
 // On Independence Day the rancher sets off fireworks (startShow(), showman())
 // and reads out a declaration (declare()).
 //
+// On Columbus Day the rancher is their captain (startSail(), captain()).
+//
 // On Mother's Day they are lined up for a portrait, which the rancher takes
 // (startPortrait(), snap()), and his own mother comes for him (freeze()).
 //
@@ -387,7 +389,7 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
   const wool = bare ? { hat: "", scarf: "" } : woollens(kind, skin, hy);
   const dress = bare
     ? crown?.length ? flowerCrown(hy, crown) : ""
-    : `${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}${luckyWear(kind, skin, hy)}${rancherDisguise(kind, skin, hy)}${easterWear(kind, skin, hy)}${flowerCrown(hy)}${julyWear(kind, skin, hy)}${kind === "bull" ? dadFace(hy, !light(s.head)) : necktie(kind, skin, hy)}`;
+    : `${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}${luckyWear(kind, skin, hy)}${rancherDisguise(kind, skin, hy)}${easterWear(kind, skin, hy)}${flowerCrown(hy)}${julyWear(kind, skin, hy)}${sailorCap(kind, skin, hy, s.legs)}${kind === "bull" ? dadFace(hy, !light(s.head)) : necktie(kind, skin, hy)}`;
   const eye = (x) =>
     `<g class="eye"><circle cx="${x}" cy="${hy - 1.5}" r="2.6" ${part("#fff", 0.5)}/><circle class="pupil" cx="${x}" cy="${hy - 1.5}" r="1.5" fill="${INK}"/></g>`;
 
@@ -408,7 +410,7 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
     <g class="whole">
       ${leg(16, "l2", far)}${leg(37, "l1", far)}
       <g class="tail">${tail}</g>
-      ${body}${spots}${saddle}
+      ${body}${spots}${saddle}${bare ? "" : sailorShirt(kind, by)}
       ${leg(21, "l1", s.legs)}${leg(42, "l2", s.legs)}
       ${head}
       ${bare ? "" : rosette(by)}
@@ -435,6 +437,21 @@ function julyWear(kind, skin, hy) {
   const cup = (x) => `<ellipse cx="${x}" cy="${hy - 1.5}" rx="4" ry="6" ${part(DEFENDERS[(n >>> 3) % DEFENDERS.length])}/><ellipse cx="${x}" cy="${hy - 1.5}" rx="1.9" ry="3.6" fill="#fffaf0" opacity="0.55"/>`;
   const big = kind === "dog" ? `translate(50 ${hy}) scale(1.38) translate(-50 ${-hy})` : "";
   return `<g class="july"><g class="by-day">${which === 3 ? "" : boater}</g>${which === 2 ? "" : bandana}<g class="defenders" transform="${big}"><path d="M39.4 ${hy - 3} Q39 ${hy - 13.6} 50 ${hy - 13.6} Q61 ${hy - 13.6} 60.6 ${hy - 3}" fill="none" stroke="#3a3346" stroke-width="2.6" stroke-linecap="round"/>${cup(39)}${cup(61)}</g></g>`;
+}
+
+// Columbus Day: a striped shirt, a sailor's cap, a little to one side, and a
+// spyglass while it looks through it. by: the middle of its body.
+function sailorShirt(kind, by) {
+  const stripes = [17.5, 23, 28.5, 34, 39.5, 45].map((x) => `<path d="M${x} ${by - 16} q-2.6 16 0 32" fill="none" stroke="#2f5fa8" stroke-width="2.3"/>`).join("");
+  return `<g class="sailor" clip-path="url(#b-${kind})"><ellipse cx="33" cy="${by}" rx="18.5" ry="14.4" ${part("#fffaf0", 0.6)}/>${stripes}</g>`;
+}
+function sailorCap(kind, skin, hy, legs) {
+  const n = skinHash(kind, skin);
+  const y = hy - 8;
+  const salute = `M46.5 ${hy + 17} L64.5 ${hy + 8} L59.5 ${y + 3.6}`; // a foreleg, up to the cap
+  return `<g class="sailor"><g class="cap" transform="rotate(${((n >>> 9) % 2 ? 1 : -1) * (5 + ((n >>> 13) % 9))} 50 ${y})"><path d="M42.8 ${y - 2} q-0.6 -7.6 7.2 -7.6 q7.8 0 7.2 7.6 z" ${part("#fffdf8")}/><path d="M41 ${y + 0.6} l0.5 -5.2 q8.5 2.6 17 0 l0.5 5.2 q-9 2.8 -18 0 z" ${part("#fffdf8")}/><path d="M42.2 ${y - 1.8} q7.8 2.2 15.6 0" fill="none" stroke="#2f5fa8" stroke-width="1.5"/></g>
+    <g class="telescope" transform="translate(54 ${hy - 1.5}) rotate(-9)"><rect x="0" y="-1.9" width="7" height="3.8" rx="1" ${part("#8a5433", 0.6)}/><rect x="6.6" y="-2.4" width="7" height="4.8" rx="1" ${part("#e3b341", 0.6)}/><rect x="13" y="-3" width="8" height="6" rx="1.2" ${part("#8a5433", 0.6)}/><path d="M21 -3.2 v6.4" stroke="#e3b341" stroke-width="1.6"/></g>
+    <g class="salute" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${salute}" stroke="${edge(legs)}" stroke-width="6.9"/><path d="${salute}" stroke="${legs}" stroke-width="5.7"/></g></g>`;
 }
 
 // Father's Day: what one carries or eats: corn, and for a bull his toolbox.
@@ -470,13 +487,16 @@ export function drawRancher() {
     `<g class="leg ${cls}"><rect x="${x}" y="43" width="6.5" height="19" rx="3.2" ${part(fill)}/><path d="M${x} 57.5 h6.5 v1.3 a3.2 3.2 0 0 1 -6.5 0 z" ${part("#5b3216")}/><g class="sneaker"><rect x="${x - 0.2}" y="52.6" width="6.9" height="5" ${part("#fffdf8", 0.5)}/><path d="M${x - 1} 57 h7.6 q4.4 0.8 4.6 3 v2 h-12.6 q-0.8 -3.4 0.4 -5 z" ${part("#ffffff", 0.6)}/><path d="M${x - 1.2} 61.2 h12.6" stroke="#c9c3d4" stroke-width="1.4"/></g><g class="suit"><rect x="${x - 0.8}" y="42" width="8.1" height="17" rx="4" ${part(PINK)}/><ellipse cx="${x + 5}" cy="59.4" rx="7.4" ry="3.6" ${part("#ffd9e6")}/></g></g>`;
   const paw = (x, y) => `<g class="suit"><rect x="${x - 0.7}" y="${y}" width="6.9" height="${y < 20 ? 18 : 15}" rx="3.4" ${part(PINK)}/><circle cx="${x + 2.7}" cy="${y < 20 ? 11 : 42}" r="3.6" ${part("#ffd9e6")}/></g>`;
   return shaded(`<svg xmlns="${NS}" viewBox="0 0 48 64" width="48" height="64" aria-hidden="true">
+    <g class="barrel"><path d="M10 44 q-3.4 9 0 18.6 q14 3 28 0 q3.4 -9.6 0 -18.6 z" ${part("#a9713a")}/><path d="M8.9 48.6 q15 3 30.2 0 M8.9 57.6 q15 3 30.2 0" fill="none" stroke="#5a5266" stroke-width="2"/><path d="M18 46 v17.4 M24 46.4 v17.6 M30 46 v17.4" stroke="#7d4e24" stroke-width="0.8" opacity="0.6"/><ellipse cx="24" cy="44" rx="14" ry="2.8" ${part("#c98f52")}/></g>
     <g class="whole">
+      <g class="captain"><path d="M15 26 Q5 40 5.6 57 Q12 60.4 19 57.4 L31 57.4 Q36 59 39 56.6 Q38.6 40 33 26 Z" ${part("#a3202c")}/></g>
       ${leg(15.5, "l2", "#34507c")}${leg(25, "l1", "#3f5c8a")}
       <g class="arm back"><rect x="11" y="27" width="5.5" height="15" rx="2.7" ${part("#b83a24")}/><circle cx="13.7" cy="42" r="2.7" ${part("#f2c79b")}/>${paw(11, 27)}</g>
       <circle class="suit" cx="11.5" cy="45" r="4.6" ${part("#fff6fa")}/>
       <rect x="13" y="25" width="22" height="23" rx="7.5" ${part("#d8432a")}/>
       <path d="M17.5 31 h13 v17 h-13 z" ${part("#3f5c8a")}/><path d="M18.5 31 l-2 -5.5 M29.5 31 l2 -5.5" fill="none" stroke="#3f5c8a" stroke-width="2.6" stroke-linecap="round"/>
       <circle cx="19.6" cy="33" r="1" fill="#ffb23e"/><circle cx="28.4" cy="33" r="1" fill="#ffb23e"/>
+      <g class="captain"><path d="M12.6 32 q0.6 -7.6 11.4 -7.6 q10.8 0 11.4 7.6 l1.6 18 q-13 3.4 -26 0 z" ${part("#26356e")}/><path d="M24 25 V51" stroke="#e3b341" stroke-width="1.5"/><path d="M12.4 41.6 q11.6 3 23.2 0 v3.4 q-11.6 3 -23.2 0 z" fill="#5b3216"/><rect x="21.4" y="42" width="5.2" height="4.4" rx="0.8" fill="#e3b341"/><path d="M17.6 26.4 q6.4 5 12.8 0 q-1 -3.4 -6.4 -3.4 q-5.4 0 -6.4 3.4 z" ${part("#fffdf8", 0.6)}/></g>
       <g class="suit"><path d="M12 33 q0 -9 12 -9 q12 0 12 9 v9 q0 8 -12 8 q-12 0 -12 -8 z" ${part(PINK)}/><ellipse cx="25" cy="38" rx="7.4" ry="9" ${part("#fff0f5", 0.5)}/></g>
       <g class="arm front"><rect x="30.5" y="11" width="5.5" height="18" rx="2.7" ${part("#d8432a")}/><g class="taper"><path d="M33.2 12 V-9" stroke="#8a5433" stroke-width="1.7" stroke-linecap="round"/><circle class="ember" cx="33.2" cy="-10" r="4.6" fill="#ffb23e" opacity="0.45"/><circle cx="33.2" cy="-10" r="2" fill="#fff4c2"/></g><circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/>${paw(30.5, 11)}</g>
       <g class="flag"><path d="M33.2 14 V-22" stroke="#8a5433" stroke-width="1.8" stroke-linecap="round"/><g class="flying"><rect x="34" y="-22" width="24" height="16" fill="#fffaf0" stroke="#4a2238" stroke-width="0.6"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${34 + (i % 3) * 8 + (Math.floor(i / 3) % 2) * 4}" y="${-22 + Math.floor(i / 3) * 4}" width="4" height="4" fill="#3a2430"/>`).join("")}</g></g>
@@ -571,6 +591,8 @@ export function drawRancher() {
           <rect x="22" y="4.4" width="6" height="5" rx="0.9" fill="none" stroke="#ffcf3f" stroke-width="1.6"/>
         </g>
         <g class="tricorn"><g ${part("#f4f1ea", 0.6)}><path d="M15.4 17 q-1.8 -10 9.6 -10.4 q11.4 0.4 9.6 10.4 q-2.4 -5.2 -9.6 -5.4 q-7.2 0.2 -9.6 5.4 z"/><circle cx="14.6" cy="17.4" r="2.7"/><circle cx="14.8" cy="22" r="2.5"/><circle cx="35.4" cy="17.4" r="2.7"/><circle cx="35.2" cy="22" r="2.5"/></g><path d="M8.6 6.6 Q25 16.4 41.4 6.6 Q40 -1.6 32.4 -1.4 Q25 -8.6 17.6 -1.4 Q10 -1.6 8.6 6.6 Z" ${part("#2e2433")}/><path d="M8.6 6.6 Q25 16.4 41.4 6.6" fill="none" stroke="#e3b341" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.4" cy="4.4" r="2.4" ${part("#c8102e", 0.5)}/></g>
+        <g class="captain"><path d="M15.4 14 q-1.2 -4.6 1 -7 h17.2 q2.2 2.4 1 7 q-1.4 -3.4 -3.4 -4 h-12.4 q-2 0.6 -3.4 4 z" ${part("#6b3f22", 0.5)}/><path d="M8.4 8.4 Q25 15.6 41.6 8.4 Q40.6 3 34 3.6 Q34 -5 25 -5 Q16 -5 16 3.6 Q9.4 3 8.4 8.4 Z" ${part("#26356e")}/><path d="M8.4 8.4 Q25 15.6 41.6 8.4" fill="none" stroke="#e3b341" stroke-width="1.8" stroke-linecap="round"/><path d="M17 4.4 Q8 -3 2 -1.6 Q3 -8 13 -5.4 Q18 -3.6 19 3 Z" ${part("#fffdf8", 0.6)}/><path d="M18 3.4 Q11 -3.4 4 -3" fill="none" stroke="#cfc6d8" stroke-width="0.9"/></g>
+        <g class="spyglass"><path d="M29.4 17.4 L40.4 14.8" stroke="#8a5433" stroke-width="4" stroke-linecap="round"/><path d="M39.6 15 L49.4 12.6" stroke="#e3b341" stroke-width="5"/><path d="M48.6 12.8 L59 10.2" stroke="#8a5433" stroke-width="6.2"/><path d="M58.4 6.9 L60 13.2" stroke="#e3b341" stroke-width="1.8"/><path d="M33.6 30 Q43.4 27.4 41.4 18" fill="none" stroke="#c23a24" stroke-width="5" stroke-linecap="round"/><circle cx="41.2" cy="16.4" r="2.9" ${part("#f2c79b", 0.6)}/></g>
         <g class="hushers"><path d="M14.6 14 Q14 3.4 25 3.4 Q36 3.4 35.4 14" fill="none" stroke="#3a3346" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="14.6" cy="16.5" rx="3.8" ry="5.4" ${part("#ffb23e")}/><ellipse cx="35.4" cy="16.5" rx="3.8" ry="5.4" ${part("#ffb23e")}/></g>
         <g class="horn">
           <g class="rolled"><path d="M32.5 22.4 q4.5 -0.6 4.5 2.6 a2.3 2.3 0 1 1 -3.2 -2.1" fill="none" stroke="#ffd35a" stroke-width="2.4" stroke-linecap="round"/></g>
@@ -588,7 +610,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // States in which an animal is up on its hind legs.
 const UPRIGHT = ["folded", "nodding", "tongs", "singed", "serve", "hammer", "slap"];
-const AT_WORK = [...UPRIGHT, "posted", "munch", "aim", "spit", "stamp"]; // … and all in which it is where its job is
+const AT_WORK = [...UPRIGHT, "posted", "munch", "aim", "spit", "stamp", "spy", "aye", "cower"]; // … and all in which it is where its job is
 
 const GRAVITY = 1500; // px/s²
 const MAX_ANIMALS = 40; // the page stays smooth, and there is room to walk
@@ -2237,6 +2259,39 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     if (rancher?.state === "declaim") rancher.until = rancher.clock;
   }
 
+  // Columbus Day: he comes out as their captain, down to the nearest field, and
+  // stands at `at`, on a barrel or not. begun(): once he is there. captain(state,
+  // seconds, words): there he does as he is told ("scan", "point"), and then
+  // stands there again; captainOver(): goes back in; captainAt(x): he is there
+  // instead, for when he has come ashore.
+  function startSail(door, { at, barrel = false, begun }) {
+    if (!comeOut(door, "sail", "", at)) return false;
+    rancher.el.classList.add("captaining");
+    rancher.barrel = barrel;
+    rancher.begun = begun;
+    return true;
+  }
+  const CAPTAIN = ["captain", "scan", "point"];
+  function captain(state, seconds, words, face) {
+    if (rancher?.act !== "sail" || !CAPTAIN.includes(rancher.state)) return false;
+    if (face) (rancher.dir = face), (rancher.el.dataset.dir = face > 0 ? "right" : "left");
+    if (state) rancherState(state, seconds);
+    if (words) rancherSay(words);
+    return true;
+  }
+  function captainAt(x) {
+    if (rancher?.act !== "sail" || !CAPTAIN.includes(rancher.state)) return;
+    rancher.x = clamp(x, 30, innerWidth - 30);
+    rancher.y = planes[rancher.plane].y(rancher.x);
+  }
+  function captainOver() {
+    if (rancher?.act !== "sail") return;
+    rancher.over = true; // if he is still on his way there
+    if (!CAPTAIN.includes(rancher.state)) return;
+    rancher.el.classList.remove("on-barrel");
+    cross(0, "back");
+  }
+
   // One of a kind drops in, if there is room.
   const bring = (kind) => (animals.length < MAX_ANIMALS ? spawn(kind, { y: -70, onGround: still }) : null);
 
@@ -2300,9 +2355,9 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         r.walkTo = clamp(r.lawn.from, 24, innerWidth - 24);
         r.then = "mow";
         r.lawn.plane === r.plane ? rancherState("stroll") : cross(r.lawn.plane, "stroll");
-      } else if (r.clock >= r.until && r.act === "show") {
+      } else if (r.clock >= r.until && ["show", "sail"].includes(r.act)) {
         r.walkTo = clamp(r.spot, 30, innerWidth - 30);
-        r.then = "show";
+        r.then = r.act;
         cross(FRONT, "stroll");
       } else if (r.clock >= r.until && r.act === "fools") {
         disperse();
@@ -2338,7 +2393,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       const dir = Math.sign(r.walkTo - r.x) || 1;
       r.dir = dir;
       r.el.dataset.dir = dir > 0 ? "right" : "left";
-      r.x += dir * RANCHER.speed * (r.then === "dive" ? 1.1 : r.then === "gulp" ? 0.95 : ["wait", "offer", "unveil", "ready", "mow", "show"].includes(r.then) ? 0.7 : 0.45) * r.depth * dt;
+      r.x += dir * RANCHER.speed * (r.then === "dive" ? 1.1 : r.then === "gulp" ? 0.95 : ["wait", "offer", "unveil", "ready", "mow", "show", "sail"].includes(r.then) ? 0.7 : 0.45) * r.depth * dt;
       r.y = planes[r.plane].y(r.x);
       if ((r.walkTo - r.x) * dir <= 0) {
         r.x = r.walkTo;
@@ -2387,6 +2442,13 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
           r.el.dataset.dir = "right";
           if (r.over) return cross(0, "back");
           rancherState(r.then === "show" ? "show" : "declaim", r.then === "show" ? 420 : 90); // if nobody tells him it is over, he goes back in
+          r.begun?.();
+        } else if (r.then === "sail") {
+          r.dir = 1;
+          r.el.dataset.dir = "right";
+          if (r.over) return cross(0, "back");
+          r.el.classList.toggle("on-barrel", r.barrel);
+          rancherState("captain", 150); // if nobody tells him it is over, he goes back in
           r.begun?.();
         } else if (r.then === "marks") {
           r.dir = 1;
@@ -2456,6 +2518,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       if (r.clock >= r.until) cross(0, "back");
     } else if (["light", "puzzled", "aghast"].includes(r.state)) {
       if (r.clock >= r.until) rancherState("show", 420);
+    } else if (r.state === "scan" || r.state === "point") {
+      if (r.clock >= r.until) rancherState("captain", 150);
+    } else if (r.state === "captain") {
+      if (r.clock >= r.until) captainOver();
     } else if (r.state === "show") {
       if (r.clock >= r.until) cross(0, "back");
     } else if (r.state === "declaim") {
@@ -2677,7 +2743,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     }
     // He comes out of the barn's door, so in front of the barn; after that he
     // is on a field like the rest. With his horn he stays in front of it.
-    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute", "ready", "fiddle", "bow", "dive", "sprawl", "handful", "gulp", "bolt", "tiptoe", "shh", "bunny", "marks", "flag", "duck", "snapped", "caught", "led", "shoo", "honour", "haul", "lay", "mow", "proud", "yell", "show", "light", "puzzled", "aghast", "declaim"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
+    const z = r.state === "cross" ? TOP : ["out", "back", "stroll", "toot", "read", "wait", "knock", "crackers", "lead", "hail", "offer", "watch", "clap", "salute", "ready", "fiddle", "bow", "dive", "sprawl", "handful", "gulp", "bolt", "tiptoe", "shh", "bunny", "marks", "flag", "duck", "snapped", "caught", "led", "shoo", "honour", "haul", "lay", "mow", "proud", "yell", "show", "light", "puzzled", "aghast", "declaim", "captain", "scan", "point"].includes(r.state) ? zOf(r.plane) + 1 : zOf(r.plane);
     if (r.z !== z) r.el.style.zIndex = r.z = z;
     r.el.style.setProperty("--scale", r.scale.toFixed(3));
     r.el.style.transform = `translate(${r.x - (RANCHER.w * r.scale) / 2}px, ${r.y - RANCHER.h * r.scale}px)`;
@@ -2718,7 +2784,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         a.scale = scale;
         a.el.style.setProperty("--scale", scale.toFixed(3));
       }
-      const z = a.perch || a.state === "held" ? TOP : zOf(a.plane) + (a.job ? 1 : 0); // nearer ones in front; at work, in front of what stands there
+      const z = a.perch || a.state === "held" ? TOP : zOf(a.plane) + (a.job && a.state !== "cower" ? 1 : 0); // nearer ones in front; at work, in front of what stands there, unless it hides behind that
       if (a.z !== z) a.el.style.zIndex = a.z = z;
       if (!still) step(a, dt, list);
       else if (!a.perch) a.y = gy(a);
@@ -2852,6 +2918,10 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     showOver,
     declare,
     adjourn,
+    startSail,
+    captain,
+    captainAt,
+    captainOver,
     rancherSay,
     rancherState,
     startLine,

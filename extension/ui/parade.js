@@ -1,7 +1,7 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
-import { easterDay, emergence, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, foolsDay, fathersDay, independenceDay, mothersDay, newYear, patricksDay, presidentsDay, sawShadow, valentinesDay } from "../lib/holidays.js";
+import { easterDay, emergence, groundhogDay, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, foolsDay, fathersDay, independenceDay, mothersDay, columbusDay, newYear, patricksDay, presidentsDay, sawShadow, valentinesDay } from "../lib/holidays.js";
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
 // These are seen from the side and face left, so that going right they walk
@@ -123,6 +123,7 @@ export function startParade() {
     if (mothersDay(at, timeZone)) return "💐";
     if (fathersDay(at, timeZone)) return "👔";
     if (independenceDay(at, timeZone)?.part === "day") return "🎆";
+    if (columbusDay(at, timeZone)) return "⛵";
     const gd = groundhogDay(at, timeZone);
     if (!gd) return null;
     const out = emergence(gd.year, timeZone, air.place);

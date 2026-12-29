@@ -2643,6 +2643,7 @@ footer button:hover {
   from { transform: translateX(-4px); }
   to { transform: translateX(4px); }
 }
+.calls > .says.slow.show,
 .animal .says.slow.show {
   animation-duration: 2.9s;
 }
@@ -3081,6 +3082,223 @@ footer button:hover {
   }
 }
 
+/* Columbus Day: striped shirts and caps, the captain, the ships on the pond,
+   the ocean and what is on it, the map, and the stars joined up */
+.animal .sailor,
+.animal .telescope,
+.animal .salute,
+.rancher .captain,
+.rancher .spyglass,
+.rancher .barrel {
+  display: none;
+}
+.columbus-time .sailor,
+.rancher.captaining .captain,
+.animal:is([data-state="spy"], .lookout) .telescope,
+.animal[data-state="aye"] .salute,
+.rancher.captaining[data-state="scan"] .spyglass,
+.rancher.on-barrel .barrel {
+  display: inline;
+}
+.columbus-time .on-head,
+.columbus-time .on-neck,
+.columbus-time .woolhat,
+.rancher.captaining .strawhat,
+.rancher.captaining[data-state="scan"] .arm.front {
+  display: none;
+}
+.rancher.on-barrel .whole {
+  transform: translateY(-18px);
+}
+.rancher.on-barrel .says {
+  top: -46px;
+}
+.rancher.captaining .brow,
+.rancher.captaining .sweat {
+  opacity: 0;
+}
+.rancher[data-state="captain"] .arm.front {
+  transform: rotate(172deg);
+}
+.rancher[data-state="point"] .arm.front {
+  transform: rotate(74deg);
+}
+.animal[data-state="aye"] .leg.l1 + .leg.l2 {
+  opacity: 0; /* it is up at the cap */
+}
+.animal[data-state="spy"] .head {
+  transform: rotate(-4deg);
+}
+.animal[data-state="cower"] .whole {
+  animation: shiver 0.17s linear infinite;
+}
+.fleet .riding {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: riding 3.8s ease-in-out infinite;
+}
+@keyframes riding {
+  0%, 100% { transform: rotate(-1.8deg) translateY(1px); }
+  50% { transform: rotate(1.8deg) translateY(-2px); }
+}
+/* The farm goes down like scenery, and the ocean comes up in front of it. */
+#scene .ashore,
+.props {
+  transition: transform 3.1s cubic-bezier(0.45, 0, 0.6, 1);
+}
+.at-sea #scene .ashore,
+.at-sea .props {
+  transform: translateY(62vh);
+}
+.columbus-time > .animal {
+  transition: translate 3.1s cubic-bezier(0.45, 0, 0.6, 1);
+}
+.at-sea .columbus-time > .animal:not(.dry) {
+  translate: 0 62vh;
+}
+.voyage {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow: hidden;
+  pointer-events: none;
+  clip-path: var(--sea);
+}
+.voyage .wave,
+.voyage .land,
+.voyage .ship,
+.voyage .ship svg.rig,
+.voyage .ship svg.hull {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  transform-origin: 0 0;
+}
+.voyage .wave,
+.voyage .ship {
+  will-change: transform;
+}
+.voyage .hand {
+  pointer-events: none;
+}
+.voyage .hand.hop > svg {
+  animation: hopping 0.5s ease-out 2;
+}
+@keyframes hopping {
+  0%, 100% { translate: 0 0; }
+  45% { translate: 0 -13px; }
+}
+.voyage .staked {
+  opacity: 0;
+}
+.voyage.claimed .staked {
+  opacity: 1;
+  animation: staking 0.45s ease-out;
+}
+@keyframes staking {
+  0% { transform: translateY(-34px); }
+  70% { transform: translateY(3px); }
+  100% { transform: none; }
+}
+.voyage .gloom {
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, #101a3a 24%);
+  opacity: 0;
+}
+.squall {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#1b2138, #3a4468 60%, #5a6688);
+  opacity: 0;
+}
+.calls {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.voyage .log {
+  position: absolute;
+  left: 22px;
+  bottom: 18px;
+  padding: 7px 16px;
+  background: #f3dcab;
+  color: #5b3216;
+  border: 1.5px solid #c39a5c;
+  border-radius: 5px;
+  font: italic 700 15px Georgia, serif;
+  box-shadow: 0 2px 6px rgb(20 20 50 / 0.35);
+}
+.sea-map {
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 5px rgb(40 20 40 / 0.35));
+  transform: rotate(-2deg);
+}
+.sea-map text {
+  font: italic 600 7px Georgia, serif;
+  fill: #5b3216;
+}
+.sea-map .unknown {
+  font-size: 15px;
+}
+.sea-map .fresh path {
+  stroke-dasharray: 1;
+  animation: inking 1.4s ease-out both;
+}
+.sea-map .fresh text {
+  animation: appear 0.6s 1s ease-out both;
+}
+@keyframes inking {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes appear {
+  from { opacity: 0; }
+}
+.constellation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.constellation path {
+  fill: none;
+  stroke: #cfe0ff;
+  stroke-width: 1.3;
+  stroke-opacity: 0.75;
+  stroke-dasharray: 1;
+  animation: inking 1.5s var(--late) ease-out both;
+}
+.constellation circle {
+  fill: #fff6cf;
+  filter: drop-shadow(0 0 4px #fff6cf);
+}
+.constellation text {
+  fill: #cfe0ff;
+  font-family: Georgia, serif;
+  font-style: italic;
+  animation: appear 0.8s 1.6s ease-out both;
+}
+.constellation.setting {
+  opacity: 0;
+  transition: opacity 1.5s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .constellation *,
+  .sea-map * {
+    animation: none !important;
+    stroke-dasharray: none !important;
+  }
+}
+
 /* a firework lighting up the farm */
 .glow {
   position: absolute;
@@ -3132,6 +3350,7 @@ footer button:hover {
   animation: squash 0.28s ease-out;
 }
 
+.calls > .says,
 .animal .says {
   position: absolute;
   left: 50%;
@@ -3146,6 +3365,7 @@ footer button:hover {
   white-space: nowrap;
   pointer-events: none;
 }
+.calls > .says.show,
 .animal .says.show {
   animation: say 1.7s ease-out;
 }

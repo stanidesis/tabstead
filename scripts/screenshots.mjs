@@ -559,6 +559,23 @@ for (let i = 0; i < 300; i++) {
 }
 gif("independence", finale, 900);
 
+// Columbus Day: the voyage, from "three more days!" in the storm, the first
+// sight of land, and the banner on the shore.
+await farm("at=2027-10-11T10:12:14", 0);
+const voyage = [];
+for (const [from, to] of [[29.6, 33.6], [47, 51], [57.5, 65.5]]) {
+  await page.waitForFunction((from) => columbus.into >= from, from, { timeout: 60_000, polling: 50 });
+  for (let i = 0; i < 300; i++) {
+    const file = path.join(dir, `columbus-${from}-${i}.png`);
+    const at = Date.now();
+    await page.screenshot({ path: file, scale: "css" });
+    await sleep(Math.max(0, 160 - (Date.now() - at)));
+    voyage.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+    if (await page.evaluate((to) => columbus.into > to, to)) break;
+  }
+}
+gif("columbus", voyage, 760);
+
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {
   await farm("at=2026-06-22T10:30");

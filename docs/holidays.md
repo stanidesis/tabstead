@@ -57,7 +57,7 @@ decided. Each holiday gets its own design section before it is built.
 | Memorial Day | Last Monday of May | The day; the flag raised at noon; a minute's silence at 3:00 | Quiet. Poppies, laid at the foot of the flagpole; the flag at half-staff until noon |
 | Father's Day | 3rd Sunday of Jun | The day; the cookout at 6:20 pm (on June 20th) | Bulls in socks and sandals who tell jokes and fix things that weren't broken, the lawn mown, a cookout |
 | Independence Day | Jul 4 | Bunting from Jul 1; the 4th, with fireworks once it is dark | Boaters and bandanas, ear defenders at night; seed spitting for a record; a declaration signed with hooves; the rancher's own fireworks, and the silo goes up with them |
-| Columbus Day | 2nd Monday of Oct | The day | A toy sailboat on the pond, paper sailor hats |
+| Columbus Day | 2nd Monday of Oct | The day; the voyage at 10:12 am | The rancher as a brave captain, the animals as his crew; three ships on the pond, a map to fill in, constellations; an ocean crossing with a storm and a landing |
 | Halloween | Oct 31 | Jack-o'-lanterns from Oct 24; costumes on the 31st | Costumes, lit pumpkins on the fence, bats across the moon, the scarecrow dressed up |
 | Veterans Day | Nov 11 | The day | Quiet: the flag on the barn, no characters |
 | Thanksgiving | 4th Thursday of Nov | Hay bales and pumpkins all week; the turkey on the day | A turkey the rancher can never catch |
@@ -67,8 +67,8 @@ decided. Each holiday gets its own design section before it is built.
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
 second duck, a mountain, a rainbow, a flying saucer (cardboard), a rabbit,
-chicks and a hen, the animals' little ones, six ducklings and the rancher's
-mother.
+chicks and a hen, the animals' little ones, six ducklings, the rancher's
+mother and three ships.
 
 ## New Year's Eve / Day (built)
 
@@ -592,3 +592,49 @@ what the animals and the rancher do in `ui/animals.js`.
 - **Reduced motion.** Outfits and decorations; a melon is eaten and its seed
   measured at once; after dark two fireworks drawn still. Nothing launches.
 - **Hidden tabs** set nothing off, and miss what went on meanwhile.
+
+## Columbus Day (built)
+
+Code: `lib/holidays.js` (the date, `VOYAGE_AT`), `ui/columbus.js` (the ships,
+the map, the stars and the voyage), what the animals and the rancher do and
+wear in `ui/animals.js`.
+
+Columbus is a brave explorer. He is never the joke, and nobody gets a lecture.
+All of it is on the day only, and gone at midnight.
+
+- **Outfits.** Striped shirts and sailor caps. The rancher, when he is out as
+  the captain: a feathered hat, a cape and a spyglass.
+- **The ships.** The Niña, the Pinta and the Santa María lie on the pond, sails
+  set, red crosses on them, pennants to the side the wind blows. The barn flies
+  the expedition's banner, a green cross on white with an F and a Y.
+- **The map** in the top left corner starts blank ("terra incognita"). Click one
+  of ten places on the farm: one of the crew runs over, looks through a
+  spyglass, calls out its name (Barn Harbor, Duck Sea, Cape Crow…) and it is
+  drawn in. With all of them, or all that the cards leave in sight, it gets a
+  compass rose and a sea serpent, and there is a cheer. Kept for the day, per
+  year. On a narrow page there is no room for it and it isn't there.
+- **After dark** the ships have their lanterns lit. Click the sky and the stars
+  join up: a ship, an anchor, a cow, a fish, a hat or a pig, never behind the
+  page's boxes if there is room. Under cloud, "too cloudy to steer by."
+- **Double-click the barn:** nobody is chased. The captain climbs on a barrel:
+  "who sails with me?" Up to four step up and salute. One hides behind the hay
+  until he says he needs a brave one. Not in the minute before the voyage, nor
+  during it.
+- **The voyage** at 10:12, for October 12, 1492; 76 seconds. All hands on deck,
+  the farm sinks out of sight and the ocean takes its place. Fair winds, then a
+  storm with its own rain and lightning, whatever the weather. The crew wants to
+  go home; "three more days!" It clears, birds cross, the lookout shouts
+  "TIERRA!". He jumps ashore and plants the banner. Then the farm is back, with
+  the ships on the pond and the banner standing by it for the day. A log in the
+  corner counts the days, 36 of them, as many as it took from the Canaries.
+- **The page stays usable.** The sea goes behind the search box, its results,
+  the cards and the weather sign, and clicks go through it. With cards far down
+  the page the Santa María sails nearer, below them. Real wind makes the waves
+  higher.
+- **A page opened in the middle** of the voyage is in the middle of it.
+- **Open / Find title bar:** the animals trail ⛵.
+- **Settings:** "Columbus Day" and "Columbus Day: the voyage", which jumps to
+  just before it.
+- **Reduced motion.** Outfits, the ships, and a place is drawn on the map at
+  once; no voyage, and the captain doesn't come out.
+- **Hidden tabs** set nothing off.
