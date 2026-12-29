@@ -3218,7 +3218,7 @@ footer button:hover {
 .calls {
   position: absolute;
   inset: 0;
-  z-index: 8;
+  z-index: 9;
   pointer-events: none;
 }
 .voyage .log {
@@ -3296,6 +3296,297 @@ footer button:hover {
   .sea-map * {
     animation: none !important;
     stroke-dasharray: none !important;
+  }
+}
+
+/* Halloween: costumes, pails, the rancher as a ghost, with a lantern or with
+   turnips; pumpkins, bats, the paper on the barn, and the dark at 10:31 */
+.animal .costume,
+.animal .pail,
+.pail .loot,
+.rancher .bedsheet,
+.rancher .held-lantern,
+.rancher .crate {
+  display: none;
+}
+.halloween-time .costume,
+.halloween-time .with-pail .pail,
+.treated .pail .loot,
+.rancher.ghostly .bedsheet,
+.rancher.with-lantern .held-lantern,
+.rancher.hosting:not([data-state="out"], [data-state="cross"], [data-state="stroll"], [data-state="back"], [data-state="home"]) .crate {
+  display: inline;
+}
+.halloween-time .on-head,
+.halloween-time .on-neck,
+.halloween-time .woolhat,
+.halloween-time .cow :is(.own-muzzle, .ear, .scarf-end, .winter),
+.rancher.with-lantern .arm.front,
+.rancher.ghostly :is(.head, .arm),
+.rancher.fleeing .held-lantern,
+.rancher:not([data-state="haunt"]) .bedsheet .wings,
+.rancher.hatless .strawhat {
+  display: none;
+}
+.rancher.hatless .hair {
+  display: inline;
+}
+.rancher.fleeing .arm.front {
+  display: inline;
+}
+.rancher.hosting .brow,
+.rancher.with-lantern .brow,
+.rancher.hatless .brow {
+  opacity: 0;
+}
+.rancher[data-state="told"] .arm.front {
+  transform: rotate(168deg);
+}
+.rancher[data-state="deal"] .arm.front {
+  animation: dealing 0.42s ease-in-out infinite;
+}
+@keyframes dealing {
+  0%, 100% { transform: rotate(120deg); }
+  50% { transform: rotate(64deg); }
+}
+.rancher[data-state="haunt"] .whole {
+  animation: haunting 0.7s ease-in-out infinite;
+}
+@keyframes haunting {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-7px) rotate(3deg); }
+}
+.rancher[data-state="peer"] .head {
+  animation: tilt 1.4s ease-in-out infinite alternate;
+  transform-origin: 50% 100%;
+}
+.rancher[data-state="fright"] .whole {
+  animation: frightened 0.95s ease-out;
+}
+@keyframes frightened {
+  0% { transform: translateY(0) scale(1, 1); }
+  25% { transform: translateY(-26px) scale(0.92, 1.14); }
+  55%, 100% { transform: translateY(0) scale(1.03, 0.97); }
+}
+.rancher[data-state="fright"] .eye {
+  animation: none;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: scale(1.7);
+}
+.rancher.fleeing .arm.back,
+.rancher[data-state="fright"] .arm.back {
+  transform: rotate(-160deg);
+}
+.rancher.fleeing .l1 {
+  animation: step 0.17s ease-in-out infinite;
+}
+.rancher.fleeing .l2 {
+  animation: step 0.17s ease-in-out infinite reverse;
+}
+
+#scene .pumpkin {
+  cursor: pointer;
+}
+.pumpkin .squish {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.pumpkin.fresh .squish {
+  animation: squash 0.4s ease-out;
+}
+.pumpkin.poked .squish {
+  animation: wobble 0.6s ease-out;
+}
+@keyframes wobble {
+  0%, 100% { transform: none; }
+  20% { transform: rotate(-9deg) translateY(-3px); }
+  50% { transform: rotate(8deg) translateY(-5px); }
+  78% { transform: rotate(-4deg); }
+}
+.pumpkin .lit,
+.pumpkin .shine {
+  animation: candle 3s linear infinite;
+}
+@keyframes candle {
+  0%, 100% { opacity: 1; }
+  9% { opacity: 0.82; }
+  14% { opacity: 1; }
+  38% { opacity: 0.9; }
+  46% { opacity: 0.72; }
+  52% { opacity: 1; }
+  80% { opacity: 0.86; }
+}
+.pumpkin .shine {
+  animation-name: candle-shine;
+}
+@keyframes candle-shine {
+  0%, 100% { opacity: 0.95; }
+  14% { opacity: 0.75; }
+  46% { opacity: 0.6; }
+  60% { opacity: 1; }
+}
+.papered .fresh path {
+  stroke-dashoffset: 0;
+  animation: unrolling 0.6s ease-out;
+}
+@keyframes unrolling {
+  from { stroke-dasharray: 0 400; }
+  to { stroke-dasharray: 400 0; }
+}
+.tossed {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+.tossed svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.porch {
+  position: absolute;
+  z-index: 7;
+  border-radius: 14px;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px #ffcf5a, 0 0 26px 6px rgb(255 190 80 / 0.75), inset 0 0 30px rgb(255 200 90 / 0.45);
+  animation: porch 1.5s ease-out both;
+}
+@keyframes porch {
+  0%, 100% { opacity: 0; }
+  12%, 60% { opacity: 1; }
+}
+.bat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  fill: #2c1d45;
+  will-change: transform;
+}
+.bat svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.bat .flap {
+  transform-origin: 0 0;
+  animation: batting var(--beat) ease-in-out infinite alternate;
+}
+@keyframes batting {
+  from { transform: scaleY(1.15); }
+  to { transform: scaleY(-0.55); }
+}
+.lights-out {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+  clip-path: var(--sea);
+  background: radial-gradient(circle at var(--x, 0) var(--y, 0), rgb(255 200 90 / 0.16) 0, rgb(60 30 30 / 0.22) calc(var(--r, 0) * 78px), rgb(12 6 28 / 0.9) calc(var(--r, 0) * 190px));
+}
+.animal.unlit svg {
+  filter: brightness(0.16);
+  transition: filter 2s;
+}
+.strawman {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4; /* behind the rancher, and what he says */
+  pointer-events: none;
+  will-change: transform;
+}
+.strawman svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.strawman g {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.strawman.creeping .s1,
+.strawman.creeping .s2 {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: step 0.56s ease-in-out infinite;
+}
+.strawman.creeping .s2 {
+  animation-delay: -0.28s;
+}
+.strawman .tapping {
+  transform-origin: 10px -58px;
+  animation: tapping 0.42s ease-in-out infinite alternate;
+}
+.creeping .tapping {
+  animation: none;
+}
+@keyframes tapping {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(5deg); }
+}
+.strawman .waving {
+  transform-origin: 10px -58px;
+  animation: tapping 0.3s ease-in-out infinite alternate;
+}
+.strawman .torso {
+  transform-origin: 0 -22px;
+  transition: transform 0.5s;
+}
+.strawman.bowing .torso {
+  transform: rotate(48deg);
+}
+.eyes {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.eyes.open {
+  opacity: 1;
+}
+.eyes i {
+  position: absolute;
+  left: -7px;
+  top: -3px;
+  width: 14px;
+  height: 6px;
+  background: radial-gradient(circle at 3px 3px, #1c0e24 1px, #ffe15a 1.4px 2.9px, transparent 3.2px), radial-gradient(circle at 11px 3px, #1c0e24 1px, #ffe15a 1.4px 2.9px, transparent 3.2px);
+}
+.eyes.open i {
+  animation: peeping 4s linear infinite;
+}
+@keyframes peeping {
+  0%, 44%, 52%, 90%, 98%, 100% { opacity: 1; }
+  47%, 49%, 93%, 95% { opacity: 0; }
+}
+.snuffed {
+  position: absolute;
+  z-index: 9;
+  width: 9px;
+  height: 9px;
+  margin: -4px;
+  border-radius: 50%;
+  background: #d8d0e4;
+  opacity: 0;
+  pointer-events: none;
+  animation: snuffed 1.3s ease-out;
+}
+@keyframes snuffed {
+  0% { opacity: 0.75; transform: scale(0.5); }
+  100% { opacity: 0; transform: translate(var(--drift), -46px) scale(2.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pumpkin *,
+  .strawman * {
+    animation: none !important;
   }
 }
 

@@ -8,11 +8,13 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, seasonAt, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { columbusDay, easterDay, fathersDay, foolsDay, groundhogDay, holidayChoice, holidayShift, independenceDay, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
+import { columbusDay, easterDay, fathersDay, foolsDay, groundhogDay, halloween as halloweenDay, holidayChoice, holidayShift, independenceDay, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, UNVEIL_NOON, valentinesDay } from "../lib/holidays.js";
 import { clover, fourLeafAt, fourLeafClover, potOfGold, rainbow, startPatrick } from "./patrick.js";
 import { daffodils, eggInPlace, startEaster } from "./easter.js";
 import { mendable, mendedBale, mendedDoor, mendedFence, mendedScarecrow, mendedSilo, mendedTree, mown, startFathers } from "./fathers.js";
 import { barnBanner, fleet, planted, startColumbus } from "./columbus.js";
+import { barePost, strawman, swanOver } from "./costumes.js";
+import { papered, pumpkin, startHalloween } from "./halloween.js";
 import { barnFans, firecracker, recordFlag, slice, SLICES, startIndependence } from "./independence.js";
 import { flagpole, POLE, poppies, startMemorial } from "./memorial.js";
 import { duckFamily, HUNG, hungPortrait, meadow, mothersBanner, pickable, startMothers } from "./mothers.js";
@@ -157,6 +159,7 @@ let memorial = null; // Memorial Day, see memorial.js
 let fathers = null; // Father's Day, see fathers.js
 let july = null; // Independence Day, see independence.js
 let columbus = null; // Columbus Day, see columbus.js
+let halloween = null; // Halloween and the week before, see halloween.js
 let inLight = (hex) => hex; // a colour in the light there is, see c() in drawScene()
 let carved = null; // Presidents' Day: { year, faces } once the faces on the mountain are settled
 // Where the groundhog's burrow is: on the front field, right of the middle.
@@ -215,6 +218,7 @@ function drawScene() {
   const dad = fathers?.state; // Father's Day
   const usa = july?.state; // Independence Day, and the days before
   const sails = columbus?.state; // Columbus Day
+  const boo = halloween?.state; // Halloween, and the week before
   // What can be drawn on the map that day (PLACES in columbus.js).
   const chart = (key, drawn) => (sails && drawn ? `<g data-chart="${key}">${drawn}</g>` : drawn);
   // What a bull can fix that day, as it is or as he left it.
@@ -362,6 +366,7 @@ function drawScene() {
         ${usa ? barnFans(c) : ""}
         ${sails ? barnBanner(c) : ""}
       </g>
+      ${boo?.paper ? papered(c, boo.paper, boo.fresh === "paper") : ""}
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
       ${mum && mothers?.shot ? hungPortrait(mothers.shot, { colour: look.tint, by: look.shade * 0.7 }) : ""}
     </g>`;
@@ -425,9 +430,19 @@ function drawScene() {
           <rect x="-79" y="-40" width="8" height="17" rx="4" fill="shade(${c("#8a5a3a")})"/>
         </g>
         ${off.has("fin") ? wrong("fin", sharkFin(c, clock)) : ""}
-        ${off.has("duck") ? `<g transform="translate(-12 -4)">${wrong("duck", duckOver(duck, c("#6fbfe6"), c))}</g>` : val ? pondPair(duck, clock) : mum ? duckFamily(duck, clock, c) : sails ? "" : `<g transform="translate(-12 -4)">${duck}</g>`}
+        ${off.has("duck") ? `<g transform="translate(-12 -4)">${wrong("duck", duckOver(duck, c("#6fbfe6"), c))}</g>` : val ? pondPair(duck, clock) : mum ? duckFamily(duck, clock, c) : sails ? "" : `<g transform="translate(-12 -4)">${duck}${boo?.day ? swanOver(c) : ""}</g>`}
       </g>`;
   };
+  // Halloween: the pumpkins on a hill, and the scarecrow, wherever he is, in
+  // front of what stands there or behind it.
+  const patch = boo ? pumpkinSpots() : [];
+  const pumpkins = (field) => patch.map((at, i) => (at.field === field ? pumpkin(at, boo.face(at.key, i), { c, lit: boo.lit(at.key), fresh: boo.fresh === at.key, i }) : "")).join("");
+  const roaming = (field, behind = false) => {
+    const at = boo?.crow;
+    if (!at || at.field !== field || !!at.behind !== behind) return "";
+    return `<g class="roaming" transform="translate(${n(at.x)} ${n(at.y)}) scale(${n(at.k * (at.face ?? 1))} ${n(at.k)})" stroke-linejoin="round" stroke-linecap="round">${strawman(c, { ...at, post: at.onPost, glint: dark && !at.hat })}</g>`;
+  };
+  const post = () => (boo.crow?.onPost ? "" : `<g transform="translate(${n(w * 0.895)} ${n(groundY(w * 0.895) + 4 * u)}) scale(${n(0.95 * u)})" stroke-linejoin="round" stroke-linecap="round">${barePost(c)}</g>`);
   // Columbus Day: the ships, in front of the fence, and the duck in front of them.
   const moored = () => {
     const px = w * 0.77;
@@ -563,20 +578,20 @@ function drawScene() {
   // the animals (see `props`), so that an animal on a hill walks behind it.
   const farGap = (w - 880) / 2 - (hx + 182 * kb); // between the barn and the workspace cards
   const standing = [
-    `${eggs(0, true)}${trees}
+    `${eggs(0, true)}${trees}${roaming(0, true)}
      ${room > 150 * u ? bush(clear + room * 0.56, farY, 0.62, "#8a2f55") : ""}
      ${barn}
      ${flagOn(0)}
      ${farGap > 64 * u && mast?.field !== 0 ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
-     ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}${eggs(0)}`,
-    `${eggs(1, true)}${chart("fence", fence)}${potOf(1)}
+     ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}${eggs(0)}${roaming(0)}${pumpkins(0)}`,
+    `${eggs(1, true)}${chart("fence", fence)}${potOf(1)}${roaming(1, true)}
      ${off.has("doughnut") && underCard(w * 0.178, midY(w * 0.178) - 30 * u) ? treat(0.105, 0.74) : bale(0.105, 0.74, pd && priceTag(c, "$5", -6), "bale") + (off.has("doughnut") ? treat(0.178, 0.7) : "")}${off.has("doughnut") ? "" : bale(0.172, 0.56, pd && priceTag(c, "$3", 5), "bale2")}
      ${rock(w * 0.025, midY, 0.9)}${chart("rock", rock(w * 0.565, midY, 0.7))}
      ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}
-     ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}${eggs(1)}${melons(1)}${sails ? moored() : ""}`,
-    `${eggs(2, true)}${potOf(2)}${off.has("scarecrow") ? wrong("scarecrow", scarecrow(w * 0.12, groundY, 0.95)) : scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
+     ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}${eggs(1)}${melons(1)}${sails ? moored() : ""}${roaming(1)}${pumpkins(1)}`,
+    `${eggs(2, true)}${potOf(2)}${off.has("scarecrow") ? wrong("scarecrow", scarecrow(w * 0.12, groundY, 0.95)) : boo?.day ? post() : scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
      ${rock(w * 0.965, groundY, 1, off.has("rock"))}
-     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}${flagOn(2)}${melons(2)}${sails?.landed ? planted({ x: sails.landed, y: groundY(sails.landed) + 6 * u, u, c }) : ""}`,
+     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${tuft(0.47, groundY, 1.2, "#3d7a2a")}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}${flagOn(2)}${melons(2)}${sails?.landed ? planted({ x: sails.landed, y: groundY(sails.landed) + 6 * u, u, c }) : ""}${pumpkins(2)}${roaming(2)}`,
   ];
 
   scene.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -698,6 +713,43 @@ function eggsOutOfSight() {
     .map(([key]) => key);
 }
 
+// Halloween: where the pumpkins are, { key, field, x, y (its foot), k }: on the
+// posts of the fence, by the barn, and two big ones on the nearest field.
+function pumpkinSpots() {
+  const w = innerWidth;
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  const posts = [];
+  for (let x = w * 0.6; x <= w * 0.96; x += 44 * u) if (Math.abs(x - w * 0.895) > 34 * u) posts.push(x); // the scarecrow is in front of some
+  const many = Math.min(6, Math.ceil(posts.length / 2));
+  const fence = Array.from({ length: many }, (_, i) => posts[Math.round((i * (posts.length - 1)) / Math.max(1, many - 1))]);
+  return [
+    ...fence.map((x, i) => ({ key: `fence-${i}`, field: 1, x, y: midY(x) - 25 * u, k: 0.92 * u })),
+    { key: "barn", field: 0, x: barnAt.right + 12 * u, y: farY(barnAt.right + 12 * u) + 7 * u, k: 0.8 * u },
+    { key: "big", field: 2, x: w * 0.6, y: groundY(w * 0.6) + 12 * u, k: 1.6 * u },
+    { key: "small", field: 2, x: w * 0.455, y: groundY(w * 0.455) + 8 * u, k: 1.25 * u },
+  ];
+}
+// … and where the scarecrow may be: on his post, looking your way or pointing;
+// off it, a little nearer the barn each time; and back as if nothing had
+// happened. In the order he goes in.
+function crowSpots() {
+  const w = innerWidth;
+  const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
+  const on = (field, x, more) => ({ field, x, y: [farY, midY, groundY][field](x) + 4 * u, k: u * [0.66, 0.8, 0.95][field], ...more });
+  const home = (more) => on(2, w * 0.895, { onPost: true, ...more });
+  return [
+    home({ pose: "out", tilt: -15 }),
+    home({ pose: "point", tilt: -8 }),
+    on(2, w * 0.84, { pose: "down", tilt: 7 }),
+    on(2, w * 0.7, { pose: "reach", step: true, face: -1 }),
+    on(1, w * 0.545, { pose: "out" }),
+    on(2, w * 0.37, { pose: "wave", tilt: 12 }),
+    on(1, w * 0.172 + 14 * u, { pose: "down", tilt: 14, behind: true }),
+    on(0, barnAt.right - 2 * u, { pose: "point", face: 1, tilt: 10, behind: true }),
+    home({ pose: "out" }),
+  ];
+}
+
 // ---- the weather ---------------------------------------------------------------
 // The sign in the corner and what falls from the sky. Rain, snow and fog are
 // in front of the whole farm but not of the search box, the cards or the sign.
@@ -798,10 +850,12 @@ function birdSpots() {
   const seen = ({ x, y, k }) => x > 24 && x < w - 24 && !covers.some((b) => b.right > x - 26 * k && b.left < x + 30 * k && b.bottom > y - 46 * k && b.top < y + 4);
   const spots = [];
   const crow = w * (wrongs.has("scarecrow") ? 0.12 : 0.895);
+  const roamer = halloween?.state?.crow; // undefined but on Halloween
+  const carvings = halloween?.state ? pumpkinSpots().filter((s) => s.field === 1).map((s) => s.x) : [];
   const eggPost = w * 0.6 + 44 * u * Math.floor((w * 0.36 * 0.9) / (44 * u)); // see eggSpots()
   for (let i = 0; w * 0.6 + i * 22 * u <= w * 0.96; i++) {
     const x = w * 0.6 + i * 22 * u; // the posts, and halfway between them
-    if (Math.abs(x - crow) < 36 * u || (eggs && Math.abs(x - eggPost) < 24 * u) || (wrongs.has("lollies") && i % 2 === 0) || Math.abs(i / 2 - mended.fence) < 1.4) continue;
+    if (Math.abs(x - crow) < 36 * u || carvings.some((at) => Math.abs(x - at) < 26 * u) || (eggs && Math.abs(x - eggPost) < 24 * u) || (wrongs.has("lollies") && i % 2 === 0) || Math.abs(i / 2 - mended.fence) < 1.4) continue;
     spots.push({ key: `fence-${i}`, place: "fence", x, y: midY(x) - (i % 2 ? 21.4 : 26.6) * u, k: 0.5 * u, z: 4 });
   }
   if (!fools?.visiting) {
@@ -812,8 +866,8 @@ function birdSpots() {
       spots.push({ key: `roof-${i}${owls ? "-owl" : ""}`, place: owls ? "peak" : "roof", x: barnAt.left + 8 * kb + x * drawn(kb), y: barnAt.top + 6 * kb + y * drawn(kb), k: (owls ? 0.58 : 0.42) * u, z: 2 });
     }
   }
-  // Unless there is an egg on it.
-  if (!(eggs && easter?.laid.some(({ key }) => key === "scarecrow")))
+  // Unless there is an egg on it, or it is not itself.
+  if (!(eggs && easter?.laid.some(({ key }) => key === "scarecrow")) && (roamer === undefined || (roamer?.onPost && !roamer.hat && !roamer.tilt)))
     spots.push({ key: `hat-${Math.round(crow)}`, place: "hat", x: crow, y: groundY(crow) + 4 * u - 111.3 * drawn(0.95 * u), k: 0.66 * u, z: 6 });
   const box = document.getElementById("bar").getBoundingClientRect();
   const onBox = [];
@@ -1098,7 +1152,7 @@ function setAnimals() {
 // him; at Easter he is a rabbit; on Mother's Day his mother comes out too; on
 // Memorial Day he runs after nobody, and lays a poppy at the flagpole; on
 // Father's Day he mows the lawn; on Independence Day he reads out a declaration;
-// on Columbus Day he asks who sails with him.
+// on Columbus Day he asks who sails with him; at Halloween he is a ghost.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
@@ -1111,6 +1165,7 @@ document.addEventListener("dblclick", (e) => {
   else if (fathersDay(holidayNow(), timeZone)) fathers?.call();
   else if (independenceDay(holidayNow(), timeZone)?.part === "day") july?.call();
   else if (columbusDay(holidayNow(), timeZone)) columbus?.call();
+  else if (halloweenDay(holidayNow(), timeZone)?.part === "day") halloween?.call();
   else if (easterDay(holidayNow(), timeZone)?.part === "day") {
     farm.celebrate(barnAt.door, { chaseAfter: true, act: "bunny", hat: "bunny", words: "hop hop!", at: hornSpot() });
   } else if (foolsDay(holidayNow(), timeZone)) farm.turnTables(barnAt.door);
@@ -1333,6 +1388,31 @@ columbus = startColumbus({
   still: stillPage,
 });
 globalThis.columbus = columbus;
+halloween = startHalloween({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  sky: birdLayer,
+  farm: () => farm,
+  barn: () => {
+    if (!barnAt) return null;
+    const kb = 0.66 * Math.max(0.7, Math.min(1.35, innerHeight / 800));
+    return { door: barnAt.door, x: barnAt.left + 8 * kb, y: barnAt.top + 6 * kb, k: Number(kb.toFixed(1)) }; // as it is drawn, see n() in drawScene()
+  },
+  grounds: [farY, midY, groundY],
+  pumpkins: pumpkinSpots,
+  post: () => ({ x: innerWidth * 0.895 }),
+  hides: crowSpots,
+  seen: (x, y) => x > 0 && x < innerWidth && y < innerHeight && !underPage(x, y, 3),
+  light: (hex, keep) => inLight(hex, keep),
+  dark: () => sky.sun.altitude < 0,
+  moon: () => (sky.moon.altitude > 4 && (weather?.forecast.cloud ?? 0) < 0.8 ? inSky(sky.moon, 0) : null),
+  rough: tooRough,
+  place: () => sky.place,
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+globalThis.halloween = halloween;
 const roost = createRoost({
   layer: document.getElementById("animals"),
   spots: birdSpots,

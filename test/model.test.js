@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, seasonAt, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { columbusDay, cookoutAt, dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, swappedSounds, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt, VOYAGE_AT } from "../extension/lib/holidays.js";
+import { columbusDay, cookoutAt, dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, halloween, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, SCARE_AT, swappedSounds, treatsAt, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt, VOYAGE_AT } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -705,7 +705,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "easter", "easter@rabbit", "easter@roll", "mothers-day", "mothers-day@portrait",
     "memorial-day", "memorial-day@noon", "memorial-day@remembrance", "fathers-day", "fathers-day@cookout",
     "independence-day", "independence-day@fireworks", "independence-day@finale",
-    "columbus-day", "columbus-day@voyage",
+    "columbus-day", "columbus-day@voyage", "halloween", "halloween@treats", "halloween@scare",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -1006,6 +1006,36 @@ test("Columbus Day: all of the second Monday of October, and the voyage at 10:12
   const june = new Date("2026-06-10T15:00:00Z");
   const jump = columbusDay(new Date(june.getTime() + holidayShift({ on: true, show: "columbus-day@voyage" }, june, tz).page), tz);
   assert.ok(Math.abs(jump.seconds - (VOYAGE_AT - 25)) < 1.01);
+});
+
+test("Halloween: pumpkins from October 24th, the day itself, out at dusk and a scare at 10:31", () => {
+  const tz = "America/New_York";
+  const at = (iso, zone = tz) => halloween(new Date(iso), zone);
+  assert.equal(at("2027-10-23T23:59:59-04:00"), null);
+  assert.deepEqual(at("2027-10-24T00:00:00-04:00"), { year: 2027, month: 10, day: 24, part: "lead", hour: 0, seconds: 0 });
+  assert.equal(at("2027-10-30T23:59:59-04:00").part, "lead");
+  assert.equal(at("2027-10-31T00:00:00-04:00").part, "day");
+  assert.equal(at("2027-10-31T22:31:05-04:00").seconds, SCARE_AT + 5);
+  assert.equal(at("2027-11-01T00:00:00-04:00"), null);
+  assert.equal(at("2027-10-30T20:00:00Z", "Asia/Tokyo").part, "day", "by the page's own clock");
+  assert.equal(halloween(null, tz), null, "holidays off");
+
+  // Dusk, by the clock on the wall; also where it was put back that very night.
+  const clock = (zone, year = 2027) => {
+    const s = treatsAt(year, zone);
+    return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`;
+  };
+  assert.equal(clock(tz), "18:12");
+  assert.equal(clock("America/Chicago"), "18:04");
+  const [berlin27, berlin28] = [treatsAt(2027, "Europe/Berlin"), treatsAt(2028, "Europe/Berlin")]; // the 31st, and the 29th
+  assert.ok(Math.abs(berlin27 - berlin28) <= 180, `${berlin27} and ${berlin28}`);
+  for (const zone of ["Europe/Oslo", "Asia/Singapore", "Australia/Sydney", "America/Anchorage"]) assert.ok(treatsAt(2027, zone) >= 16 * 3600 && treatsAt(2027, zone) <= 20 * 3600, zone);
+
+  const june = new Date("2026-06-10T15:00:00Z");
+  const jump = (show, by = "page") => halloween(new Date(june.getTime() + holidayShift({ on: true, show }, june, tz)[by]), tz);
+  assert.equal(jump("halloween", "holiday").part, "day");
+  assert.ok(Math.abs(jump("halloween@treats").seconds - (treatsAt(jump("halloween", "holiday").year, tz) - 14)) < 1.01);
+  assert.ok(Math.abs(jump("halloween@scare").seconds - (SCARE_AT - 10)) < 1.01);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

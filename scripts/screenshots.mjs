@@ -576,6 +576,28 @@ for (const [from, to] of [[29.6, 33.6], [47, 51], [57.5, 65.5]]) {
 }
 gif("columbus", voyage, 760);
 
+// Halloween: from door to door at dusk, the turnips and what comes of them; and
+// 10:31, from the empty post to the bow.
+const boo = [];
+const haunted = async (what, until) => {
+  await page.waitForFunction(what, null, { timeout: 90_000, polling: 50 });
+  for (let i = 0; i < 300; i++) {
+    const file = path.join(dir, `halloween-${boo.length}.png`);
+    const at = Date.now();
+    await page.screenshot({ path: file, scale: "css" });
+    await sleep(Math.max(0, 160 - (Date.now() - at)));
+    boo.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+    if (await page.evaluate(until)) break;
+  }
+};
+await farm("at=2027-10-31T17:52:46", 0); // dusk is at 17:53 there
+await haunted(() => halloween.into.treats >= 5, () => halloween.into.treats > 10);
+await haunted(() => farm.animals.some((a) => a.el.querySelector(".says").textContent === "…a turnip?"), () => farm.rancher?.bubble.textContent === "they're good for you!");
+await haunted(() => halloween.state.paper >= 1, () => [...document.querySelectorAll(".calls .says")].some((el) => el.textContent === "not the barn!"));
+await farm("at=2027-10-31T22:30:52", 0);
+await haunted(() => farm.rancher?.bubble.textContent === "where's my scarecrow?", () => !!document.querySelector(".strawman.bowing"));
+gif("halloween", boo, 760);
+
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {
   await farm("at=2026-06-22T10:30");

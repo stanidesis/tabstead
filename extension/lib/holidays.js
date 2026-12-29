@@ -272,6 +272,23 @@ export function columbusDay(date, timeZone) {
 export const VOYAGE_AT = 10 * 3600 + 12 * 60; // 10:12, for October 12, 1492
 export const VOYAGE_SECONDS = 76; // until they are home again
 
+// Halloween: October 31st (part "day"), and the week before it, when there are
+// pumpkins to carve (part "lead"). `seconds` since midnight.
+export function halloween(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 10 || t.day < 24) return null;
+  return { year: t.year, month: 10, day: t.day, part: t.day === 31 ? "day" : "lead", hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+// They go trick-or-treating as it gets dark: the sun 4° down (seconds since
+// midnight), between four and eight.
+export function treatsAt(year, timeZone, place = placeFor(timeZone)) {
+  const noon = instant(timeZone, year, 10, 31, 12, 0, 0); // not midnight: in Europe the clocks may go back that night
+  for (let s = 16 * 3600; s < 20 * 3600; s += 60) if (sunAt(new Date(noon + (s - 12 * 3600) * 1000), place.lat, place.lon).altitude <= -4) return s;
+  return 20 * 3600;
+}
+export const SCARE_AT = 22 * 3600 + 31 * 60; // 10:31 pm, for the date
+
 // Memorial Day: all of the last Monday of May. `seconds` since midnight.
 export function memorialDay(date, timeZone) {
   if (!date) return null;
@@ -615,6 +632,26 @@ export const HOLIDAYS = [
         name: "the voyage",
         about: "Just before 10:12 am: the captain calls all hands, the farm turns into the ocean, and three ships cross it, through a storm and a crew that wants to turn back, until somebody sees land.",
         at: () => hms(VOYAGE_AT - 25),
+      },
+    ],
+  },
+  {
+    id: "halloween",
+    name: "Halloween",
+    about: "Everyone is in costume: the sheep is a wolf, the dog a hot dog, the duck a swan. Click a pumpkin to carve it; there are some from October 24th, and after dark they glow. The scarecrow is not always where you left him. Double-click the barn for a ghost. They go trick-or-treating at dusk, and something happens at 10:31 pm.",
+    date: () => [10, 31],
+    moments: [
+      {
+        key: "treats",
+        name: "trick or treat",
+        about: "A few seconds before dusk: bats come out of the barn, and the animals go from one of your workspaces to the next with their pails. The barn is the last house, and what the rancher hands out there he comes to regret.",
+        at: (year, timeZone, place) => hms(treatsAt(year, timeZone, place) - 14),
+      },
+      {
+        key: "scare",
+        name: "10:31",
+        about: "Just before 10:31 pm: the pumpkins go out one by one, and the rancher comes out with a lantern to see about it.",
+        at: () => hms(SCARE_AT - 10),
       },
     ],
   },

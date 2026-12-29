@@ -58,7 +58,7 @@ decided. Each holiday gets its own design section before it is built.
 | Father's Day | 3rd Sunday of Jun | The day; the cookout at 6:20 pm (on June 20th) | Bulls in socks and sandals who tell jokes and fix things that weren't broken, the lawn mown, a cookout |
 | Independence Day | Jul 4 | Bunting from Jul 1; the 4th, with fireworks once it is dark | Boaters and bandanas, ear defenders at night; seed spitting for a record; a declaration signed with hooves; the rancher's own fireworks, and the silo goes up with them |
 | Columbus Day | 2nd Monday of Oct | The day; the voyage at 10:12 am | The rancher as a brave captain, the animals as his crew; three ships on the pond, a map to fill in, constellations; an ocean crossing with a storm and a landing |
-| Halloween | Oct 31 | Jack-o'-lanterns from Oct 24; costumes on the 31st | Costumes, lit pumpkins on the fence, bats across the moon, the scarecrow dressed up |
+| Halloween | Oct 31 | Pumpkins to carve from Oct 24; the 31st, with trick-or-treating at dusk and a scare at 10:31 pm | Costumes, glowing pumpkins, bats, a scarecrow that moves when you aren't looking, turnips and toilet paper, the rancher in a bedsheet |
 | Veterans Day | Nov 11 | The day | Quiet: the flag on the barn, no characters |
 | Thanksgiving | 4th Thursday of Nov | Hay bales and pumpkins all week; the turkey on the day | A turkey the rancher can never catch |
 | Hanukkah | Table | Eight nights; a new candle is lit at sunset each evening | A menorah in the barn window |
@@ -68,7 +68,7 @@ New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
 second duck, a mountain, a rainbow, a flying saucer (cardboard), a rabbit,
 chicks and a hen, the animals' little ones, six ducklings, the rancher's
-mother and three ships.
+mother, three ships and bats.
 
 ## New Year's Eve / Day (built)
 
@@ -638,3 +638,55 @@ All of it is on the day only, and gone at midnight.
 - **Reduced motion.** Outfits, the ships, and a place is drawn on the map at
   once; no voyage, and the captain doesn't come out.
 - **Hidden tabs** set nothing off.
+
+## Halloween (built)
+
+Code: `lib/holidays.js` (the dates, `treatsAt()`, `SCARE_AT`), `ui/halloween.js`
+(pumpkins, the scarecrow, bats, trick-or-treating, the scare and the ghost),
+`ui/costumes.js` (what everybody wears), and `steer()`, `send()` and `tell()`
+in `ui/animals.js`.
+
+- **Pumpkins** from October 24th, on the posts of the fence, by the barn and two
+  big ones in front. Whole until you click one: it gets one of nine faces, not
+  one that another has, and keeps it through the 31st (per year, in this
+  browser). Click it again and it answers. On the day the animals have done the
+  ones you left, in one of five ways, none good; those you can still carve.
+  After dark the carved ones glow.
+- **Costumes** on the 31st, one for each kind, all day: the sheep is a wolf, the
+  dog a hot dog, the bull a matador, the goat a vampire, the pig a witch, the
+  horse a unicorn, the cow a ghost with holes for her horns, and the duck on the
+  pond a swan. They speak in character, more or less.
+- **The scarecrow** is somewhere else each time you open a new tab or come back
+  to one: his head turned, pointing, off his post, nearer the barn each time,
+  and then on his post again as if nothing had happened. Never while you look,
+  and never where a card would hide him. After dark his eyes shine. Nobody says
+  a word about it.
+- **Trick or treat** at dusk, when the sun is 4° down. Bats pour out of the
+  barn's window, past the moon if it is up. Up to six animals fetch their pails
+  and go from house to house: every workspace card, the lowest row first, then
+  the search box. They knock, the card lights up, candy flies out. The last
+  house is the barn's, where the rancher has turnips ("they're good for you!").
+  So they paper the barn. It stays like that until midnight. Bats keep crossing
+  the sky all evening.
+- **10:31 pm**, for the date. The pumpkins go out one by one, and all there is
+  to see is eyes. The rancher comes out with a lantern; somebody is behind him.
+  The post is empty. A tap on the shoulder: "not now, I'm looking for—", then
+  "boo." He runs, his hat stays, the pumpkins light up again, and the scarecrow
+  takes a bow with the animals, who were all in on it. He keeps the hat until
+  midnight.
+- **Double-click the barn:** nobody is chased. The rancher comes out under a
+  bedsheet: "BOO!" "hi, boss." It was the hat. Not around dusk, nor in the
+  minute before 10:31.
+- **The sky is real.** The moon is as it is that night: a thin crescent in 2027,
+  nearly full in 2028 and 2031.
+- **The page stays usable.** The animals hop over the cards, and clicks go
+  through all of it but themselves. The dark leaves out the search box, the
+  cards and the weather sign.
+- **Open / Find title bar:** the animals trail 🎃.
+- **Settings:** "Halloween", "Halloween: trick or treat" and "Halloween: 10:31",
+  each just before it begins.
+- **Rain or snow:** no bats; everything else goes on.
+- **Reduced motion.** Costumes, carving and pumpkins that glow without a
+  flicker. Nobody goes out, no bats, and nobody jumps out at you.
+- **Hidden tabs** set nothing off. A page opened later that evening finds the
+  barn papered, and after the scare the scarecrow with the hat.
