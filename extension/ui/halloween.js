@@ -148,10 +148,11 @@ export function startHalloween({ now, timeZone, layer, sky, farm, barn, grounds,
     if (!FACES[faces[at.key]]) return carve(at, p.year);
     // One that is done.
     if (still) return;
-    const el = document.querySelector(`#props-mid [data-pumpkin="${at.key}"], #props-front [data-pumpkin="${at.key}"], #props-far [data-pumpkin="${at.key}"]`);
-    el?.classList.remove("poked");
-    void el?.getBoundingClientRect();
-    el?.classList.add("poked");
+    // It is drawn twice, in the scene and among the animals: both of them move.
+    const drawn = [...document.querySelectorAll(`#scene [data-pumpkin="${at.key}"], .props [data-pumpkin="${at.key}"]`)];
+    for (const el of drawn) el.classList.remove("poked");
+    void drawn[0]?.getBoundingClientRect();
+    for (const el of drawn) el.classList.add("poked");
     call(at.x, at.y - 40 * at.k, pick(["boo!", "boo.", "hey, that tickles.", "who's there?"]));
   });
 

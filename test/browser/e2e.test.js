@@ -3222,6 +3222,13 @@ test("new tab page", async (t) => {
     // One with a face keeps it, and answers back.
     await click('#scene [data-pumpkin="big"]');
     assert.equal((await called()).length, 1);
+    // It is drawn in two layers, and wobbles in both, or the one behind shows.
+    const wobble = await page.evaluate(() => {
+      const both = [...document.querySelectorAll('[data-pumpkin="big"] .squish')];
+      const moves = both.map((el) => el.getAnimations().find((a) => a.animationName === "wobble"));
+      return { layers: both.length, moving: moves.filter(Boolean).length, together: new Set(moves.map((a) => a?.startTime)).size === 1 };
+    });
+    assert.deepEqual(wobble, { layers: 2, moving: 2, together: true });
 
     // They glow after dark; the whole ones don't.
     await go("2027-10-25T20:00");
