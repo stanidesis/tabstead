@@ -304,14 +304,20 @@ export const REMEMBRANCE_SECONDS = 60;
 // midnight. Where the sun doesn't rise or set that day, from six to nine.
 // place: { lat, lon }.
 export function flagHours(year, timeZone, place = placeFor(timeZone)) {
-  const midnight = instant(timeZone, year, 5, nthWeekday(year, 5, 1, -1), 0, 0, 0);
+  const { up, down } = sunUpDown([year, 5, nthWeekday(year, 5, 1, -1)], timeZone, place, 16);
+  return { up: up ?? 6 * 3600, down: down ?? 21 * 3600 };
+}
+// Sunrise and sunset, in seconds since midnight; null where there is none that
+// day. evening: the hour from which to look for sunset.
+function sunUpDown([year, month, day], timeZone, place, evening) {
+  const midnight = instant(timeZone, year, month, day, 0, 0, 0);
   const high = (seconds) => sunAt(new Date(midnight + seconds * 1000), place.lat, place.lon).altitude > -0.8;
   const first = (from, to, is) => {
     if (is(from)) return null;
     for (let t = from; t <= to; t += 60) if (is(t)) return t;
     return null;
   };
-  return { up: first(2 * 3600, 11 * 3600, high) ?? 6 * 3600, down: first(16 * 3600, 86_340, (t) => !high(t)) ?? 21 * 3600 };
+  return { up: first(2 * 3600, 11 * 3600, high), down: first(evening * 3600, 86_340, (t) => !high(t)) };
 }
 // When it moves, and between which heights (0 the foot of the pole, 1 the
 // top): briskly to the top first and down to half in the morning, slowly up at
@@ -324,13 +330,42 @@ export const flagMoves = ({ up, down }) => [
 ];
 // Where it is at `seconds`: { height }, or while it moves { from, to, since,
 // lasts } as well; null when it is not out.
-export function flagAt(seconds, hours) {
-  const last = flagMoves(hours).findLast(([at]) => seconds >= at);
+export function flagAt(seconds, hours, moves = flagMoves(hours)) {
+  const last = moves.findLast(([at]) => seconds >= at);
   if (!last) return null;
   const [at, lasts, from, to] = last;
   const since = seconds - at;
   if (since < lasts) return { height: from + ((to - from) * since) / lasts, from, to, since, lasts };
   return to ? { height: to } : null;
+}
+
+// Veterans Day: all of November 11th. `seconds` since midnight.
+export function veteransDay(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 11 || t.day !== 11) return null;
+  return { year: t.year, month: 11, day: 11, hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+export const ELEVEN_AT = 11 * 3600; // the eleventh hour of the eleventh day of the eleventh month
+// The flag is at the top from sunrise to sunset, as on any holiday; from eight
+// to five where the sun doesn't do both that day.
+export function veteransHours(year, timeZone, place = placeFor(timeZone)) {
+  const { up, down } = sunUpDown([year, 11, 11], timeZone, place, 12.5);
+  return up === null || down === null ? { up: 8 * 3600, down: 17 * 3600 } : { up, down };
+}
+export const RETREAT_SECONDS = 20; // it takes to come down
+export const veteransMoves = ({ up, down }) => [
+  [up, 8, 0, 1],
+  [down, RETREAT_SECONDS, 1, 0],
+];
+// The campfire: lit once it is getting dark (the sun 4° down, between four and
+// ten), until ten o'clock, or an hour and a quarter if that is later.
+// { at, over }, in seconds since midnight.
+export function campfire(year, timeZone, place = placeFor(timeZone)) {
+  const noon = instant(timeZone, year, 11, 11, 12, 0, 0);
+  let at = 16 * 3600;
+  while (at < 22 * 3600 && sunAt(new Date(noon + (at - 12 * 3600) * 1000), place.lat, place.lon).altitude > -4) at += 60;
+  return { at, over: Math.max(22 * 3600, at + 75 * 60) };
 }
 
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
@@ -652,6 +687,26 @@ export const HOLIDAYS = [
         name: "10:31",
         about: "Just before 10:31 pm: the pumpkins go out one by one, and the rancher comes out with a lantern to see about it.",
         at: () => hms(SCARE_AT - 10),
+      },
+    ],
+  },
+  {
+    id: "veterans-day",
+    name: "Veterans Day",
+    about: "The rancher served, and wears his old uniform for the day. The animals have caps like his, more or less, and the big flag is up from sunrise to sunset. Click the mailbox by the barn and one of them posts him a thank-you letter; click the pile to read them. Double-click the barn and he marches them across the hill.",
+    date: () => [11, 11],
+    moments: [
+      {
+        key: "eleven",
+        name: "11:00",
+        about: "Just before the eleventh hour of the eleventh day of the eleventh month: the animals line up, and the rancher, who only came out to do his chores, finds that he has an inspection to do. Then something flies over.",
+        at: () => hms(ELEVEN_AT - 22),
+      },
+      {
+        key: "campfire",
+        name: "the campfire",
+        about: "Just before dark: the rancher lights a fire, an old friend from his unit drives over in his pickup, and the two of them tell stories until every last animal has nodded off.",
+        at: (year, timeZone, place) => hms(campfire(year, timeZone, place).at - 14),
       },
     ],
   },

@@ -111,8 +111,9 @@ const lot = (season) => {
   return Math.random() < ({ spring: 0.42, autumn: 0.42 }[season] ?? 0.1) ? "geese" : "songbirds";
 };
 
-// Sends some across `layer`, and returns them; they are gone once over.
-export function flyBy({ layer, light, season, way = lot(season), count, fromLeft, seconds }) {
+// Sends some across `layer`, y down the page or wherever, and returns them;
+// they are gone once over.
+export function flyBy({ layer, light, season, way = lot(season), count, fromLeft, seconds, y = innerHeight * between(0.09, 0.36) }) {
   fromLeft ??= way === "geese" && season === "autumn" ? true : way === "geese" && season === "spring" ? false : Math.random() < 0.5;
   const w = WAYS[way];
   const u = Math.max(0.7, Math.min(1.35, innerHeight / 800));
@@ -142,7 +143,6 @@ export function flyBy({ layer, light, season, way = lot(season), count, fromLeft
     flock.append(bird);
   }
   layer.append(flock);
-  const y = innerHeight * between(0.09, 0.36);
   const over = 60 * size;
   const [from, to] = fromLeft ? [-over, innerWidth + back + over] : [innerWidth + over, -back - over];
   const drift = between(-0.5, 0.5) * innerHeight * w.drift;

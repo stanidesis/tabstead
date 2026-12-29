@@ -35,6 +35,9 @@
 // by step by somebody else (steer()), and the rancher sent somewhere and told
 // what to do there (send(), tell()).
 //
+// On Veterans Day the rancher is in uniform (uniform.js), and they salute,
+// march behind him and carry him letters, all by the same means.
+//
 // On Mother's Day they are lined up for a portrait, which the rancher takes
 // (startPortrait(), snap()), and his own mother comes for him (freeze()).
 //
@@ -51,6 +54,7 @@
 
 import { bedsheet, costume, crate, lanternHeld, pail } from "./costumes.js";
 import { edge, LINE, shaded } from "./shade.js";
+import { bucketHeld, coat, peakedCap, salutes, sideCap, sleeve, trouser, tucked } from "./uniform.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const INK = "#1c0e24";
@@ -394,7 +398,7 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
   const wool = bare ? { hat: "", scarf: "" } : woollens(kind, skin, hy);
   const dress = bare
     ? crown?.length ? flowerCrown(hy, crown) : ""
-    : `${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}${luckyWear(kind, skin, hy)}${rancherDisguise(kind, skin, hy)}${easterWear(kind, skin, hy)}${flowerCrown(hy)}${julyWear(kind, skin, hy)}${sailorCap(kind, skin, hy, s.legs)}${kind === "bull" ? dadFace(hy, !light(s.head)) : necktie(kind, skin, hy)}`;
+    : `${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}${luckyWear(kind, skin, hy)}${rancherDisguise(kind, skin, hy)}${easterWear(kind, skin, hy)}${flowerCrown(hy)}${julyWear(kind, skin, hy)}${sailorCap(kind, skin, hy, s.legs)}${sideCap(kind, hy, foreleg(hy, s.legs))}${kind === "bull" ? dadFace(hy, !light(s.head)) : necktie(kind, skin, hy)}`;
   const eye = (x) =>
     `<g class="eye"><circle cx="${x}" cy="${hy - 1.5}" r="2.6" ${part("#fff", 0.5)}/><circle class="pupil" cx="${x}" cy="${hy - 1.5}" r="1.5" fill="${INK}"/></g>`;
 
@@ -454,10 +458,14 @@ function sailorShirt(kind, by) {
 function sailorCap(kind, skin, hy, legs) {
   const n = skinHash(kind, skin);
   const y = hy - 8;
-  const salute = `M46.5 ${hy + 17} L64.5 ${hy + 8} L59.5 ${y + 3.6}`; // a foreleg, up to the cap
   return `<g class="sailor"><g class="cap" transform="rotate(${((n >>> 9) % 2 ? 1 : -1) * (5 + ((n >>> 13) % 9))} 50 ${y})"><path d="M42.8 ${y - 2} q-0.6 -7.6 7.2 -7.6 q7.8 0 7.2 7.6 z" ${part("#fffdf8")}/><path d="M41 ${y + 0.6} l0.5 -5.2 q8.5 2.6 17 0 l0.5 5.2 q-9 2.8 -18 0 z" ${part("#fffdf8")}/><path d="M42.2 ${y - 1.8} q7.8 2.2 15.6 0" fill="none" stroke="#2f5fa8" stroke-width="1.5"/></g>
     <g class="telescope" transform="translate(54 ${hy - 1.5}) rotate(-9)"><rect x="0" y="-1.9" width="7" height="3.8" rx="1" ${part("#8a5433", 0.6)}/><rect x="6.6" y="-2.4" width="7" height="4.8" rx="1" ${part("#e3b341", 0.6)}/><rect x="13" y="-3" width="8" height="6" rx="1.2" ${part("#8a5433", 0.6)}/><path d="M21 -3.2 v6.4" stroke="#e3b341" stroke-width="1.6"/></g>
-    <g class="salute" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${salute}" stroke="${edge(legs)}" stroke-width="6.9"/><path d="${salute}" stroke="${legs}" stroke-width="5.7"/></g></g>`;
+    ${foreleg(hy, legs)}</g>`;
+}
+// A foreleg, up to the cap.
+function foreleg(hy, legs) {
+  const salute = `M46.5 ${hy + 17} L64.5 ${hy + 8} L59.5 ${hy - 4.4}`;
+  return `<g class="salute" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${salute}" stroke="${edge(legs)}" stroke-width="6.9"/><path d="${salute}" stroke="${legs}" stroke-width="5.7"/></g>`;
 }
 
 // Father's Day: what one carries or eats: corn, and for a bull his toolbox.
@@ -488,23 +496,25 @@ function standing({ s, far, leg, tail, head, mark, saddle }) {
 
 // The rancher, on a 48×64 frame, facing right, boots on y=62.
 const PINK = "#ff9ebf"; // his rabbit suit
-export function drawRancher() {
+// swap: { colour: another }, for somebody else of the same cut.
+export function drawRancher({ swap = {} } = {}) {
   const leg = (x, cls, fill) =>
-    `<g class="leg ${cls}"><rect x="${x}" y="43" width="6.5" height="19" rx="3.2" ${part(fill)}/><path d="M${x} 57.5 h6.5 v1.3 a3.2 3.2 0 0 1 -6.5 0 z" ${part("#5b3216")}/><g class="sneaker"><rect x="${x - 0.2}" y="52.6" width="6.9" height="5" ${part("#fffdf8", 0.5)}/><path d="M${x - 1} 57 h7.6 q4.4 0.8 4.6 3 v2 h-12.6 q-0.8 -3.4 0.4 -5 z" ${part("#ffffff", 0.6)}/><path d="M${x - 1.2} 61.2 h12.6" stroke="#c9c3d4" stroke-width="1.4"/></g><g class="suit"><rect x="${x - 0.8}" y="42" width="8.1" height="17" rx="4" ${part(PINK)}/><ellipse cx="${x + 5}" cy="59.4" rx="7.4" ry="3.6" ${part("#ffd9e6")}/></g></g>`;
+    `<g class="leg ${cls}"><rect x="${x}" y="43" width="6.5" height="19" rx="3.2" ${part(fill)}/><path d="M${x} 57.5 h6.5 v1.3 a3.2 3.2 0 0 1 -6.5 0 z" ${part("#5b3216")}/><g class="sneaker"><rect x="${x - 0.2}" y="52.6" width="6.9" height="5" ${part("#fffdf8", 0.5)}/><path d="M${x - 1} 57 h7.6 q4.4 0.8 4.6 3 v2 h-12.6 q-0.8 -3.4 0.4 -5 z" ${part("#ffffff", 0.6)}/><path d="M${x - 1.2} 61.2 h12.6" stroke="#c9c3d4" stroke-width="1.4"/></g><g class="suit"><rect x="${x - 0.8}" y="42" width="8.1" height="17" rx="4" ${part(PINK)}/><ellipse cx="${x + 5}" cy="59.4" rx="7.4" ry="3.6" ${part("#ffd9e6")}/></g>${trouser(x)}</g>`;
   const paw = (x, y) => `<g class="suit"><rect x="${x - 0.7}" y="${y}" width="6.9" height="${y < 20 ? 18 : 15}" rx="3.4" ${part(PINK)}/><circle cx="${x + 2.7}" cy="${y < 20 ? 11 : 42}" r="3.6" ${part("#ffd9e6")}/></g>`;
-  return shaded(`<svg xmlns="${NS}" viewBox="0 0 48 64" width="48" height="64" aria-hidden="true">
+  const drawn = `<svg xmlns="${NS}" viewBox="0 0 48 64" width="48" height="64" aria-hidden="true">
     <g class="barrel"><path d="M10 44 q-3.4 9 0 18.6 q14 3 28 0 q3.4 -9.6 0 -18.6 z" ${part("#a9713a")}/><path d="M8.9 48.6 q15 3 30.2 0 M8.9 57.6 q15 3 30.2 0" fill="none" stroke="#5a5266" stroke-width="2"/><path d="M18 46 v17.4 M24 46.4 v17.6 M30 46 v17.4" stroke="#7d4e24" stroke-width="0.8" opacity="0.6"/><ellipse cx="24" cy="44" rx="14" ry="2.8" ${part("#c98f52")}/></g>
     <g class="whole">
       <g class="captain"><path d="M15 26 Q5 40 5.6 57 Q12 60.4 19 57.4 L31 57.4 Q36 59 39 56.6 Q38.6 40 33 26 Z" ${part("#a3202c")}/></g>
       ${leg(15.5, "l2", "#34507c")}${leg(25, "l1", "#3f5c8a")}
-      <g class="arm back"><rect x="11" y="27" width="5.5" height="15" rx="2.7" ${part("#b83a24")}/><circle cx="13.7" cy="42" r="2.7" ${part("#f2c79b")}/>${paw(11, 27)}</g>
+      <g class="arm back"><rect x="11" y="27" width="5.5" height="15" rx="2.7" ${part("#b83a24")}/>${bucketHeld}<circle cx="13.7" cy="42" r="2.7" ${part("#f2c79b")}/>${paw(11, 27)}${sleeve(11, 27, 15)}</g>
       <circle class="suit" cx="11.5" cy="45" r="4.6" ${part("#fff6fa")}/>
       <rect x="13" y="25" width="22" height="23" rx="7.5" ${part("#d8432a")}/>
       <path d="M17.5 31 h13 v17 h-13 z" ${part("#3f5c8a")}/><path d="M18.5 31 l-2 -5.5 M29.5 31 l2 -5.5" fill="none" stroke="#3f5c8a" stroke-width="2.6" stroke-linecap="round"/>
       <circle cx="19.6" cy="33" r="1" fill="#ffb23e"/><circle cx="28.4" cy="33" r="1" fill="#ffb23e"/>
       <g class="captain"><path d="M12.6 32 q0.6 -7.6 11.4 -7.6 q10.8 0 11.4 7.6 l1.6 18 q-13 3.4 -26 0 z" ${part("#26356e")}/><path d="M24 25 V51" stroke="#e3b341" stroke-width="1.5"/><path d="M12.4 41.6 q11.6 3 23.2 0 v3.4 q-11.6 3 -23.2 0 z" fill="#5b3216"/><rect x="21.4" y="42" width="5.2" height="4.4" rx="0.8" fill="#e3b341"/><path d="M17.6 26.4 q6.4 5 12.8 0 q-1 -3.4 -6.4 -3.4 q-5.4 0 -6.4 3.4 z" ${part("#fffdf8", 0.6)}/></g>
+      ${coat}
       <g class="suit"><path d="M12 33 q0 -9 12 -9 q12 0 12 9 v9 q0 8 -12 8 q-12 0 -12 -8 z" ${part(PINK)}/><ellipse cx="25" cy="38" rx="7.4" ry="9" ${part("#fff0f5", 0.5)}/></g>
-      <g class="arm front"><rect x="30.5" y="11" width="5.5" height="18" rx="2.7" ${part("#d8432a")}/><g class="taper"><path d="M33.2 12 V-9" stroke="#8a5433" stroke-width="1.7" stroke-linecap="round"/><circle class="ember" cx="33.2" cy="-10" r="4.6" fill="#ffb23e" opacity="0.45"/><circle cx="33.2" cy="-10" r="2" fill="#fff4c2"/></g><circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/>${paw(30.5, 11)}</g>
+      <g class="arm front"><rect x="30.5" y="11" width="5.5" height="18" rx="2.7" ${part("#d8432a")}/><g class="taper"><path d="M33.2 12 V-9" stroke="#8a5433" stroke-width="1.7" stroke-linecap="round"/><circle class="ember" cx="33.2" cy="-10" r="4.6" fill="#ffb23e" opacity="0.45"/><circle cx="33.2" cy="-10" r="2" fill="#fff4c2"/></g><circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/>${paw(30.5, 11)}${sleeve(30.5, 11, 18)}</g>
       <g class="flag"><path d="M33.2 14 V-22" stroke="#8a5433" stroke-width="1.8" stroke-linecap="round"/><g class="flying"><rect x="34" y="-22" width="24" height="16" fill="#fffaf0" stroke="#4a2238" stroke-width="0.6"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${34 + (i % 3) * 8 + (Math.floor(i / 3) % 2) * 4}" y="${-22 + Math.floor(i / 3) * 4}" width="4" height="4" fill="#3a2430"/>`).join("")}</g></g>
       <g class="pole">
         <path d="M33.2 13 V-34 M33.2 -33 h12" stroke="#8a5433" stroke-width="1.8" stroke-linecap="round" fill="none"/>
@@ -560,7 +570,7 @@ export function drawRancher() {
         <circle cx="47" cy="20.5" r="2.6" ${part("#f2c79b", 0.6)}/>
       </g>
       <g class="poppy-held"><path d="M46.6 28 Q48 18 52.4 11" fill="none" stroke="#3f7a33" stroke-width="1.5" stroke-linecap="round"/><g transform="translate(52.8 9.6)">${POPPY}</g><circle cx="47" cy="20.5" r="2.6" ${part("#f2c79b", 0.6)}/></g>
-      <g class="folded-flag"><path d="M14 41.5 L34.5 41.5 L24.2 28.5 z" ${part("#2b3f7e", 0.5)}/><g fill="#fffaf0"><circle cx="24.2" cy="33" r="0.9"/><circle cx="21" cy="37.2" r="0.9"/><circle cx="27.4" cy="37.2" r="0.9"/><circle cx="24.2" cy="38.8" r="0.9"/></g><path d="M13.2 30 Q12.6 41.5 22 41" fill="none" stroke="#c23a24" stroke-width="5.2" stroke-linecap="round"/><circle cx="23.6" cy="41" r="2.7" ${part("#f2c79b", 0.6)}/></g>
+      <g class="folded-flag"><path d="M14 41.5 L34.5 41.5 L24.2 28.5 z" ${part("#2b3f7e", 0.5)}/><g fill="#fffaf0"><circle cx="24.2" cy="33" r="0.9"/><circle cx="21" cy="37.2" r="0.9"/><circle cx="27.4" cy="37.2" r="0.9"/><circle cx="24.2" cy="38.8" r="0.9"/></g><path d="M13.2 30 Q12.6 41.5 22 41" fill="none" stroke="#c23a24" stroke-width="5.2" stroke-linecap="round"/>${tucked}<circle cx="23.6" cy="41" r="2.7" ${part("#f2c79b", 0.6)}/></g>
       ${lanternHeld}${crate}
       <g class="hat-at-heart">
         <g transform="translate(29 34) rotate(14)"><ellipse rx="8.6" ry="10" ${part("#b97b40")}/><ellipse cx="0.4" cy="-0.4" rx="5.7" ry="6.8" fill="#6b2647"/><ellipse cx="0.7" cy="-0.8" rx="4.9" ry="5.9" ${part("#d19455")}/><path d="M0.6 -4.6 q1.4 3.6 0 7.4" fill="none" stroke="#a9713a" stroke-width="1.1" stroke-linecap="round"/></g>
@@ -586,6 +596,7 @@ export function drawRancher() {
           <path d="M16 10 q-0.5 -10.5 9 -10.5 q9.5 0 9 10.5 z" ${part("#d19455")}/>
           <path d="M16.2 7.6 q8.8 2.6 17.6 0" fill="none" stroke="#6b2647" stroke-width="2.2"/>
         </g>
+        ${peakedCap}
         <g class="tophat">
           <ellipse cx="25" cy="9.6" rx="12" ry="2.8" ${part("#2e2433")}/>
           <path d="M17.6 9.4 l0.8 -17.4 q6.6 -2 13.2 0 l0.8 17.4 q-7.4 2.2 -14.8 0 z" ${part("#2e2433")}/>
@@ -606,10 +617,12 @@ export function drawRancher() {
           <g class="blown"><path d="M32.5 22.4 h13" stroke="#ffd35a" stroke-width="2.6" stroke-linecap="round"/><path d="M36 22.4 h2.2 M41 22.4 h2.2" stroke="#e2522f" stroke-width="2.6"/><path d="M45.5 22.4 l3 -2.6 M45.5 22.4 h3.6 M45.5 22.4 l3 2.6" stroke="#e2522f" stroke-width="1" stroke-linecap="round"/></g>
           <path d="M29.5 22.4 l3.6 -1.5 v3 z" ${part("#4f9a3d", 0.5)}/>
         </g>
+        ${salutes}
       </g>
       ${bedsheet}
     </g>
-  </svg>`);
+  </svg>`;
+  return shaded(Object.entries(swap).reduce((svg, [from, to]) => svg.replaceAll(from, to), drawn));
 }
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -618,7 +631,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // States in which an animal is up on its hind legs.
 const UPRIGHT = ["folded", "nodding", "tongs", "singed", "serve", "hammer", "slap"];
-const AT_WORK = [...UPRIGHT, "posted", "munch", "aim", "spit", "stamp", "spy", "aye", "cower"]; // … and all in which it is where its job is
+const AT_WORK = [...UPRIGHT, "posted", "munch", "aim", "spit", "stamp", "spy", "aye", "cower", "salute", "march", "posting"]; // … and all in which it is where its job is
 
 const GRAVITY = 1500; // px/s²
 const MAX_ANIMALS = 40; // the page stays smooth, and there is room to walk
@@ -1681,11 +1694,11 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   // From now on by(a, dt) moves it, each frame: its x and y, and with put() what
   // it looks as if it is doing; `aloft` while it is over the page's boxes. Until
   // release(), or it is picked up or taken off the farm: lost(a).
-  function steer(a, by, lost) {
+  function steer(a, by, lost, z) {
     if (still || !animals.includes(a) || (!a.job && !AT_EASE.includes(a.state))) return false;
     if (a.slot) a.slot.who = null;
     a.slot = null;
-    a.job = { steer: by, lost };
+    a.job = { steer: by, lost, z };
     a.aloft = !!a.perch;
     a.perch = null;
     a.onGround = true;
@@ -2339,12 +2352,20 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   // the nearest field, and does there as he is told: tell(state, words, face)
   // (any state newtab.css has a look for), sendTo(x) somewhere else, sendIn()
   // back to the barn, `hurry` times as fast as he usually trudges. look: classes
-  // for what he has on or with him. begun(): he is there.
-  function send(door, { at, seconds, look = "", begun }) {
+  // for what he has on or with him. begun(): he is there. plane: another field
+  // than the nearest. now: he is there already.
+  function send(door, { at, seconds, look = "", begun, plane = FRONT, now = false }) {
     if (!comeOut(door, "told", "", at)) return false;
+    rancher.toPlane = plane;
     if (look) rancher.el.classList.add(...look.split(" "));
     rancher.seconds = seconds;
     rancher.begun = begun;
+    if (now) {
+      Object.assign(rancher, { x: clamp(at, 30, innerWidth - 30), plane, depth: planes[plane].scale, scale: RANCHER.scale * planes[plane].scale });
+      rancher.y = planes[plane].y(rancher.x);
+      rancherState("told", 90);
+      queueMicrotask(() => begun?.());
+    }
     return true;
   }
   const told = () => rancher?.act === "told" && !["out", "cross", "back", "home"].includes(rancher.state);
@@ -2364,7 +2385,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   function sendIn(hurry = 1) {
     if (rancher?.act !== "told") return;
     Object.assign(rancher, { over: true, hurry });
-    if (told()) cross(0, "back");
+    if (told()) rancher.plane === 0 ? rancherState("back") : cross(0, "back");
   }
 
   // One of a kind drops in, if there is room.
@@ -2433,7 +2454,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
       } else if (r.clock >= r.until && ["show", "sail", "told"].includes(r.act)) {
         r.walkTo = clamp(r.spot, 30, innerWidth - 30);
         r.then = r.act;
-        cross(FRONT, "stroll");
+        (r.toPlane ?? FRONT) === r.plane ? rancherState("stroll") : cross(r.toPlane ?? FRONT, "stroll");
       } else if (r.clock >= r.until && r.act === "fools") {
         disperse();
         stare();
@@ -2475,7 +2496,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         r.x = r.walkTo;
         r.pace = null;
         if (r.then === "told") {
-          if (r.over) return cross(0, "back");
+          if (r.over) return r.plane === 0 ? rancherState("back") : cross(0, "back");
           rancherState("told", 90); // if nobody tells him anything, he goes back in
           r.begun?.();
         } else if (r.then === "gulp") {
@@ -2867,7 +2888,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
         a.scale = scale;
         a.el.style.setProperty("--scale", scale.toFixed(3));
       }
-      const z = a.perch || a.aloft || a.state === "held" ? TOP : zOf(a.plane) + (a.job && a.state !== "cower" ? 1 : 0); // nearer ones in front; at work, in front of what stands there, unless it hides behind that
+      const z = a.perch || a.aloft || a.state === "held" ? TOP : zOf(a.plane) + (a.job && a.state !== "cower" ? a.job.z ?? 1 : 0); // nearer ones in front; at work, in front of what stands there, unless it hides behind that
       if (a.z !== z) a.el.style.zIndex = a.z = z;
       if (!still) step(a, dt, list);
       else if (!a.perch) a.y = gy(a);

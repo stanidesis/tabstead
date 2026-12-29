@@ -598,6 +598,33 @@ await farm("at=2027-10-31T22:30:52", 0);
 await haunted(() => farm.rancher?.bubble.textContent === "where's my scarecrow?", () => !!document.querySelector(".strawman.bowing"));
 gif("halloween", boo, 760);
 
+// Veterans Day: the inspection, the medal and the caps in the air; and the two of
+// them by the fire. From one thing somebody says to the next.
+const served = [];
+const heard = (what) => [...document.querySelectorAll("#animals .says")].some((el) => el.textContent === what);
+const parade = async (from, to, more = 0) => {
+  await page.waitForFunction(heard, from, { timeout: 90_000, polling: 50 });
+  let ends = Infinity;
+  for (let i = 0; i < 300 && Date.now() < ends; i++) {
+    const file = path.join(dir, `veterans-${served.length}.png`);
+    const at = Date.now();
+    await page.screenshot({ path: file, scale: "css" });
+    await sleep(Math.max(0, 160 - (Date.now() - at)));
+    served.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+    if (ends === Infinity && (await page.evaluate(heard, to))) ends = Date.now() + more;
+  }
+};
+await farm("at=2027-11-11T10:59:38", 0);
+await parade("morning, every—", "well, I'll be.", 1500);
+await parade("it's a medal.", "it's a medal.", 2600);
+await parade("thank you.", "at ease.", 3200);
+await farm("at=2027-11-11T17:38", 0); // it is lit at 17:37 there
+await page.waitForFunction(() => veterans.duty?.who.filter((a) => a.state === "posted").length > 2, null, { timeout: 40_000 });
+await page.evaluate(() => (farm.rancher.bubble.textContent = ""));
+await page.waitForFunction(() => farm.rancher.bubble.textContent, null, { timeout: 40_000, polling: 50 });
+await parade(await page.evaluate(() => farm.rancher.bubble.textContent), await page.evaluate(() => farm.rancher.bubble.textContent), 8000);
+gif("veterans", served, 760);
+
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {
   await farm("at=2026-06-22T10:30");

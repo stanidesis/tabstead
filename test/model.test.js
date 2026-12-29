@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, seasonAt, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { columbusDay, cookoutAt, dusk, easter, easterDay, EGG_PLACES, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, halloween, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, SCARE_AT, swappedSounds, treatsAt, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt, VOYAGE_AT } from "../extension/lib/holidays.js";
+import { campfire, columbusDay, cookoutAt, dusk, easter, easterDay, EGG_PLACES, ELEVEN_AT, RETREAT_SECONDS, veteransDay, veteransHours, veteransMoves, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, halloween, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, SCARE_AT, swappedSounds, treatsAt, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt, VOYAGE_AT } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -706,6 +706,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "memorial-day", "memorial-day@noon", "memorial-day@remembrance", "fathers-day", "fathers-day@cookout",
     "independence-day", "independence-day@fireworks", "independence-day@finale",
     "columbus-day", "columbus-day@voyage", "halloween", "halloween@treats", "halloween@scare",
+    "veterans-day", "veterans-day@eleven", "veterans-day@campfire",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -1036,6 +1037,42 @@ test("Halloween: pumpkins from October 24th, the day itself, out at dusk and a s
   assert.equal(jump("halloween", "holiday").part, "day");
   assert.ok(Math.abs(jump("halloween@treats").seconds - (treatsAt(jump("halloween", "holiday").year, tz) - 14)) < 1.01);
   assert.ok(Math.abs(jump("halloween@scare").seconds - (SCARE_AT - 10)) < 1.01);
+});
+
+test("Veterans Day: all of November 11th, the flag from sunrise to sunset, eleven o'clock and a campfire", () => {
+  const tz = "America/New_York";
+  const at = (iso, zone = tz) => veteransDay(new Date(iso), zone);
+  assert.equal(at("2027-11-10T23:59:59-05:00"), null);
+  assert.deepEqual(at("2027-11-11T00:00:00-05:00"), { year: 2027, month: 11, day: 11, hour: 0, seconds: 0 });
+  assert.equal(at("2027-11-11T11:00:05-05:00").seconds, ELEVEN_AT + 5);
+  assert.equal(at("2027-11-12T00:00:00-05:00"), null);
+  assert.equal(at("2027-11-10T20:00:00Z", "Asia/Tokyo").day, 11, "by the page's own clock");
+  assert.equal(veteransDay(null, tz), null, "holidays off");
+
+  // The flag: up at sunrise, down at sunset, and never halfway in between.
+  const hours = veteransHours(2027, tz);
+  assert.ok(Math.abs(hours.up - (6 * 3600 + 39 * 60)) < 6 * 60 && Math.abs(hours.down - (16 * 3600 + 42 * 60)) < 6 * 60, JSON.stringify(hours));
+  const flag = (seconds) => flagAt(seconds, hours, veteransMoves(hours));
+  assert.equal(flag(hours.up - 1), null);
+  assert.ok(flag(hours.up + 1).lasts);
+  assert.equal(flag(12 * 3600).height, 1);
+  assert.equal(flag(hours.down + RETREAT_SECONDS + 1), null);
+  const pole = veteransHours(2027, tz, { lat: 78.2, lon: 15.6 }); // no sun there at all in November
+  assert.deepEqual(pole, { up: 8 * 3600, down: 17 * 3600 });
+
+  // The fire once it is getting dark, and at least an hour and a quarter of it.
+  for (const zone of [tz, "Europe/Paris", "Asia/Singapore", "Australia/Sydney", "America/Anchorage"]) {
+    const { down } = veteransHours(2027, zone);
+    const fire = campfire(2027, zone);
+    assert.ok(fire.at > down && fire.at < down + 3600, `${zone}: ${down}, ${fire.at}`);
+    assert.ok(fire.over >= 22 * 3600 && fire.over - fire.at >= 75 * 60, zone);
+  }
+
+  const june = new Date("2026-06-10T15:00:00Z");
+  const jump = (show, by = "page") => veteransDay(new Date(june.getTime() + holidayShift({ on: true, show }, june, tz)[by]), tz);
+  assert.equal(jump("veterans-day", "holiday").day, 11);
+  assert.ok(Math.abs(jump("veterans-day@eleven").seconds - (ELEVEN_AT - 22)) < 1.01);
+  assert.ok(Math.abs(jump("veterans-day@campfire").seconds - (campfire(jump("veterans-day", "holiday").year, tz).at - 14)) < 1.01);
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

@@ -59,7 +59,7 @@ decided. Each holiday gets its own design section before it is built.
 | Independence Day | Jul 4 | Bunting from Jul 1; the 4th, with fireworks once it is dark | Boaters and bandanas, ear defenders at night; seed spitting for a record; a declaration signed with hooves; the rancher's own fireworks, and the silo goes up with them |
 | Columbus Day | 2nd Monday of Oct | The day; the voyage at 10:12 am | The rancher as a brave captain, the animals as his crew; three ships on the pond, a map to fill in, constellations; an ocean crossing with a storm and a landing |
 | Halloween | Oct 31 | Pumpkins to carve from Oct 24; the 31st, with trick-or-treating at dusk and a scare at 10:31 pm | Costumes, glowing pumpkins, bats, a scarecrow that moves when you aren't looking, turnips and toilet paper, the rancher in a bedsheet |
-| Veterans Day | Nov 11 | The day | Quiet: the flag on the barn, no characters |
+| Veterans Day | Nov 11 | The day; the inspection at 11:00; the campfire at dusk | The rancher in his old uniform, the animals in caps; a surprise inspection and a medal, a flyover, thank-you letters, a march, the flag folded at sunset, an old friend by the fire |
 | Thanksgiving | 4th Thursday of Nov | Hay bales and pumpkins all week; the turkey on the day | A turkey the rancher can never catch |
 | Hanukkah | Table | Eight nights; a new candle is lit at sunset each evening | A menorah in the barn window |
 | Christmas Eve / Day | Dec 24–25 | Barn lights from Dec 1; the tree decorated from Dec 15; the sleigh on the night of the 24th | Santa hats, lights, a decorated tree, a sleigh across the sky |
@@ -68,7 +68,7 @@ New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
 second duck, a mountain, a rainbow, a flying saucer (cardboard), a rabbit,
 chicks and a hen, the animals' little ones, six ducklings, the rancher's
-mother, three ships and bats.
+mother, three ships, bats and an old friend of the rancher's.
 
 ## New Year's Eve / Day (built)
 
@@ -690,3 +690,48 @@ in `ui/animals.js`.
   flicker. Nobody goes out, no bats, and nobody jumps out at you.
 - **Hidden tabs** set nothing off. A page opened later that evening finds the
   barn papered, and after the scare the scarecrow with the hat.
+
+## Veterans Day (built)
+
+Code: `lib/holidays.js` (the day, `veteransHours()`, `ELEVEN_AT`, `campfire()`),
+`ui/veterans.js` (everything that happens), `ui/uniform.js` (the uniform, the
+caps and the salutes), and `employ()`, `steer()`, `send()` and `tell()` in
+`ui/animals.js`. The flagpole is Memorial Day's, half as big again.
+
+Memorial Day is for those who died, and quiet. This one thanks the living, so it
+is warm and a little silly. The jokes are on the animals, never on veterans. The
+uniform is of no branch in particular.
+
+- **Nov 11, all day.** The rancher wears his old dress uniform, which has got
+  tight in the middle, with a row of medals. The animals wear folded side caps,
+  each a little wrong.
+- **The flag** goes up at sunrise and stays at the top until sunset. Then he
+  lowers it and two of the animals help him fold it: laundry, a boat, and then a
+  flag. It never touches the ground.
+- **11:00**, the eleventh hour of the eleventh day of the eleventh month. The
+  animals line up. He comes out with a bucket to do his chores, and finds them
+  saluting, each in its own way. He walks the line and straightens a cap, and the
+  smallest has something for him: a medal made from a jar lid. He needs a second.
+  "At ease", and the caps go up in the air. He wears it until midnight.
+- **The flyover** right after: nine geese in perfect formation, and one late,
+  honking. No other birds cross the sky around then.
+- **Letters.** Click the mailbox and an animal trots over to post a thank-you
+  letter. One an hour comes by itself from eight in the morning. Click the pile
+  to read them, one after another (twelve in all, mostly by hoof). What you had
+  posted is kept per year, in this browser.
+- **Double-click the barn:** "Fall in!" He marches them across the hill, calling
+  a line for them to answer. At "about… FACE!" one keeps going. Not around
+  sunrise, eleven, sunset or the lighting of the fire. By the fire he stays where
+  he is.
+- **The campfire** once the sun is 4° down. He lights it, and an old friend from
+  his unit drives over in a pickup. They sit on hay bales and tell stories, in
+  another order each year, and the animals nod off one by one. When all are
+  asleep the two of them whisper. At ten: "same time next year?"
+- **Open / Find title bar:** the animals trail 🎖️.
+- **Settings:** "Veterans Day", "Veterans Day: 11:00" and "Veterans Day: the
+  campfire", each just before it begins.
+- **Rain:** they stay by the fire. "You call this rain?"
+- **Reduced motion.** Caps, the uniform (he stands by the flag, saluting), the
+  flag, the fire and the letters. No marching and no flyover.
+- **Hidden tabs** set nothing off. A page opened later finds the medal on him,
+  and in the evening the two of them already by the fire.

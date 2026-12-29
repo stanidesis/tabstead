@@ -3590,6 +3590,368 @@ footer button:hover {
   }
 }
 
+/* Veterans Day: the rancher's uniform and his friend's, folded caps, salutes,
+   the march, letters, the flag being folded, and the campfire */
+.rancher .uniform,
+.rancher .jar-medal,
+.rancher .bucket,
+.rancher .saluting,
+.animal .side-cap,
+.animal .neatly,
+.animal .lid-carried,
+.animal .envelope {
+  display: none;
+}
+.veterans-time .rancher .uniform,
+.veterans-time .side-cap,
+.decorated .rancher:not(.buddy) .jar-medal,
+.rancher.with-bucket .bucket,
+.squared .neatly,
+.animal.with-lid .lid-carried,
+.animal.with-letter .envelope,
+.animal[data-state="salute"]:is(.cow, .bull, .sheep, .goat) .salute {
+  display: inline;
+}
+.veterans-time .on-head,
+.veterans-time .on-neck,
+.veterans-time .woolhat,
+.veterans-time .rancher :is(.strawhat, .hat-at-heart),
+.squared .as-worn,
+.capless .side-cap {
+  display: none;
+}
+.veterans-time .rancher.bareheaded .hair {
+  display: none;
+}
+.veterans-time .rancher.bareheaded .arm.back {
+  display: inline;
+}
+.veterans-time .rancher .brow {
+  opacity: 0;
+}
+.veterans-time .rancher:is([data-state="salute"], .bareheaded[data-state="honour"]) .saluting {
+  display: inline; /* the flag too, instead of taking his hat off */
+}
+.veterans-time .rancher:is([data-state="salute"], .bareheaded[data-state="honour"]) .arm.front {
+  display: none;
+}
+.veterans-time .rancher[data-state="haul"] .arm.front {
+  animation: haul 1.1s ease-in-out infinite;
+}
+.veterans-time .rancher:is([data-state="honour"], [data-state="gaze"], [data-state="sit"], [data-state="moved"], [data-state="crouch"], [data-state="startled"]) .arm.front {
+  transform: rotate(168deg);
+}
+.rancher[data-state="straighten"] .arm.front {
+  animation: straighten 0.5s ease-in-out infinite alternate;
+}
+@keyframes straighten {
+  from { transform: rotate(52deg); }
+  to { transform: rotate(66deg); }
+}
+.rancher[data-state="startled"] .whole {
+  animation: frightened 0.95s ease-out;
+}
+.rancher[data-state="gaze"] .head {
+  transform-origin: 50% 100%;
+  transform: rotate(14deg);
+}
+.rancher[data-state="moved"] .head {
+  transform-origin: 50% 100%;
+  transform: rotate(17deg) translateY(1px);
+  transition: transform 0.9s;
+}
+.rancher[data-state="moved"] .whole {
+  animation: sniffle 2.6s ease-in-out infinite;
+}
+@keyframes sniffle {
+  0%, 60%, 76%, 92%, 100% { transform: none; }
+  68%, 84% { transform: translateY(-1.6px) scaleY(1.012); }
+}
+.rancher[data-state="moved"] .eye {
+  animation: none;
+  transform: scaleY(0.2);
+}
+.rancher[data-state="moved"] .sweat {
+  animation: teardrop 2.6s ease-in infinite;
+}
+@keyframes teardrop {
+  0%, 30% { opacity: 0; transform: translate(-7px, 2px); }
+  42% { opacity: 1; transform: translate(-7px, 3px); }
+  85% { opacity: 1; transform: translate(-7px, 11px); }
+  100% { opacity: 0; transform: translate(-7px, 13px); }
+}
+.rancher[data-state="crouch"] .whole {
+  transform: translateY(6px) rotate(9deg);
+}
+.rancher[data-state="crouch"] .leg {
+  transform: scaleY(0.68);
+}
+.rancher[data-state="crouch"] .arm.front {
+  animation: dealing 0.42s ease-in-out infinite;
+}
+/* on a bale, legs out in front */
+.rancher[data-state="sit"] .whole {
+  transform: translateY(-1.5px);
+}
+.rancher[data-state="sit"] .leg {
+  transform: rotate(-76deg);
+}
+.rancher[data-state="sit"] .l2 {
+  transform: rotate(-64deg);
+}
+.rancher.marching[data-state="stroll"] :is(.l1, .l2) {
+  animation: stride 0.64s ease-in-out infinite;
+}
+.rancher.marching[data-state="stroll"] .l2 {
+  animation-delay: -0.32s;
+}
+.rancher.marching[data-state="stroll"] .arm.back {
+  animation: stride 0.64s ease-in-out infinite;
+}
+.rancher.marching[data-state="stroll"] .arm.front {
+  transform: rotate(168deg);
+}
+@keyframes stride {
+  0%, 100% { transform: rotate(31deg); }
+  50% { transform: rotate(-31deg); }
+}
+
+/* each salutes in its own way */
+.animal[data-state="salute"]:is(.cow, .bull, .sheep, .goat) .leg.l1 + .leg.l2 {
+  opacity: 0; /* it is up at the cap */
+}
+.animal.horse[data-state="salute"] .whole {
+  transform: rotate(-5deg); /* the wrong leg */
+}
+.animal.horse[data-state="salute"] .leg.l2 {
+  transform: rotate(74deg);
+}
+.animal.horse[data-state="salute"] .leg.l1 + .leg.l2 {
+  transform: rotate(5deg);
+}
+.animal.dog[data-state="salute"] .ear + .ear {
+  transform-box: fill-box; /* an ear */
+  transform-origin: 10% 10%;
+  transform: rotate(-104deg);
+}
+.animal.dog[data-state="salute"] .tail {
+  animation: swish 0.22s ease-in-out infinite;
+}
+.animal.pig[data-state="salute"] .whole {
+  animation: keel-over 1.1s ease-in 0.5s both; /* too hard */
+}
+@keyframes keel-over {
+  0% { transform: none; }
+  30% { transform: rotate(-7deg); }
+  70% { transform: rotate(84deg) translate(-3px, -8px); }
+  82% { transform: rotate(77deg) translate(-3px, -8px); }
+  100% { transform: rotate(82deg) translate(-3px, -8px); }
+}
+.animal[data-state="march"] .l1 {
+  animation: stride 0.64s ease-in-out var(--steps, 0s) infinite;
+}
+.animal[data-state="march"] .l2 {
+  animation: stride 0.64s ease-in-out calc(var(--steps, 0s) - 0.32s) infinite;
+}
+.animal[data-state="march"] .whole {
+  animation: bob 0.32s ease-in-out var(--steps, 0s) infinite;
+}
+.animal[data-state="posting"] .head {
+  transform: rotate(-9deg) translateX(5px);
+}
+.flock .honk {
+  position: absolute;
+  left: -6px;
+  top: -46px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--aubergine);
+  font: 700 11px var(--font);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+#scene [data-mail] {
+  cursor: pointer;
+}
+.letter {
+  position: absolute;
+  z-index: 12;
+  width: 264px;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+}
+.letter .paper {
+  position: relative;
+  padding: 10px 12px 24px;
+  background: linear-gradient(#fffdf6 49.6%, #f1e8d6 49.9%, #fffaf0 50.6%);
+  border-radius: 3px;
+  box-shadow: 0 6px 22px rgb(28 14 36 / 0.45);
+  transform: rotate(-2deg);
+}
+.letter .paper.eaten {
+  clip-path: polygon(0 0, 62% 0, 65% 9%, 72% 8%, 73% 20%, 81% 21%, 80% 34%, 90% 36%, 88% 47%, 100% 50%, 100% 100%, 0 100%);
+}
+.letter svg {
+  display: block;
+  width: 100%;
+}
+.letter text {
+  font-family: "Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive;
+  font-weight: 700;
+}
+.letter .from {
+  position: absolute;
+  right: 14px;
+  bottom: 7px;
+  color: #8a6f5c;
+  font: italic 600 12px Georgia, serif;
+}
+.letter .count {
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  transform: translateX(-50%);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--aubergine);
+  font: 700 11px var(--font);
+}
+.letter.unfolding .paper {
+  animation: unfolding 0.32s ease-out;
+}
+@keyframes unfolding {
+  from { transform: rotate(3deg) scaleY(0.1); opacity: 0; }
+}
+
+.folding {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+/* Not display: none here: drawings share their shades by colour (shaded()), and
+   that would take them from everybody else wearing the same green. */
+.folding[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.folding svg {
+  position: absolute;
+  overflow: visible;
+}
+.folding .small {
+  transform: translate(-50%, -62%);
+  animation: squash 0.3s ease-out;
+}
+
+.camp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5; /* in front of those on the middle field, behind those on the nearest */
+  width: 260px;
+  height: 92px;
+  pointer-events: none;
+}
+.camp svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.camp .firelight {
+  position: absolute;
+  left: 50%;
+  top: 60px;
+  width: 640px;
+  height: 330px;
+  margin: -165px 0 0 -320px;
+  background: radial-gradient(closest-side, rgb(255 178 70 / 0.5), rgb(255 140 50 / 0.2) 45%, transparent);
+  opacity: 0;
+  transition: opacity 1.6s;
+}
+.camp[data-fire="lit"] .firelight {
+  opacity: 1;
+  animation: firelight 2.7s ease-in-out infinite;
+}
+.camp[data-fire="embers"] .firelight {
+  opacity: 0.3;
+}
+@keyframes firelight {
+  0%, 100% { opacity: 1; }
+  22% { opacity: 0.8; }
+  41% { opacity: 0.96; }
+  63% { opacity: 0.74; }
+}
+.flames path {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: flicker 0.74s ease-in-out infinite alternate;
+}
+.flames .f2 {
+  animation-duration: 0.56s;
+}
+.flames .f3 {
+  animation-duration: 0.43s;
+}
+@keyframes flicker {
+  0% { transform: scale(1, 0.92) skewX(-3deg); }
+  50% { transform: scale(0.94, 1.08) skewX(2deg); }
+  100% { transform: scale(1.04, 0.97) skewX(4deg); }
+}
+.flames .spark {
+  opacity: 0;
+  animation: spark 2.8s ease-out infinite;
+}
+@keyframes spark {
+  0% { opacity: 0; transform: none; }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(9px, -62px); }
+}
+.embers ellipse {
+  animation: firelight 3.4s ease-in-out infinite;
+}
+.pickup {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: 164px;
+  pointer-events: none;
+}
+.pickup svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.pickup.driving .wheel {
+  animation: wheel 0.5s linear infinite reverse;
+}
+.pickup.driving .chassis {
+  animation: bob 0.28s ease-in-out infinite;
+}
+@keyframes wheel {
+  to { transform: rotate(360deg); }
+}
+.rancher.buddy {
+  z-index: 6;
+}
+.rancher.buddy[hidden] {
+  display: block;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .camp *,
+  .letter .paper {
+    animation: none !important;
+  }
+}
+
 /* a firework lighting up the farm */
 .glow {
   position: absolute;

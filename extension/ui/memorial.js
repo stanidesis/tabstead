@@ -59,12 +59,12 @@ export function poppies({ field, w, top, deep, u, c, skip = () => false, picked,
 // ---- the flagpole ----------------------------------------------------------------
 
 export const POLE = 152; // its height, in its own units
-const FLAG = { w: 46, h: 24.2 };
+export const FLAG = { w: 46, h: 24.2 };
 // The top of the flag, `height` of the way up.
-const flagY = (height) => -(POLE - 3) + (1 - height) * 122;
+const flagY = (height, size = 1) => -(POLE - 3) + (1 - height) * (122 - (size - 1) * FLAG.h);
 
 // The flag, its hoist along x = 0, flying right. wind: 0 … 1.
-function flagCloth(c, wind, still) {
+export function flagCloth(c, wind, still) {
   const reach = 0.9 + wind * 1.9;
   const wave = (y, phase, to = 1) => Array.from({ length: 11 }, (_, i) => {
     const f = (i / 10) * to;
@@ -99,14 +99,15 @@ function laidPoppy(i, c) {
 const MOST_LAID = 40; // drawn; any more are under these
 
 // at: { x, y (its foot), k (its size), way (1: the flag flies to the right) }.
-// flag: see flagAt(). laid: how many poppies are at its foot.
-export function flagpole({ at, flag, laid, c, wind, still }) {
+// flag: see flagAt(). laid: how many poppies are at its foot. size: of the
+// flag, for a big one.
+export function flagpole({ at, flag, laid, c, wind, still, size = 1 }) {
   const moving = flag?.lasts && !still;
-  const move = !flag ? "" : moving ? `class="staff-flag moving" style="--from:${n(flagY(flag.from))}px; --to:${n(flagY(flag.to))}px; animation-duration:${flag.lasts}s; animation-delay:-${flag.since.toFixed(2)}s"` : `class="staff-flag" style="transform:translateY(${n(flagY(flag.height))}px)"`;
+  const move = !flag ? "" : moving ? `class="staff-flag moving" style="--from:${n(flagY(flag.from, size))}px; --to:${n(flagY(flag.to, size))}px; animation-duration:${flag.lasts}s; animation-delay:-${flag.since.toFixed(2)}s"` : `class="staff-flag" style="transform:translateY(${n(flagY(flag.height, size))}px)"`;
   const pile = Array.from({ length: Math.min(laid, MOST_LAID) }, (_, i) => laidPoppy(i, c)).sort((a, b) => a.y - b.y).map((p) => p.svg).join("");
   return `<g class="flagpole" transform="translate(${n(at.x)} ${n(at.y)}) scale(${at.k.toFixed(3)})">
       <path d="M${2.6 * at.way} -4 V${-(POLE - 3)}" stroke="${c("#efe6d2")}" stroke-width="0.7"/>
-      ${flag ? `<g ${move}><g transform="scale(${at.way} 1) translate(1.4 0)">${flagCloth(c, wind ?? 0.45, still)}</g></g>` : ""}
+      ${flag ? `<g ${move}><g transform="scale(${at.way * size} ${size}) translate(1.4 0)">${flagCloth(c, wind ?? 0.45, still)}</g></g>` : ""}
       <path d="M0 2 V${-POLE}" stroke="${c("#a8a3b3")}" stroke-width="3" stroke-linecap="round"/><path d="M-0.7 0 V${-POLE}" stroke="${c("#dedae6")}" stroke-width="0.9"/>
       <circle cy="${-POLE - 2.4}" r="3" fill="shade(${c("#ffcf4a", 0.3)})"/>
       <path d="M-9 4 q0 -6 9 -6 q9 0 9 6 z" fill="shade(${c("#b9b2c6")})"/>
