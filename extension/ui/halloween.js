@@ -317,6 +317,7 @@ export function startHalloween({ now, timeZone, layer, sky, farm, barn, grounds,
     me.later(7, () => {
       join();
       if (!me.who.length) return me.end();
+      houses.splice(0, houses.length, ...street()); // as it is now: the cards may have come, or moved, since
       const began = performance.now();
       const since = () => (performance.now() - began) / 1000;
       me.who.forEach((a, i) => f.steer(a, round(a, i, since), () => drop(a)));

@@ -1039,7 +1039,7 @@ function drawGrid(data) {
   if (saving && !data.workspaces.some((w) => w.id === saving && w.unsaved)) saving = null;
   // Not while you are typing a name; the cards catch up when you are done.
   if (saving && grid.querySelector("form")) return;
-  // The cards are made anew: what had the focus gets it back.
+  // What had the focus keeps it, wherever its card goes.
   const had = document.activeElement?.closest("#grid .cell") && { ws: document.activeElement.closest(".cell").dataset.ws, save: document.activeElement.matches(".save") };
   const list = data.workspaces
     .filter((w) => !w.archived)
@@ -1049,40 +1049,56 @@ function drawGrid(data) {
     grid.replaceChildren(h("div", { class: "empty-grid" }, "No workspaces yet. Open the TabStead side panel to make one."));
     return;
   }
-  grid.replaceChildren(
-    ...list.map((w) => {
-      const here = w.id === data.currentWorkspace;
-      const links = w.links.reduce((n, g) => n + g.items.length, 0);
-      if (w.id === saving) return saveForm(w, data.sections);
-      const info = [w.unsaved ? "Not saved" : null, w.open ? `${plural(w.tabCount, "tab")} open` : plural(w.tabCount, "tab"), links ? plural(links, "saved link") : null].filter(Boolean).join(" · ");
-      const card = h(
-        "button",
-        {
-          class: `card${w.open ? " open" : ""}${here ? " here" : ""}`,
-          dataset: { perch: "" },
-          title: here ? "This window" : w.open ? "Go to its window" : "Open here",
-          onclick: async (e) => {
-            await send("open", { wsId: w.id, windowId, newWindow: e.metaKey || e.ctrlKey || e.shiftKey });
-            leave();
-          },
+  const was = new Map([...grid.children].filter((el) => el.matches("div.cell")).map((el) => [el.dataset.ws, el]));
+  const cells = list.map((w) => {
+    const here = w.id === data.currentWorkspace;
+    const links = w.links.reduce((n, g) => n + g.items.length, 0);
+    if (w.id === saving) return saveForm(w, data.sections);
+    const info = [w.unsaved ? "Not saved" : null, w.open ? `${plural(w.tabCount, "tab")} open` : plural(w.tabCount, "tab"), links ? plural(links, "saved link") : null].filter(Boolean).join(" · ");
+    const card = h(
+      "button",
+      {
+        class: `card${w.open ? " open" : ""}${here ? " here" : ""}`,
+        dataset: { perch: "" },
+        title: here ? "This window" : w.open ? "Go to its window" : "Open here",
+        onclick: async (e) => {
+          await send("open", { wsId: w.id, windowId, newWindow: e.metaKey || e.ctrlKey || e.shiftKey });
+          leave();
         },
-        h("span", { class: "name" }, w.icon ? h("span", { class: "icon" }, w.icon) : null, h("span", { class: "ellipsis" }, w.name)),
-        h("span", { class: "info ellipsis" }, info),
-        // Shorter on an unsaved one, to leave room for its button.
-        h("span", { class: "where" }, w.unsaved ? (here ? "This window" : w.open ? "Another window" : "Closed") : here ? "Open in this window" : w.open ? "Open in another window" : w.section || "Closed")
-      );
-      return h(
-        "div",
-        { class: `cell${w.unsaved ? " unsaved" : ""}`, dataset: { ws: w.id } },
-        card,
-        w.unsaved ? h("button", { class: "save", title: "Name it and put it in a section", "aria-label": `Save ${w.name}`, onclick: () => editSave(w.id) }, "Save") : null
-      );
-    })
-  );
+      },
+      h("span", { class: "name" }, w.icon ? h("span", { class: "icon" }, w.icon) : null, h("span", { class: "ellipsis" }, w.name)),
+      h("span", { class: "info ellipsis" }, info),
+      // Shorter on an unsaved one, to leave room for its button.
+      h("span", { class: "where" }, w.unsaved ? (here ? "This window" : w.open ? "Another window" : "Closed") : here ? "Open in this window" : w.open ? "Open in another window" : w.section || "Closed")
+    );
+    const cell = h(
+      "div",
+      { class: `cell${w.unsaved ? " unsaved" : ""}`, dataset: { ws: w.id } },
+      card,
+      w.unsaved ? h("button", { class: "save", title: "Name it and put it in a section", "aria-label": `Save ${w.name}`, onclick: () => editSave(w.id) }, "Save") : null
+    );
+    return was.has(w.id) ? redone(was.get(w.id), cell) : cell;
+  });
+  if (cells.length !== grid.children.length || cells.some((el, i) => el !== grid.children[i])) grid.replaceChildren(...cells);
   if (had) {
     const cell = [...grid.children].find((el) => el.dataset.ws === had.ws);
     (cell?.querySelector(had.save ? ".save" : ".card") || cell?.querySelector(".card") || input).focus();
   }
+}
+
+// A workspace keeps its card for as long as it is there, and only what is on it
+// changes: there may be animals standing on it, or on their way to it.
+function redone(cell, anew) {
+  const [card, next] = [cell, anew].map((el) => el.querySelector(".card"));
+  cell.className = anew.className;
+  card.className = next.className;
+  card.title = next.title;
+  card.replaceChildren(...next.childNodes);
+  const [save, nextSave] = [cell, anew].map((el) => el.querySelector(".save"));
+  if (save && nextSave) save.setAttribute("aria-label", nextSave.getAttribute("aria-label"));
+  else if (save) save.remove();
+  else if (nextSave) cell.append(nextSave);
+  return cell;
 }
 
 // Turn a card into the form that saves its workspace, or (null) back again.

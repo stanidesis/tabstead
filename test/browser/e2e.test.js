@@ -314,7 +314,7 @@ async function veteransPage(context, errors) {
   const { page, go, click, rancher, done } = await julyPage(context, errors);
   const forget = () => page.evaluate(() => localStorage.removeItem("tabstead.veterans"));
   await forget();
-  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem("tabstead.veterans")));
+  const kept = (on = page) => on.evaluate(() => JSON.parse(localStorage.getItem("tabstead.veterans")));
   const called = () => page.evaluate(() => [...document.querySelectorAll(".calls .says")].map((el) => el.textContent));
   const said = () => page.evaluate(() => farm.animals.map((a) => a.el.querySelector(".says").textContent));
   return { page, go, click, rancher, kept, called, said, done: async () => (await forget(), done()) };
@@ -3364,6 +3364,38 @@ test("new tab page", async (t) => {
     await done();
   });
 
+  await t.test("Halloween at dusk: every workspace gets a visit, though things change in them meanwhile", async () => {
+    const { page, go, done } = await halloweenPage(b.context, errors);
+    const made = [];
+    for (const name of ["Barn", "Coop", "Dairy", "Mill"]) made.push(await b.call("createWorkspace", { name }));
+    await go("2027-10-31T18:11:44");
+    await until(async () => page.evaluate(() => document.querySelectorAll("#grid .card").length >= 4), "the cards");
+    // Where a light goes on: the workspace whose card is there, or the search box.
+    await page.evaluate(() => {
+      globalThis.visited = new Set();
+      new MutationObserver((all) => {
+        for (const el of all.flatMap((m) => [...m.addedNodes]).filter((el) => el.className === "porch")) {
+          const at = el.getBoundingClientRect();
+          const near = (el) => Math.hypot(el.getBoundingClientRect().x - at.x, el.getBoundingClientRect().y - at.y) < 3;
+          visited.add([...document.querySelectorAll("#grid .cell")].find((cell) => near(cell.querySelector(".card")))?.dataset.ws ?? (near(document.getElementById("bar")) ? "bar" : "?"));
+        }
+      }).observe(document.getElementById("animals"), { childList: true });
+      globalThis.firstCard = document.querySelector("#grid .card");
+    });
+    await until(async () => page.evaluate(() => halloween.out?.who.length >= 3), "them to get their pails", 15_000);
+    let n = 0;
+    await until(async () => {
+      await b.call("renameWorkspace", { wsId: made[n++ % made.length], name: `Barn ${n}` });
+      await page.waitForTimeout(500);
+      return page.evaluate(() => visited.has("bar"));
+    }, "the last house but one", 45_000);
+    assert.ok(n > 5 && (await page.evaluate(() => /Barn \d/.test(document.getElementById("grid").textContent))), "the cards show the new names");
+    assert.equal(await page.evaluate(() => firstCard.isConnected), true, "a workspace keeps its card");
+    assert.deepEqual(await page.evaluate(() => [...visited].sort()), await page.evaluate(() => ["bar", ...[...document.querySelectorAll("#grid .cell")].map((el) => el.dataset.ws)].sort()));
+    for (const wsId of made) await b.call("deleteWorkspace", { wsId });
+    await done();
+  });
+
   await t.test("Halloween at 10:31: the lights go out, and somebody taps the rancher on the shoulder", async () => {
     const { page, go, rancher, called, pumpkins, done } = await halloweenPage(b.context, errors);
     await go("2027-10-31T22:30:52");
@@ -3466,9 +3498,8 @@ test("new tab page", async (t) => {
     await still.emulateMedia({ reducedMotion: "reduce" });
     await go("2028-11-11T10:59:50", still, false);
     await until(async () => still.evaluate(() => !!document.querySelector(".rancher.posed")), "him saluting", 5000);
-    const before = await still.evaluate(() => veterans.state.letters);
     await click('#scene [data-mail="box"]', still);
-    assert.equal(await still.evaluate(() => veterans.state.letters), before + 1);
+    assert.deepEqual(await kept(still), { year: 2028, posted: 1, read: 0 }, "the first one that year");
     await still.waitForTimeout(3000);
     assert.deepEqual(await still.evaluate(() => [veterans.duty, veterans.call()]), [null, false]);
     await still.close();
@@ -3554,8 +3585,7 @@ test("new tab page", async (t) => {
     await until(async () => page.evaluate(() => farm.rancher?.state === "sit" && document.querySelector(".buddy").dataset.state === "sit" && veterans.duty.who.filter((a) => a.state === "posted").length >= 3), "everybody round the fire", 25_000);
     // Hiding him doesn't take the colour out of everybody else.
     assert.equal(await page.evaluate(() => { const el = document.querySelector(".rancher.buddy"); el.hidden = true; const { display, visibility } = getComputedStyle(el); el.hidden = false; return `${display} ${visibility}`; }), "block hidden");
-    assert.equal(await page.evaluate(() => veterans.call()), true, "he stays where he is");
-    assert.equal((await rancher()).says, "barn's fine. sit down.");
+    assert.deepEqual(await page.evaluate(() => [veterans.call(), farm.rancher.bubble.textContent]), [true, "barn's fine. sit down."], "he stays where he is");
 
     // Opened just after, there is a story at once: nobody is asleep yet, they are on their way over.
     await go("2027-11-11T17:01:30");
@@ -4231,9 +4261,8 @@ test("new tab page", async (t) => {
     await tab.keyboard.press("Tab");
     assert.equal(await focused(), names[1]);
     // The cards are redrawn when anything changes; the focus stays put.
-    await tab.evaluate(() => document.activeElement.setAttribute("data-old", ""));
     await b.call("createWorkspace", { name: "Zulu", open: false });
-    await until(async () => (await tab.locator("[data-old]").count()) === 0, "the cards to be redrawn");
+    await until(async () => (await tab.locator(".card .name").allTextContents()).some((name) => name.includes("Zulu")), "the new one's card");
     assert.equal(await focused(), names[1]);
     await tab.keyboard.press("Shift+Tab");
     await tab.keyboard.press("Shift+Tab");

@@ -367,13 +367,16 @@ export function startColumbus({ now, timeZone, layer, sky, farm, barn, horizon, 
         ask(all + 5.6, () => line(me.shy, me.crew.length, "AYE!"));
       }
       const end = me.shy ? all + 10.5 : all;
-      later(end, () => {
+      let waits = 0;
+      ask(end, () => {
+        if (me.shy?.job && me.shy.state !== "aye" && ++waits < 40) return false; // not without the brave one
         me.off = true;
         f.captain("scan", 2.6, "westward!", 1);
         for (const a of [...me.crew, me.shy]) f.release(a);
         f.cheer(["westward!", "hooray!", "land ho!", "♪ heave, ho ♪"]);
+        later(3, me.end);
+        return true;
       });
-      later(end + 3, me.end);
     };
     if (!f.startSail(door, { at: spot, barrel: true, begun })) {
       me.end();
