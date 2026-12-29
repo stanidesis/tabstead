@@ -602,15 +602,15 @@ gif("halloween", boo, 760);
 // them by the fire. From one thing somebody says to the next.
 const served = [];
 const heard = (what) => [...document.querySelectorAll("#animals .says")].some((el) => el.textContent === what);
-const parade = async (from, to, more = 0) => {
+const parade = async (from, to, more = 0, into = served, name = "veterans") => {
   await page.waitForFunction(heard, from, { timeout: 90_000, polling: 50 });
   let ends = Infinity;
   for (let i = 0; i < 300 && Date.now() < ends; i++) {
-    const file = path.join(dir, `veterans-${served.length}.png`);
+    const file = path.join(dir, `${name}-${into.length}.png`);
     const at = Date.now();
     await page.screenshot({ path: file, scale: "css" });
     await sleep(Math.max(0, 160 - (Date.now() - at)));
-    served.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
+    into.push([file, ((Date.now() - at) / 1000).toFixed(3)]);
     if (ends === Infinity && (await page.evaluate(heard, to))) ends = Date.now() + more;
   }
 };
@@ -624,6 +624,24 @@ await page.evaluate(() => (farm.rancher.bubble.textContent = ""));
 await page.waitForFunction(() => farm.rancher.bubble.textContent, null, { timeout: 40_000, polling: 50 });
 await parade(await page.evaluate(() => farm.rancher.bubble.textContent), await page.evaluate(() => farm.rancher.bubble.textContent), 8000);
 gif("veterans", served, 760);
+
+// Thanksgiving: he catches himself; the invitation, and a seat at the table; and
+// late that evening, his hat.
+const thanks = [];
+const dines = (from, to, more) => parade(from, to, more, thanks, "thanksgiving");
+await page.evaluate(() => localStorage.setItem("tabstead.thanksgiving", JSON.stringify({ year: 2027, tries: 1 })));
+await farm("at=2027-11-25T13:05");
+await page.evaluate(() => thanksgiving.chase());
+await dines("…easy…", "got it! …it's dark.", 1600);
+await farm("at=2027-11-25T15:59:28", 0);
+await dines("I've been trying to give you this all day.", "I've been trying to give you this all day.", 2000);
+await page.waitForFunction(() => document.querySelector(".invitation"), null, { timeout: 30_000, polling: 50 });
+await sleep(2800);
+await dines("I've been trying to give you this all day.", "…oh.", 3800);
+await farm("at=2027-11-25T20:59:30", 0);
+await dines("…whuh? what a dinner.", "…did I come out with a hat?", 2000);
+await page.evaluate(() => localStorage.removeItem("tabstead.thanksgiving"));
+gif("thanksgiving", thanks, 760);
 
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {

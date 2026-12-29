@@ -60,7 +60,7 @@ decided. Each holiday gets its own design section before it is built.
 | Columbus Day | 2nd Monday of Oct | The day; the voyage at 10:12 am | The rancher as a brave captain, the animals as his crew; three ships on the pond, a map to fill in, constellations; an ocean crossing with a storm and a landing |
 | Halloween | Oct 31 | Pumpkins to carve from Oct 24; the 31st, with trick-or-treating at dusk and a scare at 10:31 pm | Costumes, glowing pumpkins, bats, a scarecrow that moves when you aren't looking, turnips and toilet paper, the rancher in a bedsheet |
 | Veterans Day | Nov 11 | The day; the inspection at 11:00; the campfire at dusk | The rancher in his old uniform, the animals in caps; a surprise inspection and a medal, a flyover, thank-you letters, a march, the flag folded at sunset, an old friend by the fire |
-| Thanksgiving | 4th Thursday of Nov | Hay bales and pumpkins all week; the turkey on the day | A turkey the rancher can never catch |
+| Thanksgiving | 4th Thursday of Nov | The harvest from Monday to Sunday; the Thursday, with dinner at 4:00; the leftovers on Friday | A turkey the rancher runs after with a net all day, only to invite it to dinner; what everybody is thankful for; a parade with a balloon that gets away |
 | Hanukkah | Table | Eight nights; a new candle is lit at sunset each evening | A menorah in the barn window |
 | Christmas Eve / Day | Dec 24–25 | Barn lights from Dec 1; the tree decorated from Dec 15; the sleigh on the night of the 24th | Santa hats, lights, a decorated tree, a sleigh across the sky |
 
@@ -68,7 +68,7 @@ New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
 second duck, a mountain, a rainbow, a flying saucer (cardboard), a rabbit,
 chicks and a hen, the animals' little ones, six ducklings, the rancher's
-mother, three ships, bats and an old friend of the rancher's.
+mother, three ships, bats, an old friend of the rancher's and a turkey.
 
 ## New Year's Eve / Day (built)
 
@@ -735,3 +735,48 @@ uniform is of no branch in particular.
   flag, the fire and the letters. No marching and no flyover.
 - **Hidden tabs** set nothing off. A page opened later finds the medal on him,
   and in the evening the two of them already by the fire.
+
+## Thanksgiving (built)
+
+Code: `lib/holidays.js` (`thanksgiving()`, `CHASES`, `dinnerHours()`),
+`ui/thanksgiving.js` (everything that happens), `ui/turkey.js` (the turkey, the
+paper feathers, the harvest and the table), and `employ()`, `steer()`, `send()`
+and `tell()` in `ui/animals.js`.
+
+It looks as if the rancher is after dinner. He isn't: he has an invitation, and
+the turkey won't stand still. Nobody is dressed as anybody: the animals have made
+themselves turkey feathers out of paper, and there is no meat on the table.
+
+- **Monday to Sunday.** Hay bales, pumpkins, corn tied to the fence posts, and
+  leaves drifting down and lying in the grass.
+- **The day: a turkey** struts up and down the nearest field, and sleeps when it
+  is dark. The animals wear paper tails, held on with tape, and some a beak.
+- **Click the turkey**, or wait for half past the hour (8:30 to 3:30), and the
+  rancher comes running with a net. It goes wrong in one of four ways, in turn,
+  starting with another each year. How many times he has tried is kept for the
+  year, in this browser.
+  - He catches himself. It is dark in there, and he drops a card.
+  - A haystack, with eyes, walks off while he leans on it.
+  - It is on somebody's back, right behind him.
+  - There have always been two scarecrows. He thanks it for the directions.
+- **4:00, dinner.** The animals lay a long table: pies, corn, carrots, bread and
+  a pumpkin, and one chair left empty. He holds up the card. The turkey reads it
+  ("please stop running"), says "…oh.", and takes the seat.
+- **What they are thankful for**, one after another, as long as dinner lasts. The
+  cow: "grass." The sheep: "also grass." The last of the first round is thankful
+  for your tabs, and says how many you have. The duck has not been asked.
+- **Once the sun is 4° down** (from twenty past four at the earliest) they nod
+  off one by one, him last, and the turkey tries on his hat. At nine he goes to
+  bed without it.
+- **Friday.** The turkey is asleep on the leftovers, in the hat. Double-click the
+  barn and he comes looking for it. "…it looks better on you."
+- **Double-click the barn** on the day: a parade. They blow up a giant balloon of
+  the smallest of them and tow it across the field until a gust comes; everyone
+  lets go but one. Not within a minute of a chase or dinner. At the table he
+  stays where he is.
+- **Open / Find title bar:** the animals trail 🥧.
+- **Settings:** "Thanksgiving", "Thanksgiving: after the turkey", "Thanksgiving:
+  dinner" and "Thanksgiving: the day after".
+- **Reduced motion.** The harvest, the turkey and the feathers. From four they
+  are all at the table, and asleep once it is dark. No chases and no parade.
+- **Hidden tabs** set nothing off. A page opened after four finds them at dinner.

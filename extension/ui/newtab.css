@@ -3952,6 +3952,433 @@ footer button:hover {
   }
 }
 
+/* Thanksgiving: the turkey, what it hides in and what it does; paper feathers;
+   the rancher's net, and what sticks out of his pocket; the table, the balloon
+   and the leaves */
+.animal :is(.paper-tail, .paper-beak),
+.rancher :is(.net, .net-over, .card-held, .card-pocket) {
+  display: none;
+}
+.thanks-time .animal :is(.paper-tail, .paper-beak),
+.rancher.with-net .net,
+.rancher.with-card .card-held,
+.rancher.netted .net-over,
+.rancher:is(.with-net, .card-back) .card-pocket {
+  display: inline;
+}
+.dining .animal .paper-beak,
+.harvest .face {
+  display: none;
+}
+#scene .harvest .pumpkin {
+  cursor: auto;
+}
+.dining .rancher .brow,
+.rancher:is(.with-net, .with-card, .netted, .hatless) .brow {
+  opacity: 0;
+}
+/* His arm is longer with something in his hand: turn it at the shoulder. */
+.rancher:is(.with-net, .with-card) .arm.front {
+  transform-box: view-box;
+  transform-origin: 33.2px 27.6px;
+}
+.rancher.with-net:is([data-state="told"], [data-state="stroll"], [data-state="cross"], [data-state="crouch"], [data-state="lean"], [data-state="back"], [data-state="home"]) .arm.front {
+  animation: none;
+  transform: rotate(-16deg);
+}
+.rancher.with-net.dashing[data-state="stroll"] .arm.front,
+.rancher.with-net[data-state="startled"] .arm.front {
+  animation: brandish 0.3s ease-in-out infinite alternate;
+}
+@keyframes brandish {
+  from { transform: rotate(-20deg); }
+  to { transform: rotate(16deg); }
+}
+.rancher.sneaking[data-state="stroll"] .whole {
+  animation: tiptoe 0.84s ease-in-out infinite;
+}
+.rancher.with-net[data-state="swing"] .arm.front {
+  animation: netting 0.62s ease-in forwards;
+}
+@keyframes netting {
+  0% { transform: rotate(-16deg); }
+  30% { transform: rotate(-58deg); }
+  70% { transform: rotate(96deg); }
+  100% { transform: rotate(-24deg); }
+}
+.rancher.netted .arm.front {
+  transform: rotate(168deg);
+}
+.rancher.netted[data-state="told"] .whole {
+  animation: groping 1.1s ease-in-out infinite alternate;
+}
+@keyframes groping {
+  from { transform: rotate(-2.4deg); }
+  to { transform: rotate(3deg); }
+}
+.rancher:is([data-state="peer"], [data-state="tip"]):not(.with-net) .arm.front,
+.rancher[data-state="scratch"] .arm.front {
+  transform: rotate(-18deg);
+}
+.rancher[data-state="scratch"] .arm.front {
+  animation: scratching 0.3s ease-in-out infinite alternate;
+}
+@keyframes scratching {
+  from { transform: rotate(-22deg); }
+  to { transform: rotate(-12deg); }
+}
+.rancher.with-net[data-state="peer"] .arm.front {
+  transform: rotate(-26deg);
+}
+.rancher[data-state="peer"] .whole {
+  transform: rotate(6deg);
+}
+.rancher[data-state="peer"] .head {
+  transform-origin: 50% 100%;
+  animation: peering 1.2s ease-in-out infinite alternate;
+}
+@keyframes peering {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(9deg) translateX(2px); }
+}
+.rancher[data-state="lean"] .whole {
+  animation: leaning 0.7s ease-in forwards;
+}
+@keyframes leaning {
+  to { transform: rotate(-68deg); }
+}
+.rancher[data-state="tip"] .strawhat {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: tipping 1.3s ease-in-out;
+}
+@keyframes tipping {
+  0%, 100% { transform: none; }
+  30%, 70% { transform: translate(5px, -7px) rotate(20deg); }
+}
+.rancher.with-card:is([data-state="offer"], [data-state="told"], [data-state="stroll"]) .arm.front {
+  transform: rotate(66deg);
+}
+.rancher.with-card[data-state="offer"] .arm.front {
+  animation: offering 0.5s ease-in-out infinite alternate;
+}
+@keyframes offering {
+  from { transform: rotate(62deg); }
+  to { transform: rotate(74deg); }
+}
+.rancher[data-state="nap"] .arm.front {
+  transform: rotate(168deg);
+}
+.dropped-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 7;
+  width: 24px;
+  pointer-events: none;
+}
+.dropped-card svg {
+  display: block;
+  transform: rotate(-82deg) skewX(-24deg);
+  animation: squash 0.3s ease-out;
+}
+
+.critter.turkey {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.turkey :is(.borrowed, .crow-suit, .haystack, .napkin, .shut),
+.turkey.as-crow :is(.fan, .borrowed),
+.turkey.in-hay :is(.fan, .own) {
+  display: none;
+}
+.turkey.in-hat .borrowed,
+.turkey.as-crow .crow-suit,
+.turkey.in-hay .haystack,
+.turkey.napkined .napkin {
+  display: inline;
+}
+.turkey .fan {
+  transform-box: view-box;
+  transform-origin: 21px 41px;
+  transform: rotate(-22deg) scale(0.66);
+  transition: transform 0.28s;
+}
+.turkey:is([data-pose="strut"], [data-pose="startled"], [data-pose="dine"]) .fan {
+  transform: none;
+}
+.turkey:is([data-pose="run"], [data-pose="flat"], [data-pose="sleep"]) .fan {
+  transform: rotate(-42deg) scale(0.6, 0.5);
+}
+.turkey .head {
+  transform-origin: 30% 100%;
+}
+.turkey .leg {
+  transform-origin: 40% 0;
+}
+.turkey .says {
+  top: -12px;
+}
+.turkey .says.show {
+  animation-duration: 2.2s;
+}
+.turkey[data-pose="walk"] :is(.l1, .l2) {
+  animation-duration: 0.62s;
+}
+.turkey[data-pose="walk"] .l2 {
+  animation-delay: -0.31s;
+}
+.turkey[data-pose="walk"] .head {
+  animation: strutting 0.31s ease-in-out infinite alternate;
+}
+@keyframes strutting {
+  from { transform: translateX(-1.6px); }
+  to { transform: translateX(3px); }
+}
+.turkey[data-pose="run"] .whole {
+  animation: scurry 0.18s ease-in-out infinite alternate;
+}
+@keyframes scurry {
+  from { transform: rotate(7deg); }
+  to { transform: rotate(13deg) translateY(-2.4px); }
+}
+.turkey[data-pose="run"] .wing,
+.turkey[data-pose="hop"] .wing,
+.turkey[data-pose="startled"] .wing {
+  animation: flap 0.12s ease-in-out infinite alternate;
+}
+.turkey[data-pose="startled"] .whole {
+  animation: startled 0.4s ease-out;
+}
+@keyframes startled {
+  0%, 100% { transform: none; }
+  35% { transform: translateY(-13px) scale(0.95, 1.08); }
+}
+.turkey:is([data-pose="startled"], [data-pose="read"]) .eye {
+  animation: none;
+  transform: scale(1.2);
+}
+.turkey[data-pose="peck"] .own {
+  transform-box: view-box;
+  transform-origin: 26px 48px;
+  animation: pecking 0.5s ease-in-out infinite alternate;
+}
+@keyframes pecking {
+  0%, 20% { transform: rotate(30deg); }
+  100% { transform: rotate(56deg); }
+}
+.turkey[data-pose="strut"] .whole {
+  animation: proud 0.9s ease-in-out infinite alternate;
+}
+@keyframes proud {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(-6deg) scale(1.03); }
+}
+.turkey[data-pose="read"] .head {
+  transform: rotate(20deg);
+}
+.turkey:is([data-pose="sit"], [data-pose="sleep"], [data-pose="dine"], [data-pose="flat"]) .leg {
+  visibility: hidden;
+}
+.turkey:is([data-pose="sit"], [data-pose="dine"]) .whole {
+  transform: translateY(6px);
+}
+.turkey[data-pose="dine"] .head {
+  animation: nibbling-on 2.8s ease-in-out infinite;
+}
+@keyframes nibbling-on {
+  0%, 52%, 100% { transform: none; }
+  60%, 72%, 84% { transform: rotate(24deg); }
+  66%, 78% { transform: rotate(12deg); }
+}
+/* like a rug */
+.turkey[data-pose="flat"] .whole {
+  transform: translateY(5px) scale(1.2, 0.36);
+}
+.turkey[data-pose="sleep"] .whole {
+  transform: translateY(6px);
+  animation: snoring 2.6s ease-in-out infinite alternate;
+}
+@keyframes snoring {
+  from { transform: translateY(6px) scale(1, 0.97); }
+  to { transform: translateY(6px) scale(1.02, 1.03); }
+}
+.turkey[data-pose="sleep"] .head {
+  transform: translate(-1px, 10px) rotate(12deg);
+}
+.turkey[data-pose="sleep"] .own .eye {
+  visibility: hidden;
+}
+.turkey[data-pose="sleep"] .shut {
+  display: inline;
+}
+.turkey[data-pose="sleep"]::after {
+  content: "z";
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  font: 700 13px var(--font);
+  color: var(--sun);
+  text-shadow: 0 1px 3px rgba(28, 14, 36, 0.8);
+  animation: zzz 2.2s ease-out infinite;
+}
+.turkey[data-pose="tiptoe"] :is(.l1, .l2) {
+  animation: step 0.2s ease-in-out infinite;
+}
+.turkey[data-pose="tiptoe"] .l2 {
+  animation-delay: -0.1s;
+}
+.turkey[data-pose="tiptoe"] .haystack {
+  animation: bob 0.2s ease-in-out infinite;
+}
+.turkey[data-pose="tiptoe"] .haystack {
+  transform: translateY(-5px);
+}
+.turkey .crow-arm {
+  opacity: 0;
+}
+.turkey[data-pose="crow-point"] .crow-arm {
+  opacity: 1;
+  transform-box: view-box;
+  transform-origin: 45px 37px;
+  transform: rotate(-24deg);
+  transition: transform 0.4s;
+}
+
+.feast {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 7; /* in front of those who sit at it */
+  transform-origin: 30px 120px;
+  pointer-events: none;
+}
+.feast svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px rgba(28, 14, 36, 0.28));
+}
+.feast .steam {
+  animation: steaming 2.8s ease-in-out infinite;
+}
+@keyframes steaming {
+  0% { opacity: 0; transform: translateY(4px); }
+  45% { opacity: 0.65; }
+  100% { opacity: 0; transform: translateY(-5px); }
+}
+.feast:not([data-level="0"]) .steam {
+  display: none;
+}
+.feast.laying .spread {
+  transform-box: fill-box;
+  transform-origin: 0 100%;
+  animation: rolling-out 1.1s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+@keyframes rolling-out {
+  from { transform: scaleX(0.02); }
+}
+.feast.laying .dish {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: dished-up 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) calc(3.2s + var(--i) * 0.75s) both;
+}
+@keyframes dished-up {
+  from { transform: translateY(-26px) scale(0.2); opacity: 0; }
+}
+.invitation {
+  position: absolute;
+  z-index: 12;
+  width: 260px;
+  padding: 8px;
+  background: #fffaf0;
+  border-radius: 4px;
+  box-shadow: 0 6px 22px rgb(28 14 36 / 0.45);
+  transform: rotate(-2deg);
+  pointer-events: none;
+  animation: unfolding 0.32s ease-out;
+}
+.invitation svg {
+  display: block;
+  width: 100%;
+}
+.invitation text {
+  font-family: "Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", cursive;
+  font-weight: 700;
+}
+
+.balloon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.balloon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 8px 10px rgba(28, 14, 36, 0.3)) saturate(1.15) brightness(1.04);
+}
+.ropes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 8;
+  pointer-events: none;
+}
+.ropes path {
+  fill: none;
+  stroke: #fff4e2;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.animal[data-state="dangle"] .whole {
+  animation: dangling 0.7s ease-in-out infinite alternate;
+}
+@keyframes dangling {
+  from { transform: rotate(-14deg); }
+  to { transform: rotate(9deg); }
+}
+.animal[data-state="dangle"] .l1 {
+  animation: flail 0.2s ease-in-out infinite alternate;
+}
+.animal[data-state="dangle"] .l2 {
+  animation: flail 0.2s ease-in-out -0.1s infinite alternate-reverse;
+}
+.animal[data-state="dangle"] .eye {
+  animation: none;
+  transform: scale(1.25);
+}
+
+.drifting i {
+  position: absolute;
+  left: var(--x);
+  top: -24px;
+  width: 17px;
+  animation: leaf-down var(--for) linear var(--late) infinite;
+}
+.drifting svg {
+  display: block;
+  overflow: visible;
+  animation: leaf-sway var(--beat) ease-in-out infinite alternate;
+}
+@keyframes leaf-down {
+  from { transform: translate(-6vw, 0); }
+  to { transform: translate(9vw, 106vh); }
+}
+@keyframes leaf-sway {
+  from { transform: translateX(-22px) rotate(-70deg); }
+  to { transform: translateX(22px) rotate(80deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feast *,
+  .turkey::after {
+    animation: none !important;
+  }
+}
+
 /* a firework lighting up the farm */
 .glow {
   position: absolute;

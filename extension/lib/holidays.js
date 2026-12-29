@@ -362,10 +362,36 @@ export const veteransMoves = ({ up, down }) => [
 // ten), until ten o'clock, or an hour and a quarter if that is later.
 // { at, over }, in seconds since midnight.
 export function campfire(year, timeZone, place = placeFor(timeZone)) {
-  const noon = instant(timeZone, year, 11, 11, 12, 0, 0);
+  const at = darkAt([year, 11, 11], timeZone, place);
+  return { at, over: Math.max(22 * 3600, at + 75 * 60) };
+}
+// When the sun is 4° down, between four and ten in the afternoon.
+function darkAt([year, month, day], timeZone, place) {
+  const noon = instant(timeZone, year, month, day, 12, 0, 0);
   let at = 16 * 3600;
   while (at < 22 * 3600 && sunAt(new Date(noon + (at - 12 * 3600) * 1000), place.lat, place.lon).altitude > -4) at += 60;
-  return { at, over: Math.max(22 * 3600, at + 75 * 60) };
+  return at;
+}
+
+// Thanksgiving: the fourth Thursday of November ("day"), the day after
+// ("after"), and the rest of that week, Monday to Sunday ("week"). `year`, and
+// `seconds` since midnight.
+export function thanksgiving(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  const off = Math.round((Date.UTC(t.year, t.month - 1, t.day) - Date.UTC(t.year, 10, nthWeekday(t.year, 11, 4, 4))) / 86_400_000);
+  if (off < -3 || off > 3) return null;
+  return { year: t.year, month: t.month, day: t.day, part: off === 0 ? "day" : off === 1 ? "after" : "week", hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+export const DINNER_AT = 16 * 3600;
+// The rancher goes after the turkey by himself at half past every hour of
+// that day, from half past eight to half past three.
+export const CHASES = Array.from({ length: 8 }, (_, i) => (8.5 + i) * 3600);
+// When dinner begins, when they start to nod off (it is dark, and they have had
+// time to eat), and when it is over. In seconds since midnight.
+export function dinnerHours(year, timeZone, place = placeFor(timeZone)) {
+  const dark = Math.max(DINNER_AT + 20 * 60, darkAt([year, 11, nthWeekday(year, 11, 4, 4)], timeZone, place));
+  return { at: DINNER_AT, dark, over: Math.max(21 * 3600, dark + 75 * 60) };
 }
 
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
@@ -707,6 +733,33 @@ export const HOLIDAYS = [
         name: "the campfire",
         about: "Just before dark: the rancher lights a fire, an old friend from his unit drives over in his pickup, and the two of them tell stories until every last animal has nodded off.",
         at: (year, timeZone, place) => hms(campfire(year, timeZone, place).at - 14),
+      },
+    ],
+  },
+  {
+    id: "thanksgiving",
+    name: "Thanksgiving",
+    about: "Hay bales, pumpkins and falling leaves all week. On the day a turkey struts about, and the animals have paper feathers like it. Click the turkey and the rancher runs after it with a net, which goes wrong in another way each time. Double-click the barn and the animals hold a parade, with a giant balloon of one of them.",
+    date: (year) => [11, nthWeekday(year, 11, 4, 4)],
+    moments: [
+      {
+        key: "chase",
+        name: "after the turkey",
+        about: "Just before half past two: the rancher comes running out of the barn with a net, as he does once an hour. The turkey has other ideas.",
+        at: () => hms(CHASES[6] - 8),
+      },
+      {
+        key: "dinner",
+        name: "dinner",
+        about: "Just before four: the animals lay a long table, with one chair left empty, and you find out what the rancher wanted with the turkey all day. Then they take turns to say what they are thankful for, until it is dark and they nod off one by one.",
+        at: () => hms(DINNER_AT - 28),
+      },
+      {
+        key: "leftovers",
+        name: "the day after",
+        about: "Ten in the morning on Friday: the turkey is asleep on what is left of dinner, in a hat that isn't its own. Double-click the barn, and somebody comes looking for it.",
+        days: 1,
+        at: () => [10, 0, 0],
       },
     ],
   },

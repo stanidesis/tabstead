@@ -38,6 +38,9 @@
 // On Veterans Day the rancher is in uniform (uniform.js), and they salute,
 // march behind him and carry him letters, all by the same means.
 //
+// At Thanksgiving they have paper feathers (turkey.js), and the rancher a net;
+// thanksgiving.js has them at a table, and on the ropes of a balloon.
+//
 // On Mother's Day they are lined up for a portrait, which the rancher takes
 // (startPortrait(), snap()), and his own mother comes for him (freeze()).
 //
@@ -54,6 +57,7 @@
 
 import { bedsheet, costume, crate, lanternHeld, pail } from "./costumes.js";
 import { edge, LINE, shaded } from "./shade.js";
+import { cardHeld, cardInPocket, netHeld, netOver, paperBeak, paperTail, tape } from "./turkey.js";
 import { bucketHeld, coat, peakedCap, salutes, sideCap, sleeve, trouser, tucked } from "./uniform.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -409,7 +413,7 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${dressed.face}${eye(46)}${eye(54)}
-        <g class="${wear === "tag" ? "" : "fairwear"} on-neck">${neck}</g>${wool.scarf}<g class="own-muzzle">${muzzle}${extras}</g><g class="${wear === "tag" ? "" : "fairwear"} on-head">${crown?.length ? "" : worn}</g>${wool.hat}${dress}${dressed.head}${bare ? "" : `${poppyInMouth(hy)}${pail(hy)}${holds(hy, kind)}`}
+        <g class="${wear === "tag" ? "" : "fairwear"} on-neck">${neck}</g>${wool.scarf}<g class="own-muzzle">${muzzle}${extras}</g><g class="${wear === "tag" ? "" : "fairwear"} on-head">${crown?.length ? "" : worn}</g>${wool.hat}${dress}${dressed.head}${bare ? "" : `${poppyInMouth(hy)}${pail(hy)}${holds(hy, kind)}${(skinHash(kind, skin) >>> 5) % 5 < 2 ? paperBeak(hy) : ""}`}
         ${bare ? "" : `<g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>`}
       </g>`;
   if (upright) return shaded(standing({ s, far, by, leg, tail, head, mark, saddle: marking === "saddle" }));
@@ -419,8 +423,8 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
     ${bare ? "" : `<g class="spray">${SPRAY}</g>`}
     <g class="whole">
       ${leg(16, "l2", far)}${leg(37, "l1", far)}
-      <g class="tail">${tail}</g>
-      ${body}${spots}${saddle}${bare ? "" : sailorShirt(kind, by)}${dressed.body}
+      ${bare ? "" : paperTail(kind, by, skinHash(kind, skin))}<g class="tail">${tail}</g>
+      ${body}${spots}${saddle}${bare ? "" : tape(by)}${bare ? "" : sailorShirt(kind, by)}${dressed.body}
       ${leg(21, "l1", s.legs)}${leg(42, "l2", s.legs)}
       ${head}
       ${bare ? "" : rosette(by)}
@@ -507,6 +511,7 @@ export function drawRancher({ swap = {} } = {}) {
       <g class="captain"><path d="M15 26 Q5 40 5.6 57 Q12 60.4 19 57.4 L31 57.4 Q36 59 39 56.6 Q38.6 40 33 26 Z" ${part("#a3202c")}/></g>
       ${leg(15.5, "l2", "#34507c")}${leg(25, "l1", "#3f5c8a")}
       <g class="arm back"><rect x="11" y="27" width="5.5" height="15" rx="2.7" ${part("#b83a24")}/>${bucketHeld}<circle cx="13.7" cy="42" r="2.7" ${part("#f2c79b")}/>${paw(11, 27)}${sleeve(11, 27, 15)}</g>
+      ${cardInPocket}
       <circle class="suit" cx="11.5" cy="45" r="4.6" ${part("#fff6fa")}/>
       <rect x="13" y="25" width="22" height="23" rx="7.5" ${part("#d8432a")}/>
       <path d="M17.5 31 h13 v17 h-13 z" ${part("#3f5c8a")}/><path d="M18.5 31 l-2 -5.5 M29.5 31 l2 -5.5" fill="none" stroke="#3f5c8a" stroke-width="2.6" stroke-linecap="round"/>
@@ -514,7 +519,7 @@ export function drawRancher({ swap = {} } = {}) {
       <g class="captain"><path d="M12.6 32 q0.6 -7.6 11.4 -7.6 q10.8 0 11.4 7.6 l1.6 18 q-13 3.4 -26 0 z" ${part("#26356e")}/><path d="M24 25 V51" stroke="#e3b341" stroke-width="1.5"/><path d="M12.4 41.6 q11.6 3 23.2 0 v3.4 q-11.6 3 -23.2 0 z" fill="#5b3216"/><rect x="21.4" y="42" width="5.2" height="4.4" rx="0.8" fill="#e3b341"/><path d="M17.6 26.4 q6.4 5 12.8 0 q-1 -3.4 -6.4 -3.4 q-5.4 0 -6.4 3.4 z" ${part("#fffdf8", 0.6)}/></g>
       ${coat}
       <g class="suit"><path d="M12 33 q0 -9 12 -9 q12 0 12 9 v9 q0 8 -12 8 q-12 0 -12 -8 z" ${part(PINK)}/><ellipse cx="25" cy="38" rx="7.4" ry="9" ${part("#fff0f5", 0.5)}/></g>
-      <g class="arm front"><rect x="30.5" y="11" width="5.5" height="18" rx="2.7" ${part("#d8432a")}/><g class="taper"><path d="M33.2 12 V-9" stroke="#8a5433" stroke-width="1.7" stroke-linecap="round"/><circle class="ember" cx="33.2" cy="-10" r="4.6" fill="#ffb23e" opacity="0.45"/><circle cx="33.2" cy="-10" r="2" fill="#fff4c2"/></g><circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/>${paw(30.5, 11)}${sleeve(30.5, 11, 18)}</g>
+      <g class="arm front">${netHeld}${cardHeld}<rect x="30.5" y="11" width="5.5" height="18" rx="2.7" ${part("#d8432a")}/><g class="taper"><path d="M33.2 12 V-9" stroke="#8a5433" stroke-width="1.7" stroke-linecap="round"/><circle class="ember" cx="33.2" cy="-10" r="4.6" fill="#ffb23e" opacity="0.45"/><circle cx="33.2" cy="-10" r="2" fill="#fff4c2"/></g><circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/>${paw(30.5, 11)}${sleeve(30.5, 11, 18)}</g>
       <g class="flag"><path d="M33.2 14 V-22" stroke="#8a5433" stroke-width="1.8" stroke-linecap="round"/><g class="flying"><rect x="34" y="-22" width="24" height="16" fill="#fffaf0" stroke="#4a2238" stroke-width="0.6"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${34 + (i % 3) * 8 + (Math.floor(i / 3) % 2) * 4}" y="${-22 + Math.floor(i / 3) * 4}" width="4" height="4" fill="#3a2430"/>`).join("")}</g></g>
       <g class="pole">
         <path d="M33.2 13 V-34 M33.2 -33 h12" stroke="#8a5433" stroke-width="1.8" stroke-linecap="round" fill="none"/>
@@ -619,7 +624,7 @@ export function drawRancher({ swap = {} } = {}) {
         </g>
         ${salutes}
       </g>
-      ${bedsheet}
+      ${bedsheet}${netOver}
     </g>
   </svg>`;
   return shaded(Object.entries(swap).reduce((svg, [from, to]) => svg.replaceAll(from, to), drawn));
