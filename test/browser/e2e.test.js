@@ -508,6 +508,60 @@ test("workspaces in one browser", async (t) => {
     await b.evaluate((id) => chrome.tabs.remove(id), other);
   });
 
+  await t.test("a space after an engine's shortcut is Tab, in Open/Find and on the new tab page", async () => {
+    for (const where of [`palette.html?win=${win.id}&stay=1`, "newtab.html?at=2026-06-22T12:00"]) {
+      const page = await b.context.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(`chrome-extension://${EXTENSION_ID}/ui/${where}`);
+      const query = page.locator(where.startsWith("palette") ? "#query" : "#bar input");
+      const box = async () => [await page.locator("#chip:not([hidden])").allInnerTexts(), await query.inputValue()];
+      const first = (title) => page.locator(".item").first().locator(".title", { hasText: title }).waitFor();
+      await query.click();
+      await page.keyboard.type("Eb");
+      await first(/^Search eBay$/);
+      await page.keyboard.press("Space");
+      assert.deepEqual(await box(), [["eBay"], ""], where);
+      if (process.env.SHOT_SPACE) await page.screenshot({ path: `${process.env.SHOT_SPACE}-${where.slice(0, 3)}.png` });
+      await page.keyboard.type("old maps");
+      await first("Search eBay for “old maps”");
+      assert.deepEqual(await box(), [["eBay"], "old maps"], "spaces are spaces again");
+
+      // Meant as a word after all: Backspace, and the next space is one.
+      await query.fill("");
+      await page.keyboard.press("Backspace");
+      assert.deepEqual(await box(), [[], "Eb"]);
+      await page.keyboard.type(" cats");
+      assert.deepEqual(await box(), [[], "Eb cats"]);
+      // Not with anything else in the box, nor from the middle of it.
+      await query.fill("");
+      await page.keyboard.type("my eb ");
+      assert.deepEqual(await box(), [[], "my eb "]);
+      await query.fill("");
+      await page.keyboard.type("eb");
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("Space");
+      assert.deepEqual(await box(), [[], "e b"]);
+      // Into it with Tab, Backspace only goes back out.
+      await query.fill("");
+      await page.keyboard.type("eb");
+      await first(/^Search eBay$/);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Backspace");
+      assert.deepEqual(await box(), [[], ""]);
+      // A word once is not a word for good.
+      await page.keyboard.type("eb ");
+      await page.keyboard.press("Backspace");
+      await first(/^Search eBay$/);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("eb ");
+      assert.deepEqual(await box(), [["eBay"], ""]);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  });
+
   await t.test("Open/Find: finds a tab saved in a closed workspace and opens it there", async () => {
     const page = await b.context.newPage();
     await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);

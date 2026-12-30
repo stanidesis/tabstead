@@ -27,6 +27,8 @@ let data = null;
 let items = [];
 let selected = null; // index into items; null: wherever the list starts (see firstPick)
 let engine = null; // set while typing a query for one search engine, or for bookmarks only
+let spaced = null; // the shortcut a space after it went into `engine` by; Backspace puts it back
+let literal = false; // … after which a space is only a space, until the box is empty
 let bookmarks = []; // { kind: "bookmark", url, title, subtitle }
 let pages = []; // { kind: "closed", url, title, at }: visited lately, newest first
 let closed = []; // those of them that are nowhere else to be found (see label)
@@ -909,13 +911,20 @@ function mark(scroll = true) {
   if (task?.verb === "icon") hints.querySelector(".does").textContent = `↵ ${items[selected]?.title || "choose"}`;
 }
 
-function enterEngine(e) {
+function enterEngine(e, by = null) {
   engine = e;
-  toLeft = false;
+  spaced = by;
+  toLeft = literal = false;
   input.value = "";
   selected = null;
   results.scrollTop = 0; // a new list starts at its top
   render();
+}
+
+// The engine whose shortcut is all there is in the box, with the caret after it.
+function shortcutTyped() {
+  if (engine || task || tabsOnly || literal || !input.value || input.selectionStart !== input.value.length) return null;
+  return (data?.settings.engines || []).find((e) => e.keyword && e.keyword.toLowerCase() === input.value.toLowerCase());
 }
 
 async function run(item, newWindow = false) {
@@ -1032,7 +1041,7 @@ input.addEventListener("input", () => {
     if (engineChoices(text).length || /^\S+\.\S+$/.test(text)) lookTimer = setTimeout(() => lookup(text).then(() => input.value.trim() === text && task?.verb === "engine" && !task.pick && render()), 300);
   }
   if (!input.value.trim()) showArchived = false; // a new search starts with them tucked away
-  if (!input.value.trim()) toLeft = false;
+  if (!input.value.trim()) toLeft = literal = false;
   confirming = null;
   selected = null;
   results.scrollTop = 0; // a new list starts at its top
@@ -1095,6 +1104,7 @@ input.addEventListener("keydown", (e) => {
     if (!escapeClears || (!engine && !task && !input.value)) return cancel();
     engine = null;
     task = null;
+    literal = false;
     input.value = "";
     selected = null;
     results.scrollTop = 0; // a new list starts at its top
@@ -1116,6 +1126,10 @@ input.addEventListener("keydown", (e) => {
   } else if (e.key === "Enter") {
     e.preventDefault();
     choose(items[selected], e);
+  } else if (e.key === " " && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && shortcutTyped()) {
+    // "yt" and a space: the same as Tab on "Search YouTube".
+    e.preventDefault();
+    enterEngine(shortcutTyped(), input.value);
   } else if (e.key === "Tab") {
     // With nothing listed there is nothing to take: on to what is next on the page.
     if (!listWhenEmpty && !engine && !task && !input.value) return;
@@ -1141,7 +1155,10 @@ input.addEventListener("keydown", (e) => {
       task = { ...task, pick: null };
     } else if (task?.where) task = { ...task, where: null, ws: task.ws.fresh ? null : task.ws };
     else if (task?.ws) task = { ...task, ws: null };
-    else task = engine = null;
+    else {
+      if (engine && spaced) (input.value = spaced), (literal = true); // it was meant as a word
+      task = engine = spaced = null;
+    }
     selected = null;
     results.scrollTop = 0; // a new list starts at its top
     render();
