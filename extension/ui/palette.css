@@ -37,6 +37,15 @@ body {
   white-space: nowrap;
 }
 
+#chip:not([hidden]) {
+  display: flex;
+  align-items: center;
+}
+
+#chip .favicon {
+  margin: 0 7px 0 -3px;
+}
+
 #results {
   flex: 1;
   overflow-y: auto;

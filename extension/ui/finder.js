@@ -655,7 +655,7 @@ function compute() {
 
 function glyph(item) {
   if (item.url && item.kind !== "url") return favicon(item.url);
-  if ((item.kind === "engine" || item.kind === "search") && engineIcons[item.engine?.id]) return favicon(engineIcons[item.engine.id]);
+  if ((item.kind === "engine" || item.kind === "search") && engineIcons[item.engine?.id]) return engineIcon(item.engine);
   if (item.favUrl) return favicon(item.favUrl);
   if (item.icon) return h("span", { class: "glyph emoji" }, item.icon);
   const drawn = item.drawn || (item.kind === "engine" || item.kind === "search" ? "search-icon" : "");
@@ -669,7 +669,13 @@ function render() {
   items = compute();
   selected = selected === null ? firstPick() : Math.min(selected, Math.max(0, items.length - 1));
   chip.hidden = !engine && !task;
-  chip.textContent = task ? [task.verb === "icon" && here()?.icon ? "Update icon" : TASKS[task.verb].title.replace(/…$/, ""), task.verb === "icon" || task.verb === "rename" ? here()?.name : task.ws?.name || task.pick?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
+  const chosen = task ? [task.verb === "icon" && here()?.icon ? "Update icon" : TASKS[task.verb].title.replace(/…$/, ""), task.verb === "icon" || task.verb === "rename" ? here()?.name : task.ws?.name || task.pick?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
+  const worn = (!task && engineIcons[engine?.id]) || ""; // an engine's icon, as on its row
+  // Left alone while you type, so the icon doesn't blink.
+  if (chip.textContent !== chosen || chipIcon !== worn) {
+    chipIcon = worn;
+    chip.replaceChildren(...(worn ? [engineIcon(engine)] : []), chosen);
+  }
   input.placeholder = task
     ? task.verb === "engine"
       ? task.pick
@@ -1165,28 +1171,17 @@ input.addEventListener("keydown", (e) => {
   }
 });
 
-// Search engines wear their site's icon, if the browser has one: it keeps
-// them for pages you have been on, so one of those is looked up. One it
-// doesn't have (it hands back its plain globe for those) keeps the magnifier.
-let engineIcons = {}; // engine id → a page of its site
+// Search engines wear their site's icon, if the browser has one. Those found
+// before are there from the start (see load); this is for the others. An
+// engine without one keeps the magnifier.
+let engineIcons = {}; // engine id → its icon, a data address
+let chipIcon = ""; // the one the chip wears
+const engineIcon = (e) => h("img", { class: "favicon", alt: "", src: engineIcons[e.id] });
 async function findEngineIcons() {
-  const engines = (data.settings.engines || []).filter((e) => e.url);
-  const pages = await send("engineIconPages", { engines }).catch(() => ({}));
-  const bytes = (pageUrl) =>
-    fetch(`${chrome.runtime.getURL("/_favicon/")}?pageUrl=${encodeURIComponent(pageUrl)}&size=32`)
-      .then((r) => r.arrayBuffer())
-      .then((b) => new Uint8Array(b).join(","))
-      .catch(() => "");
-  const plain = await bytes("https://tabstead.invalid/");
-  const found = {};
-  await Promise.all(
-    Object.entries(pages).map(async ([id, pageUrl]) => {
-      const icon = await bytes(pageUrl);
-      if (plain && icon && icon !== plain) found[id] = pageUrl;
-    })
-  );
+  const found = await send("engineIcons", { engines: data.settings.engines || [] }).catch(() => engineIcons);
+  const news = Object.keys(found).some((id) => found[id] !== engineIcons[id]);
   engineIcons = found;
-  if (Object.keys(found).length) refresh();
+  if (news) refresh();
 }
 
 // A tab starts or stops making a sound (or is muted): the bars follow. So do
@@ -1205,9 +1200,10 @@ chrome.tabs.onUpdated.addListener((_id, info) => {
 });
 
 async function load() {
-  const fresh = await send("paletteData", { windowId: targetWindow });
+  const [fresh, kept] = await Promise.all([send("paletteData", { windowId: targetWindow }), chrome.storage.local.get("engineIcons").catch(() => ({}))]);
   fresh.index = null;
   data = fresh;
+  for (const e of data.settings.engines || []) if (kept.engineIcons?.[e.id]?.url === e.url) engineIcons[e.id] = kept.engineIcons[e.id].icon;
   data.index = buildIndex();
   label();
   render();

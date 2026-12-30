@@ -11,6 +11,7 @@
 //   cfg        this device only: server URL, token, device id, UI state
 //   about      { page address: its description }, this browser only (about.js)
 //   parking    copy of the session map of that name, for when the extension reloads
+//   engineIcons  the icons search engines wear, this browser only (engineicons.js)
 //
 // chrome.storage.session (forgotten when the browser quits)
 //   bindings   { windowId: workspaceId }

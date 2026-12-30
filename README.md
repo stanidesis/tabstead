@@ -102,7 +102,7 @@ The browser uses `⌘⇧A` for its own tab search, so it may not hand the key to
 
 ### Search engines
 
-Type the start of an engine's name, press `Tab`, and type your query. Or use its keyword and a space: `eb`, `Space`, `vintage lamp`. If you meant the keyword as a word, `Backspace` puts it back. An engine wears its site's icon once you have searched there, or been on its site: the browser keeps icons only for pages you have visited, so TabStead looks one up in your history. Twelve engines are set up. To add another, search for something on the site, copy the address, and paste it into **Add search engine…** in Open / Find. TabStead finds where your search goes in the address and drops the rest, reads the site's name from its page, and suggests a shortcut. You can type another shortcut, or a shortcut and then a name. Settings has the full list to edit.
+Type the start of an engine's name, press `Tab`, and type your query. Or use its keyword and a space: `eb`, `Space`, `vintage lamp`. If you meant the keyword as a word, `Backspace` puts it back. An engine wears its site's icon, in the list and in the box, once you have searched there, or been on its site: the browser keeps icons only for pages you have visited, so TabStead looks one up in your history. It keeps the icon in this browser, and looks again after a week. Twelve engines are set up. To add another, search for something on the site, copy the address, and paste it into **Add search engine…** in Open / Find. TabStead finds where your search goes in the address and drops the rest, reads the site's name from its page, and suggests a shortcut. You can type another shortcut, or a shortcut and then a name. Settings has the full list to edit.
 
 <img src="docs/screenshots/find-engine.gif" alt="Typing “eba”, pressing Tab, then searching eBay for “vintage lamp”" width="620" />
 
@@ -299,7 +299,7 @@ To update, `git pull` (or download again) and press the reload button on the ext
 | Permission | Used for |
 | --- | --- |
 | Access to all sites, scripting | Giving a tab a sleeping icon and its saved title just before unloading it, and the bookmark on saved links' icons. Reading a page's [description](#descriptions), what it is playing (and pausing it), and a link's text for **Save to…**. Nothing read is sent anywhere |
-| Bookmarks, history, recently closed tabs | Finding them in Open / Find. Read when you open it, never stored or synced |
+| Bookmarks, history, recently closed tabs | Finding them in Open / Find. Read when you open it, never stored or synced. The one thing kept, in this browser only, is the icon of each search engine's site |
 | Tabs, tab groups | Workspaces |
 | Context menus | **Open in…** and **Save to…** when you right-click a link |
 | Native messaging | The optional macOS window name helper |

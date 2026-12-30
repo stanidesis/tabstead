@@ -52,14 +52,23 @@ async function plainIcon() {
   return (plainUrl = await toDataUrl(canvas));
 }
 
+const dark = ([r, g, b, a]) => a > 200 && Math.abs(r - NIGHT[0]) < 48 && Math.abs(g - NIGHT[1]) < 48 && Math.abs(b - NIGHT[2]) < 48;
+const amber = ([r, g, b, a]) => a > 200 && r > 190 && g > 120 && b < 130;
+
 // Is this already one of our sleeping icons? The browser may hand it back
 // scaled, so the badge is recognised by colour in four places, with slack.
 // The last, the dark side of the moon, is bright in a saved-link mark.
 export function isOurs(ctx) {
   const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
-  const dark = ([r, g, b, a]) => a > 200 && Math.abs(r - NIGHT[0]) < 48 && Math.abs(g - NIGHT[1]) < 48 && Math.abs(b - NIGHT[2]) < 48;
-  const amber = ([r, g, b, a]) => a > 200 && r > 190 && g > 120 && b < 130;
   return dark(at(45, 61)) && dark(at(29, 45)) && amber(at(36, 47)) && dark(at(51, 40));
+}
+
+// The same for either badge, the moon or the saved-link mark: the rim of the
+// disc under it, and the amber they have in common.
+export function wearsBadge(ctx) {
+  const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+  const rim = [[45, 61], [29, 45], [61, 45], [45, 29]].every(([x, y]) => dark(at(x, y)));
+  return rim && (amber(at(36, 47)) || amber(at(41, 40)));
 }
 
 export async function toDataUrl(canvas) {
@@ -72,7 +81,7 @@ export async function toDataUrl(canvas) {
 // The icon the browser itself has on file for a page: works for every format
 // (SVG and .ico included) and needs no network. A page it has never seen gets
 // the browser's default globe.
-export const browserIcon = (pageUrl) => chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${SIZE}`);
+export const browserIcon = (pageUrl, size = SIZE) => chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${size}`);
 
 export async function loadImage(url) {
   const res = await fetch(url);

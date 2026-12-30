@@ -482,6 +482,20 @@ test("workspaces in one browser", async (t) => {
     assert.deepEqual(errors, []);
   });
 
+  // What an icon looks like, by the colors where the badges go: the site's own
+  // is all red.
+  const wears = (src) =>
+    b.evaluate(async (src) => {
+      if (!src) return "none";
+      const image = await createImageBitmap(await (await fetch(src)).blob());
+      const ctx = new OffscreenCanvas(64, 64).getContext("2d");
+      ctx.drawImage(image, 0, 0, 64, 64);
+      const [[r, g, blue], [mid]] = [[45, 61], [46, 40]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data]);
+      if (r > 200 && g < 80) return "its own";
+      if (r < 60 && g < 30 && blue < 60) return mid > 190 ? "bookmark" : "moon";
+      return r === 0 && blue === 255 ? "blue" : "none";
+    }, src);
+
   await t.test("Open/Find: an engine's shortcut typed alone comes first, with its site's icon", async () => {
     const other = await b.openTab(win.id, site.page("ebooks")); // "Page ebooks": a tab, which would come first otherwise
     await new Promise((r) => setTimeout(r, 1500)); // the icon of the search page is kept
@@ -495,17 +509,100 @@ test("workspaces in one browser", async (t) => {
     await first.locator(".title", { hasText: /^Search eBay$/ }).waitFor();
     assert.ok(await page.locator(".item", { hasText: "Page ebooks" }).count(), "the tab is still listed, below");
     // its icon is the one of a search done there
-    await until(async () => decodeURIComponent((await first.locator("img.favicon").getAttribute("src").catch(() => "")) || "").includes(site.page("search")), "the engine's icon");
+    await until(async () => (await wears(await first.locator("img.favicon").getAttribute("src", { timeout: 1000 }).catch(() => ""))) === "its own", "the engine's icon");
     if (process.env.SHOT_KEYWORD) await page.screenshot({ path: process.env.SHOT_KEYWORD });
     await page.locator("#query").fill("eb cats");
     await page.locator(".item").first().locator(".title", { hasText: "Search eBay for “cats”" }).waitFor();
     assert.ok(await page.locator(".item").first().locator("img.favicon").count(), "the search row wears it too");
+    // and so does the chip, once you are in; typing leaves it be
+    await page.locator("#query").fill("eb");
+    await page.keyboard.press("Space");
+    const worn = page.locator("#chip img.favicon");
+    assert.equal(await wears(await worn.getAttribute("src")), "its own", "the chip's icon");
+    assert.equal(await page.locator("#chip").innerText(), "eBay");
+    await worn.evaluate((img) => (img.same = true));
+    await page.keyboard.type("cats");
+    await page.locator(".item").first().locator(".title", { hasText: "Search eBay for “cats”" }).waitFor();
+    assert.equal(await worn.evaluate((img) => img.same), true);
+    if (process.env.SHOT_CHIP) await page.screenshot({ path: process.env.SHOT_CHIP });
+    // not on a chip that isn't an engine's
+    await page.locator("#query").fill("");
+    await page.keyboard.press("Backspace");
+    await page.locator("#query").fill("Bookmarks");
+    await page.locator(".item", { hasText: "Search bookmarks and saved links" }).first().waitFor();
+    await page.keyboard.press("Tab");
+    await page.locator("#chip", { hasText: "Bookmarks" }).waitFor();
+    assert.equal(await worn.count(), 0);
+    await page.keyboard.press("Backspace");
     // a name that only starts like the engine's keeps the usual order
     await page.locator("#query").fill("ebo");
     await page.locator(".item").first().locator(".title", { hasText: "Page ebooks" }).waitFor();
     assert.deepEqual(errors, []);
     await page.close();
     await b.evaluate((id) => chrome.tabs.remove(id), other);
+  });
+
+  await t.test("an engine never wears a sleeping icon, nor a saved link's, and its icon is kept", async () => {
+    // The row's icon, as soon as there is one.
+    const icon = async () => {
+      const page = await b.context.newPage();
+      await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+      await page.locator("#query").fill("eb");
+      const img = page.locator(".item", { hasText: "Search eBay" }).first().locator("img.favicon");
+      await img.waitFor();
+      const src = await img.getAttribute("src");
+      await page.close();
+      return wears(src);
+    };
+    const forget = () => b.evaluate(() => chrome.storage.local.remove("engineIcons"));
+    // What the browser has on file for a page (another page's of the site, until it has its own).
+    const onFile = async (url) => wears(await b.evaluate((url) => chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(url)}&size=32`), url));
+
+    // A search whose tab was closed while awake keeps its own icon.
+    const plain = site.page("search") + "?q=plain";
+    const closed = await b.openTab(win.id, plain);
+    await until(async () => (await onFile(plain)) === "its own", "its icon to be kept");
+    await b.evaluate((id) => chrome.tabs.remove(id), closed);
+    // The latest search of all, the one to borrow from, is then put to sleep.
+    const slept = site.page("search") + "?q=sleepy";
+    const tab = await b.openTab(win.id, slept);
+    await until(async () => (await onFile(slept)) === "its own", "its icon to be kept");
+    const other = await b.openTab(win.id, site.page("pillow"));
+    await b.call("suspendOthers");
+    await until(async () => (await onFile(slept)) === "moon", "the moon to be kept");
+    await forget();
+    assert.equal(await icon(), "its own", "not the moon");
+    // The same with a search that is a saved link.
+    const marked = site.page("search") + "?q=marked";
+    await b.call("addLink", { wsId: one, url: marked, title: "Marked" });
+    const linked = await b.openTab(win.id, marked);
+    await until(async () => (await onFile(marked)) === "bookmark", "the bookmark to be kept", 12_000);
+    await forget();
+    assert.equal(await icon(), "its own", "not the bookmark");
+
+    // Once found it is kept, and not looked up again for a week; then the
+    // old one is shown while the new one is fetched.
+    const keep = (days) =>
+      b.evaluate(async (days) => {
+        const canvas = new OffscreenCanvas(32, 32);
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#00f";
+        ctx.fillRect(0, 0, 32, 32);
+        const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+        const { engineIcons } = await chrome.storage.local.get("engineIcons");
+        engineIcons.ebay = { ...engineIcons.ebay, icon: "data:image/png;base64," + btoa(String.fromCharCode(...bytes)), at: Date.now() - days * 86_400_000 };
+        await chrome.storage.local.set({ engineIcons });
+      }, days);
+    const stored = async () => wears(await b.evaluate(async () => (await chrome.storage.local.get("engineIcons")).engineIcons.ebay.icon));
+    await keep(6);
+    assert.equal(await icon(), "blue");
+    await new Promise((r) => setTimeout(r, 700));
+    assert.equal(await stored(), "blue", "not looked up again");
+    await keep(8);
+    assert.equal(await icon(), "blue");
+    await until(async () => (await stored()) === "its own", "it to be renewed");
+    assert.equal(await icon(), "its own");
+    for (const id of [tab, other, linked]) await b.evaluate((id) => chrome.tabs.remove(id).catch(() => {}), id);
   });
 
   await t.test("a space after an engine's shortcut is Tab, in Open/Find and on the new tab page", async () => {
@@ -4416,7 +4513,7 @@ test("new tab page", async (t) => {
 
     await open("you");
     await until(async () => page.evaluate(() => !!document.querySelector(".xm-globe")), "a snow globe", 5000);
-    assert.equal(await card(), "for you");
+    await until(async () => (await card()) === "for you", "its card", 5000);
     // As it starts and a quarter of the way through, whatever else the browser is busy with.
     const lurched = await page.evaluate(() => {
       document.querySelector(".xm-globe").click();
@@ -4430,8 +4527,11 @@ test("new tab page", async (t) => {
     });
     assert.ok(lurched.least > 5 && lurched.most < 60, `every one of them, and not across the page: ${JSON.stringify(lurched)}`);
 
-    // It is all still so on another page.
-    await go("2026-12-25T18:00");
+    // It is all still so on another page (one the sheep turns up on: not all of them do every time).
+    for (let i = 0; i < 12; i++) {
+      await go("2026-12-25T18:00");
+      if (await page.evaluate(() => farm.animals.some((a) => a.kind === "sheep"))) break;
+    }
     await until(async () => wears("sheep", ".xm-sweater"), "it still in its sweater", 5000);
     assert.deepEqual(await page.evaluate(() => [document.querySelectorAll(".xm-gift.open").length, document.querySelectorAll(".xm-gift").length, !!document.querySelector(".xm-globe")]), [3, 8, true]);
     await done();
@@ -5401,7 +5501,7 @@ test("icons, bookmarks and sleeping tabs", async (t) => {
     await page.locator("#query").fill("rocket");
     await page.locator(".cell.picked", { hasText: "🚀" }).waitFor();
     assert.match(await page.locator("#hints").innerText(), /rocket/);
-    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter").catch(() => {}); // it closes itself, maybe before the key is up
     await until(async () => (await at()).icon === "🚀", "the icon to be set");
 
     page = await open("set icon", "Update icon");

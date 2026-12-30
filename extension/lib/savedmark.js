@@ -5,7 +5,7 @@
 // The session map "marked" ({ tabId: the tab's own favicon address }) says
 // which tabs wear one, and what they had before.
 
-import { SIZE, browserIcon, drawDisc, drowsy, isOurs, isSleepingIcon, loadImage, toDataUrl, waitTab } from "./asleep.js";
+import { SIZE, browserIcon, drawDisc, drowsy, isOurs, isSleepingIcon, loadImage, toDataUrl, waitTab, wearsBadge } from "./asleep.js";
 import { pageKey } from "./model.js";
 import { getWorkspaces, sess, sessUpdate } from "./store.js";
 
@@ -34,6 +34,14 @@ async function raster(url) {
 // What the browser shows for a page without an icon.
 let globe;
 const globeIcon = () => (globe ||= raster(browserIcon("https://no-icon.invalid/")).then((r) => toDataUrl(r.canvas)));
+
+// Whether the icon the browser has on file for a page is the site's own: not
+// the globe, and not one we drew on. It keeps what a tab wore last, so a page
+// that was put to sleep has its moon on file, and a saved link its bookmark.
+export async function hasOwnIcon(pageUrl) {
+  const drawn = await raster(browserIcon(pageUrl)).catch(() => null);
+  return !!drawn && !wearsBadge(drawn.ctx) && (await toDataUrl(drawn.canvas)) !== (await globeIcon());
+}
 
 // The tab's own icon with the mark on it. The browser's copy is preferred (it
 // reads every format), but it may be a moment behind the tab.
