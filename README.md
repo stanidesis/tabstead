@@ -53,7 +53,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 <img src="docs/screenshots/find-home.png" alt="Before typing: the open workspaces, one playing “Morning Fields · The Hay Bales” with a pause button, then recent workspaces and tabs" width="620" />
 
 - **Archived** results wait behind one row at the end, such as "4 archived results".
-- `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window.
+- `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window. A search asks [which window](#search-engines) instead.
 - **Split view:** `⇧↵` opens a tab, saved link, bookmark, page or search on the right of the tab you are on, the two side by side. `⇧⇥` and then `↵` puts it on the left. An open tab is brought over from wherever it is, out of its workspace; anything else opens as a new tab. If your tab is already split, the new one takes its partner's place. On the new tab page, the new tab page is the other half.
 - **Open new window** opens an empty one on the screen you are looking at. **Open new private window** does the same with a private one. TabStead keeps nothing of private windows: they aren't workspaces, and aren't saved or synced.
 - `⌘C` / `Ctrl+C` copies the link of the highlighted row (`⌘L` / `Ctrl+L` too, in the Open / Find window).
@@ -103,6 +103,8 @@ The browser uses `⌘⇧A` for its own tab search, so it may not hand the key to
 ### Search engines
 
 Type the start of an engine's name, press `Tab`, and type your query. Or use its keyword and a space: `eb`, `Space`, `vintage lamp`. If you meant the keyword as a word, `Backspace` puts it back. An engine wears its site's icon, in the list and in the box, once you have searched there, or been on its site: the browser keeps icons only for pages you have visited, so TabStead looks one up in your history. It keeps the icon in this browser, and looks again after a week. Twelve engines are set up. To add another, search for something on the site, copy the address, and paste it into **Add search engine…** in Open / Find. TabStead finds where your search goes in the address and drops the rest, reads the site's name from its page, and suggests a shortcut. You can type another shortcut, or a shortcut and then a name. Settings has the full list to edit.
+
+To search in another window, press `⌘↵` / `Ctrl+↵` on a search, or hold the key and click it (while you hold it, the row reads “Search eBay for “vintage lamp” in…”). Your open windows are listed, the one you used last first, then **New window** and the one you are in. Below them are your closed workspaces: choose one and it opens where you are, with the search in front. Type to find any of them. The search opens in a new tab, and you are taken to it. `⌫` goes back to the search.
 
 <img src="docs/screenshots/find-engine.gif" alt="Typing “eba”, pressing Tab, then searching eBay for “vintage lamp”" width="620" />
 

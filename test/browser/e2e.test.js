@@ -926,6 +926,154 @@ test("sync between two browsers", async (t) => {
   });
 });
 
+test("a search in another window: ⌘↵ asks which", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const [win] = await b.windows();
+  const mod = process.platform === "darwin" ? "Meta" : "Control";
+  await b.call("saveSettings", { patch: { engines: [{ id: "ebay", name: "eBay", keyword: "eb", url: site.page("search") + "?q=%s" }], defaultEngine: "ebay" } });
+  const result = (q) => `${site.page("search")}?q=${encodeURIComponent(q)}`;
+  await b.openTab(win.id, site.page("home"));
+  await b.call("adoptWindow", { windowId: win.id, name: "Home" });
+  const other = async (name, page) => {
+    const { id } = await b.evaluate((url) => chrome.windows.create({ url, focused: true }), site.page(page));
+    await until(async () => (await b.state()).bindings[id] && (await b.urls(id)).length, `${name}'s window`);
+    if (name) await b.call("adoptWindow", { windowId: id, name });
+    return id;
+  };
+  const barn = await other("Barn", "hay");
+  const field = await other("Field", "wheat");
+  const loose = await other("", "stray");
+  const shed = await b.call("createWorkspace", { name: "Shed", open: false });
+  await b.call("addLink", { wsId: shed, url: site.page("spade"), title: "Spade" });
+  const attic = await b.call("createWorkspace", { name: "Attic", open: false });
+  await b.call("archiveWorkspace", { wsId: attic });
+  // The test browser doesn't tell which window has the focus: the extension is
+  // told which were used last, and which it brings to the front is noted.
+  await b.evaluate((order) => {
+    chrome.storage.session.set({ windowOrder: order });
+    const update = chrome.windows.update.bind(chrome.windows);
+    chrome.windows.update = (id, to) => (to.focused && (self.broughtUp = id), update(id, to));
+  }, [win.id, field, barn]);
+  const errors = [];
+  const finder = async (where = `palette.html?win=${win.id}&stay=1`) => {
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/${where}`);
+    await page.locator("#hints").waitFor({ state: "attached" });
+    return page;
+  };
+  const titles = (page) => page.locator(".item .title").allInnerTexts();
+  const shown = async (windowId, url) => until(async () => (await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: true }), windowId)).some((x) => (x.pendingUrl || x.url) === url), `${url} in front`);
+  const lastUsed = (windowId) => until(async () => (await b.evaluate(() => self.broughtUp)) === windowId, "to be taken there");
+  const looseName = (await b.state()).workspaces[(await b.state()).bindings[loose]].name;
+
+  await t.test("holding the key says so, and ⌘↵ lists the windows, then the closed workspaces", async () => {
+    const page = await finder();
+    await page.locator("#query").click();
+    await page.keyboard.type("eb");
+    await page.keyboard.press("Space");
+    await page.keyboard.type("old hats");
+    const row = page.locator(".item").first().locator(".title");
+    await row.filter({ hasText: /^Search eBay for “old hats”$/ }).waitFor();
+    assert.match(await page.locator("#hints").innerText(), /choose window/);
+    await page.keyboard.down(mod);
+    assert.equal(await row.innerText(), "Search eBay for “old hats” in…");
+    if (process.env.SHOT_WHERE) await page.screenshot({ path: process.env.SHOT_WHERE + "-held.png" });
+    await page.keyboard.up(mod);
+    assert.equal(await row.innerText(), "Search eBay for “old hats”");
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator("#chip", { hasText: "Search eBay for “old hats” in" }).waitFor();
+    assert.deepEqual(await titles(page), ["Field", "Barn", looseName, "New window", "Home", "Shed"], "the one used last first; nothing archived");
+    assert.deepEqual(await page.locator("#results .group").allTextContents(), ["Open windows", "Closed workspaces"]);
+    assert.match(await page.locator(".item", { hasText: looseName }).innerText(), /on “Page stray”/, "an unsaved one says what it shows");
+    if (process.env.SHOT_WHERE) await page.screenshot({ path: process.env.SHOT_WHERE + "-list.png" });
+    // Back out, to the search as it was, and once more to where you were before.
+    await page.keyboard.press("Backspace");
+    assert.deepEqual([await page.locator("#chip").innerText(), await page.locator("#query").inputValue()], ["eBay", "old hats"]);
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.keyboard.type("bar");
+    await page.locator(".item.selected", { hasText: "Barn" }).waitFor();
+    await page.keyboard.press("Enter").catch(() => {});
+    await shown(barn, result("old hats"));
+    await lastUsed(barn);
+    assert.ok((await b.urls(barn)).includes(site.page("hay")), "in a tab of its own");
+  });
+
+  await t.test("the same without going into the engine, and by clicking", async () => {
+    let page = await finder();
+    await page.locator("#query").fill("eb magnifying glasses");
+    await page.locator(".item.selected", { hasText: "Search eBay for “magnifying glasses”" }).waitFor();
+    // Only the search you are on changes: the web search below is one too.
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator("#chip", { hasText: "magnifying glasses" }).waitFor();
+    await page.keyboard.press("Backspace");
+    assert.equal(await page.locator("#query").inputValue(), "eb magnifying glasses");
+    await page.keyboard.down(mod);
+    await page.locator(".item", { hasText: "Search eBay for “magnifying glasses” in…" }).click();
+    await page.keyboard.up(mod);
+    await page.locator(".item", { hasText: "Field" }).click().catch(() => {});
+    await shown(field, result("magnifying glasses"));
+    await lastUsed(field);
+
+    // The web search at the bottom of the list, where ⌫ comes back to.
+    page = await finder();
+    await page.locator("#query").fill("zebra");
+    const web = page.locator(".item", { hasText: "Search eBay for “zebra”" });
+    await web.click({ modifiers: [mod] });
+    await page.locator("#chip", { hasText: "zebra" }).waitFor();
+    // A long search is cut short there, to leave room to type.
+    await page.keyboard.press("Backspace");
+    await page.locator("#query").fill("eb a lamp shaped like a goose for the hall");
+    await page.locator(".item.selected", { hasText: "goose" }).waitFor();
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator("#chip", { hasText: "Search eBay for “a lamp shaped like a goo…” in" }).waitFor();
+    await page.keyboard.press("Backspace");
+    await page.locator("#query").fill("zebra");
+    await web.click({ modifiers: [mod] });
+    await page.locator("#chip", { hasText: "zebra" }).waitFor();
+    // Anything but a search still opens in a new window with ⌘↵: not asked here.
+    const before = (await b.windows()).map((w) => w.id);
+    await page.keyboard.type("new win");
+    await page.locator(".item.selected", { hasText: "New window" }).waitFor();
+    await page.keyboard.press("Enter").catch(() => {});
+    const made = await until(async () => (await b.windows()).find((w) => !before.includes(w.id)), "a new window");
+    await shown(made.id, result("zebra"));
+    await b.evaluate((id) => chrome.windows.remove(id), made.id);
+  });
+
+  await t.test("on the new tab page, and in the window you are in", async () => {
+    await b.evaluate((id) => chrome.windows.update(id, { focused: true }), win.id);
+    let page = await finder("newtab.html?at=2026-06-22T12:00");
+    const here = await page.evaluate(async () => (await chrome.windows.getCurrent()).id);
+    await page.locator("#bar input").click();
+    await page.keyboard.type("eb");
+    await page.keyboard.press("Space");
+    await page.keyboard.type("boots");
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator("#chip", { hasText: "Search eBay for “boots” in" }).waitFor();
+    if (process.env.SHOT_WHERE) await page.screenshot({ path: process.env.SHOT_WHERE + "-new.png" });
+    await page.locator(".item", { hasText: "this window" }).click();
+    await page.waitForURL(result("boots"));
+    assert.equal(await b.evaluate(async (url) => (await chrome.tabs.query({ url: url.split("?")[0] + "*" })).find((x) => x.url === url)?.windowId, result("boots")), here, "in this very tab");
+    assert.deepEqual(errors, []);
+  });
+
+  await t.test("a closed workspace opens, with the search in front", async () => {
+    const page = await finder();
+    await page.locator("#query").fill("eb rakes");
+    await page.locator(".item.selected", { hasText: "“rakes”" }).waitFor();
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator(".item", { hasText: "Shed" }).click().catch(() => {});
+    const at = await until(async () => Number(Object.entries((await b.state()).bindings).find(([, id]) => id === shed)?.[0]), "it to open");
+    await shown(at, result("rakes"));
+  });
+});
+
 test("right-clicking a link: Open in… or Save to… a workspace", async (t) => {
   const site = await startSite();
   const b = await launch();
@@ -1316,13 +1464,13 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     await choose(page, "Research", "New tab group “Research”");
     // Last question: stay, or go there too. Backspace takes it back.
     assert.equal(await page.locator("#chip").innerText(), "Move tab › Reading room › Research");
-    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Move only", "Move and switch"]);
+    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Move and switch", "Move only"]);
     assert.match(await page.locator(".item .subtitle").first().innerText(), /“Page b” to Reading room/);
     await page.keyboard.press("Backspace");
     assert.equal(await page.locator("#chip").innerText(), "Move tab › Reading room");
     await choose(page, "Research", "New tab group “Research”");
-    await page.locator(".item.selected", { hasText: "Move only" }).waitFor();
-    await page.keyboard.press("Enter");
+    await page.locator(".item.selected", { hasText: "Move and switch" }).waitFor();
+    await choose(page, "only", "Move only");
     await until(async () => (await ws(closed)).tabs.length === 1, "the tab to arrive");
     const there = await ws(closed);
     assert.deepEqual(there.tabs.map((x) => [x.url, x.title]), [[urls[1], "Page b"]]);
@@ -1339,8 +1487,8 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     await choose(page, "bench", "Workbench");
     await page.locator(".item.selected", { hasText: "No group" }).waitFor();
     await page.keyboard.press("Enter");
-    await page.locator(".item.selected", { hasText: "Move only" }).waitFor();
-    await page.keyboard.press("Enter");
+    await page.locator(".item.selected", { hasText: "Move and switch" }).waitFor();
+    await choose(page, "only", "Move only");
     await until(async () => (await b.urls(openWin)).includes(urls[3]), "the tab to arrive");
     await until(async () => (await ws(open)).tabs.some((x) => x.url === urls[3]) && (await ws(home)).tabs.length === 2, "both workspaces to be saved");
     assert.deepEqual(await b.urls(win.id), [urls[0], urls[2]]);
@@ -1456,7 +1604,7 @@ test("move or save the tab you are on, from Open/Find", async (t) => {
     await choose(page, "move", "Move tab");
     await choose(page, "Harvest", "New workspace “Harvest”");
     assert.equal(await page.locator("#chip").innerText(), "Move tab › Harvest");
-    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Move only", "Move and switch"]);
+    assert.deepEqual(await page.locator(".item .title").allInnerTexts(), ["Move and switch", "Move only"]);
     await page.keyboard.press("Backspace");
     assert.equal(await page.locator("#chip").innerText(), "Move tab");
     assert.equal((await named("Harvest")).length, 0, "not made until the tab is moved");

@@ -498,6 +498,10 @@ const api = {
       sections: layout.sections.map((s) => ({ id: s.id, name: s.name })),
       // Windows, the one used last first (as far as is known).
       windowOrder,
+      // `on`: the page you looked at last there.
+      windows: windows
+        .filter((w) => !w.incognito)
+        .map((w) => ({ id: w.id, wsId: bindings[w.id] || null, tabs: w.tabs.length, on: w.tabs.filter((t) => /^https?:/.test(t.url || "")).sort((x, y) => (y.lastAccessed || 0) - (x.lastAccessed || 0))[0]?.title || "" })),
       // How many tabs Close other tabs and Close duplicate tabs would close.
       counts: await closing.closeCounts(windows, windowId, windowOrder),
       settings,
@@ -580,7 +584,7 @@ const api = {
     const win = newWindow ? null : await normalWindow(windowId);
     if (!win) return chrome.windows.create({ url, focused: true });
     await chrome.tabs.create({ windowId: win.id, url, active: true });
-    await chrome.windows.update(win.id, { focused: true });
+    await chrome.windows.update(win.id, { focused: true, ...(win.state === "minimized" ? { state: "normal" } : {}) });
   },
 
   // A new window on the screen it was asked for from (`screen`: its usable
