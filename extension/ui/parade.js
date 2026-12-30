@@ -1,7 +1,7 @@
 // Animals strolling along the title bar of the Open/Find window, after its
 // name. Only text: the title is written anew a few times a second.
 
-import { easterDay, emergence, groundhogDay, halloween, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, foolsDay, fathersDay, hanukkah, independenceDay, mothersDay, columbusDay, newYear, patricksDay, presidentsDay, sawShadow, thanksgiving, valentinesDay, veteransDay } from "../lib/holidays.js";
+import { christmas, easterDay, emergence, groundhogDay, halloween, holidayChoice, holidayShift, lunarMainDay, lunarNewYear, foolsDay, fathersDay, hanukkah, independenceDay, mothersDay, columbusDay, newYear, patricksDay, presidentsDay, sawShadow, thanksgiving, valentinesDay, veteransDay } from "../lib/holidays.js";
 
 const ANIMALS = ["🐮", "🐶", "🐷", "🐔", "🐴", "🐰", "🐱", "🐭", "🐹", "🦊", "🐻", "🐼", "🐨", "🐸", "🐵", "🐯", "🦁", "🐺", "🐥", "🦄"];
 // These are seen from the side and face left, so that going right they walk
@@ -109,7 +109,7 @@ export function startParade() {
   // 🎉 on New Year's, 🧧 at Lunar New Year, 💕 on Valentine's Day, 🎩 on
   // Presidents' Day, 🍀 on St. Patrick's Day, an egg at Easter (a chick
   // once one has been found), 💐 on Mother's Day, 👔 on
-  // Father's Day, 🎆 on Independence Day; on Groundhog Day, once the forecast is out, what it is.
+  // Father's Day, 🎆 on Independence Day, 🎄 in December up to Christmas; on Groundhog Day, once the forecast is out, what it is.
   const trail = () => {
     const at = holidayNow();
     if (newYear(at, timeZone)) return "🎉";
@@ -127,7 +127,10 @@ export function startParade() {
     if (halloween(at, timeZone)?.part === "day") return "🎃";
     if (veteransDay(at, timeZone)) return "🎖️";
     if (thanksgiving(at, timeZone)?.part === "day") return "🥧";
+    const xmas = christmas(at, timeZone);
+    if (xmas && xmas.part !== "advent") return "🎄";
     if (hanukkah(at, timeZone, air.place)) return "🕎";
+    if (xmas) return "🎄";
     const gd = groundhogDay(at, timeZone);
     if (!gd) return null;
     const out = emergence(gd.year, timeZone, air.place);

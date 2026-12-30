@@ -58,6 +58,7 @@
 // The page marks elements animals may stand on with `data-perch`, and gives
 // the shape of the ground as a function of x.
 
+import { christmasWear, goggles, hisHands, hisHat, hisSweater, sweater, sweaterSleeve, yarn } from "./tree.js";
 import { bedsheet, costume, crate, lanternHeld, pail } from "./costumes.js";
 import { hisScarf, knitted } from "./menorah.js";
 import { edge, LINE, shaded } from "./shade.js";
@@ -340,15 +341,16 @@ const breath = (hy) => [[59, 3, 0], [62, 2.4, 0.5]].map(([x, r, late]) => `<circ
 // bare: without anything that is only shown at times (in a photograph).
 // crown: the colours of the flowers in its crown, with that.
 // upright: up on its hind legs, for a bull with something to do.
-export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = null, upright = false } = {}) {
+// spec: what it looks like, for one that isn't of SPECIES (a reindeer).
+export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = null, upright = false, spec = null, flies = false } = {}) {
   const [coat, marking, wear] = skin.split("-");
-  const s = { ...SPECIES[kind], ...COATS[kind][Number(coat)] };
+  const s = spec ?? { ...SPECIES[kind], ...COATS[kind][Number(coat)] };
   // Markings are a shade off the coat: darker on a light coat, paler on a dark one.
   const mark = light(s.body) ? `color-mix(in srgb, ${s.body} 58%, ${INK})` : `color-mix(in srgb, ${s.body} 45%, #fff4e2)`;
   const legH = s.tall ? 17 : 13;
   const legY = 54 - legH;
   const sock = (x) => (marking === "socks" ? `<path d="M${x} 48.5 h6 v2.5 a3 3 0 0 1 -6 0 z" ${part(mark)}/>` : "");
-  const leg = (x, cls, fill) => `<g class="leg ${cls}"><rect x="${x}" y="${legY}" width="6" height="${legH}" rx="3" ${part(fill)}/>${sock(x)}${kind === "bull" && !bare ? sockAndSandal(x) : ""}</g>`;
+  const leg = (x, cls, fill) => `<g class="leg ${cls}"><rect x="${x}" y="${legY}" width="6" height="${legH}" rx="3" ${part(fill)}/>${sock(x)}${kind === "bull" && !bare ? sockAndSandal(x) : ""}${bare ? "" : sweaterSleeve(kind, x, legY)}</g>`;
   const far = `color-mix(in srgb, ${s.legs} 78%, ${INK})`;
   const by = s.tall ? 27 : 31; // body centre
 
@@ -380,6 +382,7 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
     small: `<path d="M44 ${hy - 9} q-3 -5 0 -7" fill="none" stroke="#f3e3c3" stroke-width="3" stroke-linecap="round"/><path d="M56 ${hy - 9} q3 -5 0 -7" fill="none" stroke="#f3e3c3" stroke-width="3" stroke-linecap="round"/>`,
     big: `<path d="M43 ${hy - 8} q-9 -3 -7 -12" fill="none" stroke="#f3e3c3" stroke-width="3.2" stroke-linecap="round"/><path d="M57 ${hy - 8} q9 -3 7 -12" fill="none" stroke="#f3e3c3" stroke-width="3.2" stroke-linecap="round"/>`,
     back: `<path d="M45 ${hy - 9} q-2 -8 -8 -8" fill="none" stroke="#b9a58c" stroke-width="3" stroke-linecap="round"/><path d="M55 ${hy - 9} q2 -8 8 -8" fill="none" stroke="#b9a58c" stroke-width="3" stroke-linecap="round"/>`,
+    antlers: `<path d="M45 ${hy - 9} q-1 -9 -8 -14 M43.4 ${hy - 15} q-5 0 -8 -3.6 M39.4 ${hy - 20.6} q2 -3 1.4 -6 M55 ${hy - 9} q1 -9 8 -14 M56.6 ${hy - 15} q5 0 8 -3.6 M60.6 ${hy - 20.6} q-2 -3 -1.4 -6" fill="none" stroke="#e0c49a" stroke-width="2.6" stroke-linecap="round"/>`,
   }[s.horns] || "";
   // A mane down the back of the neck (behind the head) and a forelock (in front of it).
   const mane = s.mane ? `<path d="M43 ${hy - 8} q-9 4 -8 17 q7 -3 9 -11 z" ${part(s.mane)}/>` : "";
@@ -388,6 +391,7 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
     ? `<ellipse class="muzzle" cx="50" cy="${hy + 4}" rx="5.5" ry="4" ${part(s.muzzle)}/><circle cx="48" cy="${hy + 4}" r="1" fill="${INK}"/><circle cx="52" cy="${hy + 4}" r="1" fill="${INK}"/>`
     : `<ellipse class="muzzle" cx="50" cy="${hy + 5}" rx="6.5" ry="4.5" ${part(s.muzzle)}/><circle cx="47.8" cy="${hy + 4.5}" r="0.9" fill="${INK}"/><circle cx="52.2" cy="${hy + 4.5}" r="0.9" fill="${INK}"/>`;
   const extras =
+    (s.redNose ? `<circle cx="50" cy="${hy + 3}" r="3.1" ${part("#e23b34", 0.6)}/>` : "") +
     (s.ring ? `<path d="M47.5 ${hy + 8} a2.6 2.6 0 0 0 5 0" fill="none" stroke="#ffb23e" stroke-width="1.6" stroke-linecap="round"/>` : "") +
     (s.beard ? `<path d="M47 ${hy + 9} q3 7 6 0 z" ${part(s.muzzle)}/>` : "") +
     (s.tongue ? `<path class="tongue" d="M49 ${hy + 8} q1.5 5 3 0 z" ${part("#f47c8e", 0.5)}/>` : "");
@@ -403,10 +407,11 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
     flower: `${petals}<circle cx="58.5" cy="${hy - 8}" r="1.7" ${part("#ffb23e", 0.45)}/>`,
     tag: `<rect x="36.2" y="${hy - 2.5}" width="4.4" height="5.6" rx="1.2" ${part("#ffb23e", 0.55)}/>`,
   }[wear] || "";
+  const wears = bare ? 0 : skinHash(kind, skin);
   const wool = bare ? { hat: "", scarf: "" } : woollens(kind, skin, hy);
   const dress = bare
-    ? crown?.length ? flowerCrown(hy, crown) : ""
-    : `${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}${luckyWear(kind, skin, hy)}${rancherDisguise(kind, skin, hy)}${easterWear(kind, skin, hy)}${flowerCrown(hy)}${julyWear(kind, skin, hy)}${sailorCap(kind, skin, hy, s.legs)}${sideCap(kind, hy, foreleg(hy, s.legs))}${kind === "bull" ? dadFace(hy, !light(s.head)) : necktie(kind, skin, hy)}`;
+    ? flies ? goggles(hy) : crown?.length ? flowerCrown(hy, crown) : ""
+    : `${partyHat(kind, skin, hy)}${lunarCollar(hy)}${valentineBow(kind, skin, hy)}${presidentHat(kind, skin, hy)}${luckyWear(kind, skin, hy)}${rancherDisguise(kind, skin, hy)}${easterWear(kind, skin, hy)}${flowerCrown(hy)}${julyWear(kind, skin, hy)}${sailorCap(kind, skin, hy, s.legs)}${sideCap(kind, hy, foreleg(hy, s.legs))}${christmasWear(hy, wears >>> 6)}${kind === "pig" ? goggles(hy) : ""}${kind === "goat" ? yarn(hy) : ""}${kind === "bull" ? dadFace(hy, !light(s.head)) : necktie(kind, skin, hy)}`;
   const eye = (x) =>
     `<g class="eye"><circle cx="${x}" cy="${hy - 1.5}" r="2.6" ${part("#fff", 0.5)}/><circle class="pupil" cx="${x}" cy="${hy - 1.5}" r="1.5" fill="${INK}"/></g>`;
 
@@ -426,10 +431,10 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
     <defs><clipPath id="b-${kind}"><ellipse cx="30" cy="${by}" rx="19.5" ry="13.5"/></clipPath></defs>
     ${bare ? "" : `<g class="spray">${SPRAY}</g>`}
     <g class="whole">
-      ${leg(16, "l2", far)}${leg(37, "l1", far)}
+      ${leg(16, "l2", far)}${leg(37, "l1 fore", far)}
       ${bare ? "" : paperTail(kind, by, skinHash(kind, skin))}<g class="tail">${tail}</g>
-      ${body}${spots}${saddle}${bare ? "" : tape(by)}${bare ? "" : sailorShirt(kind, by)}${dressed.body}
-      ${leg(21, "l1", s.legs)}${leg(42, "l2", s.legs)}
+      ${body}${spots}${saddle}${bare ? "" : tape(by)}${bare ? "" : sailorShirt(kind, by) + sweater(kind, by)}${dressed.body}
+      ${leg(21, "l1", s.legs)}${leg(42, "l2 fore", s.legs)}
       ${head}
       ${bare ? "" : rosette(by)}
     </g>
@@ -521,7 +526,7 @@ export function drawRancher({ swap = {} } = {}) {
       <path d="M17.5 31 h13 v17 h-13 z" ${part("#3f5c8a")}/><path d="M18.5 31 l-2 -5.5 M29.5 31 l2 -5.5" fill="none" stroke="#3f5c8a" stroke-width="2.6" stroke-linecap="round"/>
       <circle cx="19.6" cy="33" r="1" fill="#ffb23e"/><circle cx="28.4" cy="33" r="1" fill="#ffb23e"/>
       <g class="captain"><path d="M12.6 32 q0.6 -7.6 11.4 -7.6 q10.8 0 11.4 7.6 l1.6 18 q-13 3.4 -26 0 z" ${part("#26356e")}/><path d="M24 25 V51" stroke="#e3b341" stroke-width="1.5"/><path d="M12.4 41.6 q11.6 3 23.2 0 v3.4 q-11.6 3 -23.2 0 z" fill="#5b3216"/><rect x="21.4" y="42" width="5.2" height="4.4" rx="0.8" fill="#e3b341"/><path d="M17.6 26.4 q6.4 5 12.8 0 q-1 -3.4 -6.4 -3.4 q-5.4 0 -6.4 3.4 z" ${part("#fffdf8", 0.6)}/></g>
-      ${coat}
+      ${coat}${hisSweater}
       <g class="suit"><path d="M12 33 q0 -9 12 -9 q12 0 12 9 v9 q0 8 -12 8 q-12 0 -12 -8 z" ${part(PINK)}/><ellipse cx="25" cy="38" rx="7.4" ry="9" ${part("#fff0f5", 0.5)}/></g>
       <g class="arm front">${netHeld}${cardHeld}<rect x="30.5" y="11" width="5.5" height="18" rx="2.7" ${part("#d8432a")}/><g class="taper"><path d="M33.2 12 V-9" stroke="#8a5433" stroke-width="1.7" stroke-linecap="round"/><circle class="ember" cx="33.2" cy="-10" r="4.6" fill="#ffb23e" opacity="0.45"/><circle cx="33.2" cy="-10" r="2" fill="#fff4c2"/></g><circle cx="33.2" cy="11" r="3" ${part("#f2c79b")}/>${paw(30.5, 11)}${sleeve(30.5, 11, 18)}</g>
       <g class="flag"><path d="M33.2 14 V-22" stroke="#8a5433" stroke-width="1.8" stroke-linecap="round"/><g class="flying"><rect x="34" y="-22" width="24" height="16" fill="#fffaf0" stroke="#4a2238" stroke-width="0.6"/>${Array.from({ length: 12 }, (_, i) => `<rect x="${34 + (i % 3) * 8 + (Math.floor(i / 3) % 2) * 4}" y="${-22 + Math.floor(i / 3) * 4}" width="4" height="4" fill="#3a2430"/>`).join("")}</g></g>
@@ -580,7 +585,7 @@ export function drawRancher({ swap = {} } = {}) {
       </g>
       <g class="poppy-held"><path d="M46.6 28 Q48 18 52.4 11" fill="none" stroke="#3f7a33" stroke-width="1.5" stroke-linecap="round"/><g transform="translate(52.8 9.6)">${POPPY}</g><circle cx="47" cy="20.5" r="2.6" ${part("#f2c79b", 0.6)}/></g>
       <g class="folded-flag"><path d="M14 41.5 L34.5 41.5 L24.2 28.5 z" ${part("#2b3f7e", 0.5)}/><g fill="#fffaf0"><circle cx="24.2" cy="33" r="0.9"/><circle cx="21" cy="37.2" r="0.9"/><circle cx="27.4" cy="37.2" r="0.9"/><circle cx="24.2" cy="38.8" r="0.9"/></g><path d="M13.2 30 Q12.6 41.5 22 41" fill="none" stroke="#c23a24" stroke-width="5.2" stroke-linecap="round"/>${tucked}<circle cx="23.6" cy="41" r="2.7" ${part("#f2c79b", 0.6)}/></g>
-      ${lanternHeld}${crate}
+      ${lanternHeld}${crate}${hisHands}
       <g class="hat-at-heart">
         <g transform="translate(29 34) rotate(14)"><ellipse rx="8.6" ry="10" ${part("#b97b40")}/><ellipse cx="0.4" cy="-0.4" rx="5.7" ry="6.8" fill="#6b2647"/><ellipse cx="0.7" cy="-0.8" rx="4.9" ry="5.9" ${part("#d19455")}/><path d="M0.6 -4.6 q1.4 3.6 0 7.4" fill="none" stroke="#a9713a" stroke-width="1.1" stroke-linecap="round"/></g>
         <path d="M13.2 30 Q10.6 42 20.6 39.4" fill="none" stroke="#c23a24" stroke-width="5.2" stroke-linecap="round"/><circle cx="22.4" cy="39" r="2.8" ${part("#f2c79b", 0.6)}/>
@@ -606,7 +611,7 @@ export function drawRancher({ swap = {} } = {}) {
           <path d="M16 10 q-0.5 -10.5 9 -10.5 q9.5 0 9 10.5 z" ${part("#d19455")}/>
           <path d="M16.2 7.6 q8.8 2.6 17.6 0" fill="none" stroke="#6b2647" stroke-width="2.2"/>
         </g>
-        ${peakedCap}
+        ${peakedCap}${hisHat}
         <g class="tophat">
           <ellipse cx="25" cy="9.6" rx="12" ry="2.8" ${part("#2e2433")}/>
           <path d="M17.6 9.4 l0.8 -17.4 q6.6 -2 13.2 0 l0.8 17.4 q-7.4 2.2 -14.8 0 z" ${part("#2e2433")}/>
@@ -641,7 +646,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // States in which an animal is up on its hind legs.
 const UPRIGHT = ["folded", "nodding", "tongs", "singed", "serve", "hammer", "slap"];
-const AT_WORK = [...UPRIGHT, "posted", "munch", "aim", "spit", "stamp", "spy", "aye", "cower", "salute", "march", "posting"]; // … and all in which it is where its job is
+const AT_WORK = [...UPRIGHT, "posted", "munch", "aim", "spit", "stamp", "spy", "aye", "cower", "salute", "march", "posting", "kneel", "sing"]; // … and all in which it is where its job is
 
 const GRAVITY = 1500; // px/s²
 const MAX_ANIMALS = 40; // the page stays smooth, and there is room to walk
@@ -2399,7 +2404,8 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   }
 
   // One of a kind drops in, if there is room.
-  const bring = (kind) => (animals.length < MAX_ANIMALS ? spawn(kind, { y: -70, onGround: still }) : null);
+  // from: { x, y, skin }, if it matters.
+  const bring = (kind, from = {}) => (animals.length < MAX_ANIMALS ? spawn(kind, { y: -70, onGround: still, ...from }) : null);
 
   function comeOut(door, plan, words, at, hat, facing) {
     if (rancher || still) return false;
@@ -2985,6 +2991,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
     lead,
     court,
     bring,
+    leave: (a) => animals.includes(a) && remove(a), // off the farm
     attend,
     knock,
     proclaim,

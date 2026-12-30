@@ -463,6 +463,25 @@ export function dreidelTurn(letter, { pot, coins }) {
   return { pot: pot + 1, coins: coins - 1 };
 }
 
+// ---- Christmas ----
+//
+// All of December up to the 25th: "advent" until the 23rd, then "eve" and
+// "day". `day` is the day of the month, `seconds` since midnight.
+export function christmas(date, timeZone) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  if (t.month !== 12 || t.day > 25) return null;
+  return { year: t.year, day: t.day, part: t.day === 24 ? "eve" : t.day === 25 ? "day" : "advent", hour: t.hour, seconds: t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000 };
+}
+export const LISTS_AT = 12 * 3600 + 24 * 60; // 12:24 on 12/24: the letters to Santa are read out
+export const HOMEWARD_AT = 23 * 3600 + 50 * 60; // that night the pig is brought back
+export const PRESENTS_AT = 6 * 3600; // and not a minute before
+// When the lights on the barn are switched on, on a day of December, and when
+// the sleigh comes on the 24th, once it is properly dark: in seconds since
+// midnight, between four and ten.
+export const lightsAt = (year, day, timeZone, place = placeFor(timeZone)) => darkAt([year, 12, day], timeZone, place);
+export const sleighAt = (year, timeZone, place = placeFor(timeZone)) => darkAt([year, 12, 24], timeZone, place, -10);
+
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
 // Day and the Lantern Festival. On its other days Valentine's Day or
 // Presidents' Day, whose main day it is, wins the barn and the rancher.
@@ -857,6 +876,60 @@ export const HOLIDAYS = [
         about: "The last night: all of the lamps are lit and shine in the pond, the rancher plays his fiddle and they all dance round in a circle. And then something is said about the lantern.",
         days: 7,
         at: (year, timeZone, place) => hms(lightingAt(year, 8, timeZone, place) - 8),
+      },
+    ],
+  },
+  {
+    id: "christmas-tree",
+    name: "the Christmas tree",
+    about: "From the first of December there is a tree by the fields, and one more ornament to hang on it every day: click the tree. There is one for each of the year's holidays and one for each of the animals. If it hasn't snowed, two of the sheep do what they can about a snowman. Double-click the barn for a carol.",
+    date: () => [12, 12],
+    moments: [
+      {
+        key: "lights",
+        name: "the lights",
+        about: "Just before dark: the rancher switches on the lights on the barn and the fence, and nothing happens. One of the bulbs must be loose.",
+        at: (year, timeZone, place) => hms(lightsAt(year, 12, timeZone, place) - 6),
+      },
+    ],
+  },
+  {
+    id: "christmas-eve",
+    name: "Christmas Eve",
+    about: "Santa hats, and antlers on a string. At 12:24 the rancher reads out what everybody has asked Santa for, and one of them would like to fly. After dark a sleigh lands on the barn, and at midnight the animals have something to say.",
+    date: () => [12, 24],
+    moments: [
+      {
+        key: "lists",
+        name: "the wish lists",
+        about: "Just before 12:24: the rancher reads out the animals' letters to Santa, and laughs at one of them.",
+        at: () => [12, 23, 54],
+      },
+      {
+        key: "sleigh",
+        name: "the sleigh",
+        about: "Just before the sleigh comes: it lands on the barn with a reindeer that has a cold. Somebody has to take its place.",
+        at: (year, timeZone, place) => hms(sleighAt(year, timeZone, place) - 6),
+      },
+      {
+        key: "midnight",
+        name: "midnight",
+        about: "Half a minute to midnight: a star over the barn, and the animals kneel. They say that on Christmas Eve they can speak, for a minute. They already could. Not like this, though.",
+        at: () => [23, 59, 32],
+      },
+    ],
+  },
+  {
+    id: "christmas-day",
+    name: "Christmas Day",
+    about: "Presents under the tree, from six in the morning. Click one and the animal it is for comes and opens it; the rancher's mother has been knitting. One of them is for the rancher, and one is for you: a snow globe, to shake. Double-click the barn for a carol.",
+    date: () => [12, 25],
+    moments: [
+      {
+        key: "presents",
+        name: "the presents",
+        about: "Nine in the morning, and nothing opened yet.",
+        at: () => [9, 0, 0],
       },
     ],
   },

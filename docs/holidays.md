@@ -33,7 +33,7 @@ decided. Each holiday gets its own design section before it is built.
   `about`: a sentence or two on what happens, for Settings.
 - **Overlaps.** Holidays that land together share the farm, as long as their
   pieces don't clash (Hanukkah's menorah has the left of the nearest field to
-  itself, so a Christmas tree has to stand somewhere else). When two want the same spot, the one whose main day it is
+  itself, so the Christmas tree stands on the hill on the right). When two want the same spot, the one whose main day it is
   wins. Lunar New Year's main days are its Eve, its Day and the Lantern
   Festival; on any of its other days Valentine's Day or Presidents' Day has
   the barn, the fence, the rancher's double-click and the title bar, and the
@@ -62,14 +62,14 @@ decided. Each holiday gets its own design section before it is built.
 | Veterans Day | Nov 11 | The day; the inspection at 11:00; the campfire at dusk | The rancher in his old uniform, the animals in caps; a surprise inspection and a medal, a flyover, thank-you letters, a march, the flag folded at sunset, an old friend by the fire |
 | Thanksgiving | 4th Thursday of Nov | The harvest from Monday to Sunday; the Thursday, with dinner at 4:00; the leftovers on Friday | A turkey the rancher runs after with a net all day, only to invite it to dinner; what everybody is thankful for; a parade with a balloon that gets away |
 | Hanukkah | Computed (25 Kislev) | From the first day until sunset on the last; one more light every evening at sunset | A big menorah of fence posts and lanterns, lit from a ladder; the barn's old lantern, which should have gone out on the first night; dreidel for chocolate coins; a dreidel big enough to stand on |
-| Christmas Eve / Day | Dec 24–25 | Barn lights from Dec 1; the tree decorated from Dec 15; the sleigh on the night of the 24th | Santa hats, lights, a decorated tree, a sleigh across the sky |
+| Christmas | Dec 1–25 | The tree and the lights from Dec 1; the wish lists at 12:24 pm on the 24th, the sleigh after dark, midnight; presents on the 25th | One ornament a day; lights that won't come on; a pig that flies; a minute in which the animals speak in whole sentences; sweaters; a snow globe of the farm |
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
 second duck, a mountain, a rainbow, a flying saucer (cardboard), a rabbit,
 chicks and a hen, the animals' little ones, six ducklings, the rancher's
-mother, three ships, bats, an old friend of the rancher's, a turkey and a
-giant dreidel.
+mother, three ships, bats, an old friend of the rancher's, a turkey, a giant
+dreidel, reindeer and a sleigh.
 
 ## New Year's Eve / Day (built)
 
@@ -831,3 +831,52 @@ was turned down).
 - **Overlaps.** On New Year's Eve 2027 the eighth light is lit at sundown, and
   still burns for the fireworks at midnight. In 2032 the first two nights are in
   Thanksgiving's week: the harvest stays, but for what was where the menorah is.
+
+## Christmas (built)
+
+Code: `lib/holidays.js` (`christmas()`, `lightsAt()`, `sleighAt()`),
+`ui/christmas.js` (everything that happens), `ui/tree.js` (the tree and its
+ornaments, the presents, the snow globe, the snowmen, the lights and what they
+wear), `ui/sleigh.js` (the sleigh, the reindeer and the star), and `bring()` and
+`leave()` in `ui/animals.js`.
+
+Santa and his sleigh, and no Nativity. The one story that runs through it is the
+pig's: "when pigs fly", at lunch on the 24th, and by dinner it does.
+
+- **From December 1st** there is a tree on the hill right of the workspace cards,
+  or on the nearest field where there is no room for it there. Click it once a day
+  to hang an ornament; days you missed can be caught up. There are 24: one for each
+  of the year's holidays and one for each kind of animal. Click one of them to be
+  told about it. On the 25th the animals have hung any that were left, and a click
+  puts the star up. Which are hung is kept for the year in this browser.
+- **The lights** on the barn and the fence come on at dusk (the sun 4° down), and
+  on dark mornings. The rancher counts down, and nothing happens. It is the goat.
+- **The snowman** looks like the rancher when there is really snow on the ground.
+  When there isn't, it is two sheep and a carrot.
+- **Double-click the barn** for a carol: "fa la la la moo". The goat holds the last
+  note until a bulb goes.
+- **The 24th.** Santa hats, or antlers on a string. At 12:24 the rancher reads out
+  the letters to Santa. Once it is dark (the sun 10° down) the sleigh lands on the
+  barn, a reindeer short: it has a cold, and stays by the barn in a blanket. The pig
+  goes in its place, badly at first. The rancher comes out with his cocoa in time to
+  see it. After that they pass over every few minutes. At ten to twelve the pig is
+  dropped off.
+- **Midnight.** A star over the barn, and the animals kneel; then for a minute they
+  speak in perfect sentences, until the rancher opens the door.
+- **The 25th,** from six in the morning: click a present, and the animal it is for
+  opens it. They are sweaters, from the rancher's mother, worn for the rest of the
+  day, but for the goat's, which it eats. The rancher gets a framed photograph of a
+  pig in flight and hangs it on the barn. Yours is a snow globe with the farm in it;
+  shake it, and the farm is shaken.
+- **Open / Find title bar:** the animals trail 🎄.
+- **Settings:** the tree, the lights, Christmas Eve, its wish lists, sleigh and
+  midnight, and Christmas Day and its presents. What you hang or open while it is
+  only being shown is not kept.
+- **Reduced motion.** The tree, the presents and the globe can be clicked and say
+  what they are; the reindeer and the presents are there once the sleigh has been.
+- **Hidden tabs** set nothing off. A page opened later finds it as it would have
+  been.
+- **Overlaps.** Hanukkah comes first: nothing begins while its lamps are being lit.
+  In 2027 its first night is the 24th, lit before sunset, with the sleigh an hour
+  later. Its dreidel has the double-click and its 🕎 the title bar, except on the
+  24th and 25th.

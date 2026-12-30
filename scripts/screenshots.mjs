@@ -658,6 +658,23 @@ await shines("…bone dry.", "…since the first night.", 2600);
 await page.evaluate(() => localStorage.removeItem("tabstead.hanukkah"));
 gif("hanukkah", nights, 760);
 
+// Christmas: the sleigh, with a pig in front, off the barn's roof; over the
+// rancher and his cocoa; a word at midnight; and the presents.
+const merry = [];
+const jingles = (from, to, more) => parade(from, to, more, merry, "christmas");
+await page.evaluate(() => localStorage.setItem("tabstead.christmas", JSON.stringify({ year: 2026, hung: 24, star: false, opened: [], pig: null })));
+await farm("at=2026-12-24T18:01:52", 0); // it comes at 18:02 there
+await jingles("on, Dasher! on, OINK!", "it's FLYING!", 0);
+await jingles("HI, BOSS!", "HI, BOSS!", 3000);
+await farm("at=2026-12-24T23:59:33", 1500);
+await page.evaluate(() => farm.kinds().includes("dog") || farm.bring("dog")); // one of the seven may not be there
+await jingles("I know that it is only a ball. I have always known. I love it regardless.", "I know that it is only a ball. I have always known. I love it regardless.", 2600);
+await farm("at=2026-12-25T09:00");
+await page.evaluate(() => ["sheep", "horse", "bull", "cow", "you", "dog", "goat", "pig", "rancher"].forEach((who, i) => ["cow", "goat"].includes(who) && document.querySelectorAll(".xm-gift")[i].click()));
+await jingles("a sweater!", "delicious. thank her for me.", 1200);
+await page.evaluate(() => localStorage.removeItem("tabstead.christmas"));
+gif("christmas", merry, 760);
+
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {
   await farm("at=2026-06-22T10:30");

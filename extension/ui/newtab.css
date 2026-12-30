@@ -4647,6 +4647,540 @@ footer button:hover {
   }
 }
 
+/* Christmas: hats and antlers, sweaters, the tree and the presents, the globe,
+   the snowman, the lights, the sleigh and the reindeer with a cold, midnight,
+   and a carol. Names begin with xm-, but for the hats. */
+.animal :is(.santahat, .xm-antlers, .xm-sweater, .xm-goggles, .xm-yarn),
+.rancher :is(.xm-his-sweater, .xm-cocoa, .xm-string, .xm-baton, .xm-photo, .xm-letters) {
+  display: none;
+}
+.xm-hats .animal :is(.santahat, .xm-antlers),
+.animal.xm-wool .xm-sweater,
+.animal.xm-wool .xm-yarn,
+.xm-day .animal .xm-goggles,
+.xm-puller .xm-goggles,
+.xm-day.xm-knitted .rancher .xm-his-sweater,
+.rancher.with-cocoa .xm-cocoa,
+.rancher.with-string .xm-string,
+.rancher.with-baton .xm-baton,
+.rancher.with-photo .xm-photo,
+.rancher.with-letters .xm-letters {
+  display: inline;
+}
+.xm-hats .animal :is(.woolhat, .on-head),
+.xm-day .animal.pig .santahat,
+.xm-day .animal.pig .xm-antlers {
+  display: none;
+}
+/* Not display: none, as drawings share their shades by colour (shaded()). */
+.xm-hats .rancher .strawhat,
+.rancher:is(.with-cocoa, .with-string, .with-baton, .with-photo, .with-letters) :is(.arm.front, .brow) {
+  opacity: 0;
+}
+.rancher.with-photo:is([data-state="out"], [data-state="stroll"]) .xm-photo {
+  display: none;
+}
+.rancher.with-photo:is([data-state="out"], [data-state="stroll"]) .arm.front {
+  opacity: 1;
+}
+.rancher .steam {
+  animation: xm-steam 1.6s ease-in-out infinite;
+}
+@keyframes xm-steam {
+  0% { opacity: 0; transform: translateY(2px); }
+  40% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-3px); }
+}
+.rancher[data-state="conduct"] .xm-baton {
+  transform-box: view-box;
+  transform-origin: 33.6px 30px;
+  animation: xm-conduct 0.9s ease-in-out infinite;
+}
+@keyframes xm-conduct {
+  0%, 100% { transform: rotate(-16deg); }
+  25% { transform: rotate(14deg) translateX(3px); }
+  50% { transform: rotate(-8deg) translateX(-3px); }
+  75% { transform: rotate(18deg); }
+}
+.rancher[data-state="conduct"] .whole {
+  animation: bob 0.45s ease-in-out infinite;
+}
+.rancher[data-state="hoot"] .whole {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: xm-hoot 0.24s ease-in-out infinite alternate;
+}
+@keyframes xm-hoot {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(-12deg) translateY(-1.5px); }
+}
+.rancher:is([data-state="conduct"], [data-state="hoot"], [data-state="told"]):is(.with-cocoa, .with-baton) .brow {
+  opacity: 0;
+}
+
+/* down on its knees */
+.animal[data-state="kneel"] .fore {
+  transform: translate(-1px, 0) rotate(62deg) scaleY(0.72);
+}
+.animal[data-state="kneel"] .whole {
+  transform-origin: 26% 100%;
+  transform: rotate(11deg) translateY(1px);
+}
+.animal[data-state="kneel"] .head {
+  transform: rotate(20deg);
+}
+.animal[data-state="kneel"] :is(.whole, .fore) {
+  transition: transform 0.9s ease-in-out;
+}
+.animal[data-state="kneel"] .eye {
+  animation: none;
+  transform: scaleY(0.12);
+}
+.animal[data-state="sing"] .head {
+  animation: xm-sing 0.5s ease-in-out infinite alternate;
+}
+.animal[data-state="sing"] .own-muzzle {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: xm-mouth 0.25s ease-in-out infinite alternate;
+}
+@keyframes xm-sing {
+  from { transform: rotate(-14deg); }
+  to { transform: rotate(-6deg) translateY(-1px); }
+}
+@keyframes xm-mouth {
+  to { transform: scaleY(1.35); }
+}
+/* What they say in that minute is in whole sentences. */
+.xm-learned .animal:not(.rancher) .says {
+  top: auto;
+  bottom: calc(100% + 2px);
+  width: max-content;
+  max-width: 236px;
+  padding: 5px 12px 6px;
+  border-radius: 14px;
+  white-space: normal;
+  text-align: center;
+  font: italic 500 13px/1.32 Georgia, "Times New Roman", serif;
+  background: #fffaf0;
+}
+.xm-learned .animal:not(.rancher) .says.show {
+  animation-duration: 5.4s;
+}
+.animal .says.xm-held {
+  animation: none;
+  opacity: 1;
+  transform: translateX(-50%);
+}
+.xm-looking-up .animal:not(.rancher) .pupil {
+  transform: translate(0.4px, -1.2px) !important;
+}
+
+.xm-tree,
+.xm-gift,
+.xm-globe,
+.xm-snowman,
+.xm-deer,
+.xm-sleigh,
+.xm-over-barn,
+.xm-item,
+.xm-wire,
+.xm-pop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.xm-tree > svg,
+.xm-gift > svg,
+.xm-globe > svg,
+.xm-snowman > svg,
+.xm-deer > svg,
+.xm-over-barn > svg,
+.xm-item > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.xm-tree > svg {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.xm-orn {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+.xm-orn:hover {
+  animation: xm-dangle 0.9s ease-out;
+}
+.xm-orn.swings {
+  animation: xm-dangle 1.2s ease-out;
+}
+@keyframes xm-dangle {
+  0%, 100% { transform: none; }
+  15% { transform: rotate(20deg); }
+  38% { transform: rotate(-15deg); }
+  60% { transform: rotate(9deg); }
+  80% { transform: rotate(-4deg); }
+}
+.xm-orn.fresh {
+  animation: xm-hang 0.9s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes xm-hang {
+  0% { transform: translateY(120px) scale(0.3) rotate(-40deg); opacity: 0; }
+  30% { opacity: 1; }
+}
+.xm-star.fresh {
+  animation: xm-star 1.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes xm-star {
+  0% { transform: translateY(260px) scale(0.2) rotate(-200deg); opacity: 0; }
+  30% { opacity: 1; }
+}
+.xm-halo {
+  animation: xm-twinkle 2.6s ease-in-out infinite;
+}
+.xm-halo.t1 {
+  animation-delay: -0.9s;
+}
+.xm-halo.t2 {
+  animation-delay: -1.7s;
+}
+@keyframes xm-twinkle {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.1; }
+}
+.xm-flicker .xm-lights,
+.xm-flicker .xm-tree .xm-halo {
+  animation: xm-flicker 0.34s steps(1) infinite;
+}
+@keyframes xm-flicker {
+  0%, 60% { opacity: 1; }
+  30%, 80% { opacity: 0.25; }
+}
+
+/* What there is to say about something you clicked. */
+.xm-says {
+  position: absolute;
+  z-index: 10;
+  max-width: 250px;
+  padding: 6px 13px 7px;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: var(--aubergine);
+  font: 600 12px/1.35 var(--font);
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: 0 2px 8px rgb(28 14 36 / 0.35);
+  pointer-events: none;
+  animation: xm-says 0.28s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.xm-says b {
+  display: block;
+  color: #b5202e;
+  font-weight: 800;
+}
+.xm-says small {
+  display: block;
+  margin-top: 1px;
+  color: #7d6270;
+  font-size: 10.5px;
+}
+@keyframes xm-says {
+  from { opacity: 0; transform: translateY(12px) scale(0.6); }
+}
+
+.xm-gift {
+  z-index: 3;
+  transform-origin: 50% 92%;
+}
+.xm-gift > svg {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.xm-gift.open > svg {
+  pointer-events: none;
+}
+.xm-gift.lands > svg {
+  animation: xm-lands 0.7s ease-in var(--late, 0s) backwards;
+}
+@keyframes xm-lands {
+  0% { transform: translateY(-420px) rotate(-60deg); opacity: 0; }
+  20% { opacity: 1; }
+  70% { transform: none; }
+  82% { transform: scale(1.14, 0.84); }
+}
+.xm-gift.shaken > svg {
+  animation: xm-shaken 0.16s ease-in-out infinite alternate;
+}
+@keyframes xm-shaken {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(7deg) translateY(-2px); }
+}
+.xm-gift.pops .xm-lid {
+  animation: xm-pops 0.7s ease-out forwards;
+}
+@keyframes xm-pops {
+  to { transform: translate(16px, -46px) rotate(120deg); opacity: 0; }
+}
+.xm-gift.waits > svg {
+  animation: xm-waits 5s ease-in-out infinite;
+}
+@keyframes xm-waits {
+  0%, 88%, 100% { transform: none; }
+  91% { transform: rotate(-6deg) translateY(-3px); }
+  94% { transform: rotate(6deg); }
+  97% { transform: rotate(-3deg); }
+}
+
+.xm-globe {
+  z-index: 3;
+  transform-origin: 50% 90%;
+}
+.xm-globe > svg {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.xm-globe.shaken > svg {
+  animation: xm-globe 0.13s ease-in-out 6 alternate;
+}
+@keyframes xm-globe {
+  from { transform: translate(-6px, -9px) rotate(-13deg); }
+  to { transform: translate(6px, -7px) rotate(13deg); }
+}
+.xm-flake {
+  transform: translateY(calc(-24px + var(--to) * 0.12));
+  opacity: 0;
+}
+.xm-globe.snows .xm-flake {
+  animation: xm-snows 2.6s linear var(--late) infinite;
+}
+@keyframes xm-snows {
+  0% { transform: translate(0, -34px); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translate(var(--to), 24px); opacity: 0; }
+}
+.xm-globe.snows .xm-flakes {
+  animation: xm-settles 9s linear forwards;
+}
+@keyframes xm-settles {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.xm-globe.shaken .xm-tiny {
+  animation: xm-slide 0.4s ease-in-out 2 alternate;
+}
+@keyframes xm-slide {
+  from { transform: translateX(-7px); }
+  to { transform: translateX(8px); }
+}
+
+.xm-snowman {
+  z-index: 6;
+}
+.xm-snowman > * {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.xm-snowman .xm-stack {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.xm-snowman .xm-stack svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.xm-snowman .xm-stack .xm-over,
+.xm-deer .xm-over {
+  position: absolute;
+  inset: 0;
+}
+.xm-snowman .xm-stack.upper {
+  transform-origin: 45% 100%;
+  animation: xm-wobble 3.4s ease-in-out infinite;
+}
+@keyframes xm-wobble {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50% { transform: rotate(2.4deg); }
+}
+.xm-snowman.sways .xm-stack.upper {
+  animation: xm-sways 1.1s ease-in-out 2;
+}
+@keyframes xm-sways {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-13deg); }
+  70% { transform: rotate(14deg); }
+}
+.xm-snowman .eye,
+.xm-deer .eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: blink 4.2s infinite;
+}
+
+.xm-deer {
+  z-index: 2;
+}
+.xm-deer > svg:first-child {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.xm-deer.sneezes {
+  animation: xm-sneeze 0.5s ease-out;
+}
+@keyframes xm-sneeze {
+  40% { translate: 5px 2px; }
+}
+
+/* In front of everything, and clicks go through. */
+.xm-sleigh {
+  z-index: 9;
+  width: 0;
+  height: 0;
+}
+.xm-sleigh.far {
+  z-index: 2;
+}
+.xm-rig {
+  position: absolute;
+  left: -113px;
+  top: -76px;
+  width: 226px;
+  height: 76px;
+}
+.xm-hull {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100px;
+  overflow: visible;
+}
+.xm-reins {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.xm-puller {
+  position: absolute;
+  left: 100px;
+  bottom: 2px;
+  width: 58px;
+}
+.xm-puller.lead {
+  left: 164px;
+}
+.xm-puller svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.xm-sleigh.flies .leg {
+  transform-box: fill-box;
+  transform-origin: 50% 12%;
+  animation: step 0.3s ease-in-out infinite;
+}
+.xm-sleigh.flies .leg.l2 {
+  animation-direction: reverse;
+}
+.xm-sleigh.flies .xm-rein {
+  transform-box: view-box;
+  transform-origin: 60px 32px;
+  animation: xm-reining 0.5s ease-in-out infinite alternate;
+}
+@keyframes xm-reining {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(6deg); }
+}
+.xm-sleigh .lead.empty {
+  opacity: 0;
+}
+
+.xm-over-barn {
+  z-index: 1;
+  opacity: 0.75;
+  transition: opacity 2.5s;
+}
+.xm-over-barn .xm-beam {
+  opacity: 0;
+  transition: opacity 2.5s;
+}
+.xm-over-barn.bright,
+.xm-over-barn.bright .xm-beam {
+  opacity: 1;
+}
+.xm-over-barn .xm-shine {
+  animation: xm-shine 3.4s ease-in-out infinite;
+}
+@keyframes xm-shine {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+
+.xm-item {
+  z-index: 8;
+}
+.xm-item.falls {
+  animation: xm-mug 0.62s ease-in forwards;
+}
+@keyframes xm-mug {
+  to { translate: 9px var(--down); rotate: 130deg; }
+}
+.xm-shards {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.xm-wire {
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+}
+.xm-pop {
+  z-index: 9;
+  width: 60px;
+  margin: -30px 0 0 -30px;
+  animation: xm-burst 0.6s ease-out forwards;
+}
+@keyframes xm-burst {
+  from { scale: 0.2; }
+  60% { opacity: 1; }
+  to { scale: 1.5; opacity: 0; }
+}
+.xm-lyric {
+  position: absolute;
+  z-index: 9;
+  transform: translate(-50%, -100%);
+  padding: 4px 18px 5px;
+  border-radius: 999px;
+  background: #b5202e;
+  color: #fffaf0;
+  font: 700 15px/24px var(--font);
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgb(28 14 36 / 0.4);
+  pointer-events: none;
+}
+.xm-lyric i {
+  font-style: normal;
+  opacity: 0.45;
+  transition: opacity 0.15s;
+}
+.xm-lyric i.sung {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.xm-tree, .xm-gift, .xm-globe, .xm-snowman, .xm-deer, .xm-sleigh, .xm-over-barn, .xm-lights) *,
+  .xm-says {
+    animation: none !important;
+  }
+}
+
 /* a firework lighting up the farm */
 .glow {
   position: absolute;

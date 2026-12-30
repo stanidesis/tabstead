@@ -194,7 +194,7 @@ The weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-comme
 
 ### Holidays
 
-On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day, Easter, Mother's Day, Memorial Day, Father's Day, Independence Day, Columbus Day, Halloween, Veterans Day, Thanksgiving and Hanukkah.
+On some days the farm dresses up for the occasion. So far, New Year's, Groundhog Day, Lunar New Year, Valentine's Day, Presidents' Day, St. Patrick's Day, April Fools' Day, Easter, Mother's Day, Memorial Day, Father's Day, Independence Day, Columbus Day, Halloween, Veterans Day, Thanksgiving, Hanukkah and Christmas.
 
 - **December 31st:** the animals wear party hats (instead of their woolly ones in the cold) and the barn has the coming year on a string of pennants. A firework goes up now and then, more as the evening goes on, from behind the far hills. By day they leave puffs of smoke; under rain, snow or fog you only see the clouds light up.
 - **Midnight:** the animals stop and look up for the last ten seconds, then a volley goes off and they jump. The rancher comes out to blow a party horn, and the show goes on for twenty minutes. Double-click the barn on the 31st or the 1st and he blows it for you before going after the animals.
@@ -266,7 +266,11 @@ On **Mother's Day** some of the animals have little ones, who trail about after 
 
 <img src="docs/screenshots/hanukkah.gif" alt="Hanukkah: the rancher stands on a ladder, which one of the animals pushes along a menorah of lanterns while he lights three of them and the helper; he runs on top of a giant spinning dreidel until it throws him off; and on the eighth night, with every lamp lit, he finds the barn's old lantern has been dry since the first" width="760" />
 
-Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. The ones still to come are listed in [docs/holidays.md](docs/holidays.md).
+**Christmas** starts on December 1st, with a tree. Click it once a day to hang one more ornament: there is one for each of the year's holidays, and one for each of the animals. At dusk the rancher switches on the lights, and nothing happens. (It's the goat.) If there's real snow the animals have built a snowman that looks like him; if there isn't, two sheep are standing on each other with a carrot. On the 24th at 12:24 he reads out everybody's letters to Santa. The pig wants to fly. After dark a sleigh lands on the barn, one reindeer short, and somebody has to fill in. At midnight the animals can speak, for one minute, in whole sentences. In the morning, click the presents: the rancher's mother has been knitting. One is for you. Give it a good shake. Double-click the barn on any of these days for a carol.
+
+<img src="docs/screenshots/christmas.gif" alt="Christmas: a sleigh on the barn's roof, with a pig in front of it in place of a reindeer, drops off the roof, skims the field over the ducking animals and climbs away; the rancher drops his mug of cocoa as it passes over; at midnight a dog says it knows that it is only a ball; and in the morning the animals open sweaters under the tree" width="760" />
+
+Holidays go by your computer's clock. In Settings you can turn them off, or show one whatever the date: pick it from the list, or go through them with ‹ and ›. Some have a moment to jump to, such as the countdown to midnight, the groundhog's forecast or the next parade. Pages already open change straight away. You can also put a time in the page's address: `newtab.html?at=2026-12-31T23:59:45`. What was decided for each of them is in [docs/holidays.md](docs/holidays.md).
 
 ### And the rest
 

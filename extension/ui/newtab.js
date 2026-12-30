@@ -8,7 +8,7 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, seasonAt, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { columbusDay, easterDay, fathersDay, foolsDay, groundhogDay, halloween as halloweenDay, hanukkah as hanukkahDay, holidayChoice, holidayShift, independenceDay, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, thanksgiving as thanksgivingDay, UNVEIL_NOON, valentinesDay, veteransDay } from "../lib/holidays.js";
+import { christmas as christmasDay, columbusDay, easterDay, fathersDay, foolsDay, groundhogDay, halloween as halloweenDay, hanukkah as hanukkahDay, holidayChoice, holidayShift, independenceDay, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, thanksgiving as thanksgivingDay, UNVEIL_NOON, valentinesDay, veteransDay } from "../lib/holidays.js";
 import { clover, fourLeafAt, fourLeafClover, potOfGold, rainbow, startPatrick } from "./patrick.js";
 import { daffodils, eggInPlace, startEaster } from "./easter.js";
 import { mendable, mendedBale, mendedDoor, mendedFence, mendedScarecrow, mendedSilo, mendedTree, mown, startFathers } from "./fathers.js";
@@ -19,6 +19,8 @@ import { barnFans, firecracker, recordFlag, slice, SLICES, startIndependence } f
 import { BIG, mailbox, startVeterans } from "./veterans.js";
 import { startThanksgiving } from "./thanksgiving.js";
 import { startHanukkah } from "./hanukkah.js";
+import { startChristmas } from "./christmas.js";
+import { barnLights, fenceLights, hungPhoto } from "./tree.js";
 import { dropped, inThePond, menorah } from "./menorah.js";
 import { baleStack, cornShock, fallen } from "./turkey.js";
 import { flagpole, POLE, poppies, startMemorial } from "./memorial.js";
@@ -168,6 +170,7 @@ let halloween = null; // Halloween and the week before, see halloween.js
 let veterans = null; // Veterans Day, see veterans.js
 let thanksgiving = null; // Thanksgiving and that week, see thanksgiving.js
 let hanukkah = null; // Hanukkah, see hanukkah.js
+let christmas = null; // Christmas and the days up to it, see christmas.js
 let inLight = (hex) => hex; // a colour in the light there is, see c() in drawScene()
 let carved = null; // Presidents' Day: { year, faces } once the faces on the mountain are settled
 // Where the groundhog's burrow is: on the front field, right of the middle.
@@ -267,6 +270,7 @@ function drawScene() {
   const vets = veterans?.state; // Veterans Day
   const harvest = thanksgiving?.state ? harvestSpots() : null; // Thanksgiving, and the days around it
   const lamps = hanukkah?.state; // Hanukkah
+  const xmas = christmas?.state; // Christmas, and December up to it
   // What can be drawn on the map that day (PLACES in columbus.js).
   const chart = (key, drawn) => (sails && drawn ? `<g data-chart="${key}">${drawn}</g>` : drawn);
   // What a bull can fix that day, as it is or as he left it.
@@ -413,6 +417,7 @@ function drawScene() {
         ${mum ? mothersBanner({ c }) : ""}
         ${usa ? barnFans(c) : ""}
         ${sails ? barnBanner(c) : ""}
+        ${xmas ? barnLights({ c, on: xmas.lights }) + (xmas.photo ? hungPhoto(c) : "") : ""}
       </g>
       ${boo?.paper ? papered(c, boo.paper, boo.fresh === "paper") : ""}
       ${dark ? `<circle cx="60" cy="45" r="34" fill="#ffe08a" opacity="0.22"/>` : ""}
@@ -551,7 +556,7 @@ function drawScene() {
   // On Presidents' Day and Independence Day, bunting.
   const draped = (pd && !lunarBarn) || usa ? bunting({ posts: postXs, y: (x) => midY(x) - 21 * u, u, c }) : "";
   if (mendedPost !== null) posts += mendable("fence", mendedFence({ xs: postXs.slice(mendedPost - 1, mendedPost + 2), y: midY, u, c }), ` data-post="${mendedPost}"`);
-  const fence = rail(10) + rail(20) + draped + (off.has("lollies") ? wrong("lollies", posts) : posts) + hung;
+  const fence = rail(10) + rail(20) + draped + (off.has("lollies") ? wrong("lollies", posts) : posts) + hung + (xmas ? fenceLights({ posts: postXs, y: (x) => midY(x) - 21 * u, u, c, on: xmas.lights }) : "");
 
   // Presidents' Day: the mountain on the skyline, right of the workspace
   // cards, and whose faces are on it, settled once it is first seen.
@@ -618,9 +623,12 @@ function drawScene() {
   // Trees stand to the right of the workspace cards, where they can be seen.
   const clear = Math.min(w - 60 * u, (w + 880) / 2 + 40 * u);
   const room = w - clear;
+  // But for where the Christmas tree is.
+  const taken = (px, half) => xmas?.tree.field === 0 && Math.abs(px - xmas.tree.x) < xmas.tree.half + half * u;
+  const treeAt = (px, size, apples) => (taken(px, 30 * size) ? "" : tree(px / w, size, apples));
   const trees = room > 150 * u
-    ? tree((clear + room * 0.3) / w, 1.1, true) + tree((clear + room * 0.78) / w, 0.8, false)
-    : tree(0.955, 0.85, true);
+    ? treeAt(clear + room * 0.3, 1.1, true) + treeAt(clear + room * 0.78, 0.8, false)
+    : treeAt(0.955 * w, 0.85, true);
 
   const bar = (x1, x2, dy, tilt) => {
     const cx = ((x1 + x2) / 2) * w;
@@ -636,7 +644,7 @@ function drawScene() {
   const farGap = (w - 880) / 2 - (hx + 182 * kb); // between the barn and the workspace cards
   const standing = [
     `${eggs(0, true)}${trees}${roaming(0, true)}
-     ${room > 150 * u ? bush(clear + room * 0.56, farY, 0.62, "#8a2f55") : ""}
+     ${room > 150 * u && !taken(clear + room * 0.56, 20) ? bush(clear + room * 0.56, farY, 0.62, "#8a2f55") : ""}
      ${barn}
      ${flagOn(0)}${mailOn(0)}
      ${farGap > 64 * u && mast?.field !== 0 ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
@@ -1228,7 +1236,8 @@ function setAnimals() {
 // on Columbus Day he asks who sails with him; at Halloween he is a ghost; on
 // Veterans Day he marches them across the hill; at Thanksgiving there is a
 // parade, and the day after he looks for his hat; at Hanukkah he
-// brings out a dreidel he carved.
+// brings out a dreidel he carved; in December, and at Christmas, he conducts a
+// carol.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
@@ -1259,7 +1268,8 @@ document.addEventListener("dblclick", (e) => {
   } else if (groundhogDay(holidayNow(), timeZone)) {
     const words = groundhog?.forecast ? WORDS[groundhog.forecast] : "not yet!";
     farm.celebrate(barnAt.door, { chaseAfter: true, act: "read", hat: "top", words, at: hornSpot() });
-  } else if (!ny && hanukkahDay(holidayNow(), timeZone, sky.place)) hanukkah?.call();
+  } else if (!ny && hanukkahDay(holidayNow(), timeZone, sky.place) && (christmasDay(holidayNow(), timeZone)?.part ?? "advent") === "advent") hanukkah?.call();
+  else if (christmasDay(holidayNow(), timeZone)) christmas?.call();
   else if (ny) farm.celebrate(barnAt.door, { chaseAfter: true, words: `happy ${ny.year}!`, at: hornSpot() });
   else farm.chase(barnAt.door);
 });
@@ -1546,6 +1556,36 @@ hanukkah = startHanukkah({
   still: stillPage,
 });
 globalThis.hanukkah = hanukkah;
+christmas = startChristmas({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  farm: () => farm,
+  barn: () => {
+    if (!barnAt) return null;
+    const kb = 0.66 * Math.max(0.7, Math.min(1.35, innerHeight / 800));
+    const k = Number(kb.toFixed(1)); // as it is drawn, see n() in drawScene()
+    return { door: barnAt.door, box: barnAt, ridge: { x: barnAt.left + 8 * kb + 60 * k, y: barnAt.top + 6 * kb - 2 * k } };
+  },
+  grounds: [farY, midY, groundY],
+  light: (hex, keep) => inLight(hex, keep),
+  place: () => sky.place,
+  cards: () => {
+    const box = grid.getBoundingClientRect();
+    return box.width && box.height ? box : null;
+  },
+  // Below the weather sign and the logo, where they are.
+  overhead: (x1, x2) => Math.max(0, ...[...document.querySelectorAll("#logo, #bar, #panel, #weather .board")].map((el) => el.getBoundingClientRect()).filter((b) => b.width && b.right > x1 && b.left < x2).map((b) => b.bottom)),
+  moon: () => (sky.moon.altitude > 8 && (weather?.forecast.cloud ?? 0) < 0.8 ? inSky(sky.moon, 0) : null),
+  lying: () => !!weather?.forecast.snowLying,
+  dawn: () => sky.sun.altitude < -4,
+  trying: () => !!(holidays?.page || holidays?.holiday),
+  // The lights of Hanukkah come first.
+  busy: () => hanukkah?.duty?.name === "lighting" || (hanukkah?.into !== null && hanukkah?.into > -60 && hanukkah.into < 5),
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+globalThis.christmas = christmas;
 const roost = createRoost({
   layer: document.getElementById("animals"),
   spots: birdSpots,
