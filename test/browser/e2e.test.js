@@ -926,6 +926,71 @@ test("sync between two browsers", async (t) => {
   });
 });
 
+test("workspaces are listed by when you were last in their window", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const errors = [];
+  const [win] = await b.windows();
+  await b.call("saveSettings", { patch: { keepAlive: false } });
+  await b.openTab(win.id, site.page("home"));
+  const ws = { Home: await b.call("adoptWindow", { windowId: win.id, name: "Home" }) };
+  const at = { Home: win.id };
+  for (const name of ["Barn", "Field", "Shed"]) {
+    at[name] = await b.evaluate(async (url) => (await chrome.windows.create({ url, focused: true })).id, site.page(name));
+    await until(async () => (await b.state()).bindings[at[name]] && (await b.urls(at[name])).length, `${name}'s window`);
+    ws[name] = await b.call("adoptWindow", { windowId: at[name], name });
+  }
+  // Only the window is gone to: no tab is switched. (The test browser doesn't
+  // tell which has the focus, so the extension is told.) null: another app.
+  const goTo = async (name) => {
+    await b.evaluate((id) => self.tabstead.usedWindow(id), name && at[name]);
+    await new Promise((r) => setTimeout(r, 15));
+  };
+  const listed = async () => {
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+    await page.locator(".item").first().waitFor();
+    const out = await page.evaluate(() => {
+      const out = {};
+      let head = "";
+      for (const el of document.querySelector("#results").children) {
+        if (el.className === "group") out[(head = el.textContent)] = [];
+        else out[head].push(el.querySelector(".title").textContent);
+      }
+      return out;
+    });
+    await page.close();
+    return out;
+  };
+
+  for (const name of ["Shed", "Field", "Barn", "Home"]) await goTo(name);
+  let list = await listed();
+  assert.deepEqual(list.Open, ["Barn", "Field", "Shed", "Home"], "the one you are in is last");
+  assert.deepEqual(list.Tabs.slice(0, 3), ["Page Barn", "Page Field", "Page Shed"], "and so the tabs you saw there");
+  // (Not Shed: the test's own page opens as a tab there, in front of the one it had.)
+  await goTo("Field");
+  await goTo(null);
+  await goTo("Home");
+  list = await listed();
+  assert.deepEqual(list.Open, ["Field", "Barn", "Shed", "Home"]);
+  assert.deepEqual(list.Tabs.slice(0, 2), ["Page Field", "Page Barn"]);
+
+  // Closed, they go by when you were last in them, not by when they were opened.
+  await goTo("Barn");
+  await goTo("Home");
+  for (const name of ["Barn", "Shed", "Field"]) {
+    await b.evaluate((id) => chrome.windows.remove(id), at[name]);
+    await until(async () => !(await b.state()).bindings[at[name]], `${name} to be closed`);
+  }
+  assert.deepEqual((await listed()).Recent, ["Barn", "Field", "Shed"]);
+  assert.deepEqual(errors, []);
+});
+
 test("a search in another window: ⌘↵ asks which", async (t) => {
   const site = await startSite();
   const b = await launch();

@@ -170,16 +170,26 @@ chrome.windows.onCreated.addListener((win) => {
   setTimeout(() => store.locked(() => ws.rebindWindows({ only: win.id, minShared: 2 })).catch(console.error), 2000);
 });
 chrome.windows.onFocusChanged.addListener((windowId) => {
-  if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+  if (windowId === chrome.windows.WINDOW_ID_NONE) return void usedWindow(null); // you went to another app
   namesSoon({ verify: true, only: windowId });
   usedWindow(windowId);
 });
 
-// Windows, the one used last first (for the open tabs: see paletteData).
+// Windows, the one used last first, and when each was last in front. The
+// browser itself only says when you last switched to a tab, which going from
+// one window to another doesn't change (see paletteData).
 let windowOrder = null;
 async function usedWindow(windowId) {
   windowOrder ||= (await chrome.storage.session.get("windowOrder")).windowOrder || [];
-  windowOrder = [windowId, ...windowOrder.filter((id) => id !== windowId)].slice(0, 50);
+  const [before] = windowOrder;
+  const now = Date.now();
+  if (windowId !== null) windowOrder = [windowId, ...windowOrder.filter((id) => id !== windowId)].slice(0, 50);
+  const order = windowOrder;
+  await store.sessUpdate("windowSeen", (seen) => {
+    if (before !== undefined && before !== windowId) seen[before] = now - 1; // in front until just now
+    if (windowId !== null) seen[windowId] = now;
+    for (const id of Object.keys(seen)) if (!order.includes(Number(id))) delete seen[id];
+  });
   await chrome.storage.session.set({ windowOrder });
 }
 
@@ -448,6 +458,7 @@ const api = {
     const windows = await parking.realWindows();
     const live = windows.flatMap((w) => w.tabs).sort((x, y) => x.windowId - y.windowId || x.index - y.index);
     const minimized = new Set(windows.filter((w) => w.state === "minimized").map((w) => w.id));
+    const windowSeen = await store.sess("windowSeen");
     const liveTabs = [];
     const noSplit = chrome.tabs.SPLIT_VIEW_ID_NONE ?? -1;
     const inSplit = (t) => t && t.splitViewId !== undefined && t.splitViewId !== noSplit;
@@ -458,7 +469,7 @@ const api = {
       // Which half of a split view it is, going by its neighbour in the window.
       const pairs = (other) => inSplit(other) && other.windowId === tab.windowId && other.splitViewId === tab.splitViewId;
       const side = !inSplit(tab) ? "" : pairs(live[at + 1]) ? "left" : pairs(live[at - 1]) ? "right" : "";
-      liveTabs.push({ tabId: tab.id, windowId: tab.windowId, index: tab.index, minimized: minimized.has(tab.windowId), asleep: !!tab.discarded || !!intended[tab.id], url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, pinned: !!tab.pinned, active: !!tab.active, playing: !!tab.audible, muted: !!tab.mutedInfo?.muted, at: intended[tab.id] ? 0 : tab.lastAccessed || 0 }); // `at`: last looked at; 0 if not since it was opened
+      liveTabs.push({ tabId: tab.id, windowId: tab.windowId, index: tab.index, minimized: minimized.has(tab.windowId), asleep: !!tab.discarded || !!intended[tab.id], url, title: (intended[tab.id] && savedTitle[url]) || tab.title || url, wsId, side, pinned: !!tab.pinned, active: !!tab.active, playing: !!tab.audible, muted: !!tab.mutedInfo?.muted, at: intended[tab.id] ? 0 : Math.max(tab.lastAccessed || 0, (tab.active && windowSeen[tab.windowId]) || 0) }); // `at`: last looked at; 0 if not since it was opened
     }
     // Tabs of a closed workspace that are still running say what they show now.
     const parked = await parking.parkedTabs();
@@ -487,6 +498,7 @@ const api = {
         open: openIds.has(w.id),
         tabCount: w.tabs.length,
         recent: cfg.recent?.[w.id] || 0,
+        seen: windowSeen[Object.keys(bindings).find((id) => bindings[id] === w.id)] || 0, // its window, last in front
         tabs: tabsOf[w.id],
         links: w.links,
         groups: w.groups || {},
@@ -762,4 +774,4 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 // For automated tests and for poking around in the service worker console.
-globalThis.tabstead = { dispatch, syncNow, store, ws, parking, linkMenuNow, menuClicked };
+globalThis.tabstead = { dispatch, usedWindow, syncNow, store, ws, parking, linkMenuNow, menuClicked };

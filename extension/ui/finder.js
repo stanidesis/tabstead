@@ -88,6 +88,7 @@ function buildIndex() {
       unsaved: !!w.unsaved,
       tabCount: w.tabCount,
       recent: w.recent,
+      seen: w.seen, // when its window was last in front
       current: w.id === data.currentWorkspace,
       archived: w.archived,
       playing: sound[w.id]?.length || 0,
@@ -157,6 +158,7 @@ const TASKS = {
   // ⌘↵ on a search: which window it goes to (see askWindow).
   window: { kind: "task", verb: "window", title: "Search in" },
 };
+const lastUsed = (w) => Math.max(w.recent, w.seen);
 const here = () => data.workspaces.find((w) => w.id === data.currentWorkspace) || null;
 const unsavedHere = () => data.workspaces.find((w) => w.id === data.currentWorkspace && w.unsaved) || null;
 // The tab in question, named so it is plain what is being sent.
@@ -294,7 +296,7 @@ function computeTask(text) {
   if (task.verb === "archive") {
     const list = data.workspaces
       .filter((w) => !w.archived && !w.unsaved)
-      .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || b.recent - a.recent || a.name.localeCompare(b.name))
+      .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || lastUsed(b) - lastUsed(a) || a.name.localeCompare(b.name))
       .map((w) => ({ kind: "do-archive", wsId: w.id, title: w.name, icon: w.icon, open: w.open, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : "", w.open ? "its window closes" : ""].filter(Boolean).join(" · ") }));
     return text ? rank(text, list, 60) : list;
   }
@@ -315,7 +317,7 @@ function computeTask(text) {
     const pool = data.workspaces
       .filter((w) => !w.archived && !(task.verb === "move" && w.id === data.currentWorkspace))
       // The workspace you are in comes first: that is where a tab is most often kept.
-      .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || b.recent - a.recent || a.name.localeCompare(b.name))
+      .sort((a, b) => Number(b.id === data.currentWorkspace) - Number(a.id === data.currentWorkspace) || lastUsed(b) - lastUsed(a) || a.name.localeCompare(b.name))
       .map((w) => ({ kind: "pick-ws", ws: w, title: w.name, icon: w.icon, open: w.open, subtitle: [w.section, w.id === data.currentWorkspace ? "this workspace" : ""].filter(Boolean).join(" · ") }));
     // Or out of here altogether, into a window of its own.
     if (task.verb === "move") {
@@ -578,7 +580,7 @@ const HOME = { recent: 3, tabs: 5, closed: 3 };
 function home() {
   const lastSeen = {}; // workspace → when you last looked at a tab of it
   for (const t of data.liveTabs) if (t.wsId) lastSeen[t.wsId] = Math.max(lastSeen[t.wsId] || 0, t.at);
-  const when = (w) => Math.max(w.recent, (w.open && lastSeen[w.wsId]) || 0);
+  const when = (w) => Math.max(w.recent, w.seen, (w.open && lastSeen[w.wsId]) || 0);
   const workspaces = data.index
     .filter((i) => i.kind === "workspace" && !i.archived)
     // The one you are in comes last: you are there already.

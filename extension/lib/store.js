@@ -22,6 +22,8 @@
 //   asleep     { tabId: favicon address } sleeping tabs' own icons (asleep.js)
 //   marked     { tabId: favicon address } same, for tabs wearing the saved-link mark (savedmark.js)
 //   parking    { windowId, tabs }       the window where tabs of closed workspaces wait (parking.js)
+//   windowOrder  [windowId]             windows, the one used last first
+//   windowSeen { windowId: timestamp }  when each was last in front
 //   devices    other signed-in browsers, as reported by the server
 
 import { DEFAULT_SETTINGS } from "./engines.js";

@@ -51,7 +51,17 @@ export async function windowOf(workspaceId) {
   return id === undefined ? null : Number(id);
 }
 
+// A workspace leaves its window: `recent` is from when it was opened, and you
+// may have used it long since.
+async function leaves(windowId, workspaceId) {
+  const [seen, { windowOrder = [] }] = await Promise.all([store.sess("windowSeen"), chrome.storage.session.get("windowOrder")]);
+  const last = windowOrder[0] === Number(windowId) ? Date.now() - 1 : seen[windowId] || 0;
+  await store.setCfg((c) => ({ recent: { ...c.recent, [workspaceId]: Math.max(c.recent?.[workspaceId] || 0, last) } }));
+}
+
 async function bind(windowId, workspaceId) {
+  const before = (await getBindings())[windowId];
+  if (before && before !== workspaceId) await leaves(windowId, before);
   await store.sessUpdate("bindings", (b) => {
     for (const w of Object.keys(b)) if (b[w] === workspaceId) delete b[w];
     b[windowId] = workspaceId;
@@ -63,6 +73,7 @@ async function bind(windowId, workspaceId) {
 export async function unbind(windowId) {
   const bindings = await getBindings();
   if (!(windowId in bindings)) return;
+  await leaves(windowId, bindings[windowId]);
   await store.sessUpdate("bindings", (b) => {
     delete b[windowId];
   });
