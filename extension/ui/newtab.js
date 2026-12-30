@@ -8,7 +8,7 @@ import { drawFall, drawSign, lightning, sampleWeather } from "./weather.js";
 import { LINE, shaded } from "./shade.js";
 import { feelOf } from "../lib/weather.js";
 import { mix, seasonAt, skyAt, underCloud, zoneOffset } from "../lib/sky.js";
-import { columbusDay, easterDay, fathersDay, foolsDay, groundhogDay, halloween as halloweenDay, holidayChoice, holidayShift, independenceDay, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, thanksgiving as thanksgivingDay, UNVEIL_NOON, valentinesDay, veteransDay } from "../lib/holidays.js";
+import { columbusDay, easterDay, fathersDay, foolsDay, groundhogDay, halloween as halloweenDay, hanukkah as hanukkahDay, holidayChoice, holidayShift, independenceDay, lunarMainDay, lunarNewYear, memorialDay, mothersDay, newYear, patricksDay, presidentsDay, rushmoreFaces, thanksgiving as thanksgivingDay, UNVEIL_NOON, valentinesDay, veteransDay } from "../lib/holidays.js";
 import { clover, fourLeafAt, fourLeafClover, potOfGold, rainbow, startPatrick } from "./patrick.js";
 import { daffodils, eggInPlace, startEaster } from "./easter.js";
 import { mendable, mendedBale, mendedDoor, mendedFence, mendedScarecrow, mendedSilo, mendedTree, mown, startFathers } from "./fathers.js";
@@ -18,6 +18,8 @@ import { papered, pumpkin, startHalloween } from "./halloween.js";
 import { barnFans, firecracker, recordFlag, slice, SLICES, startIndependence } from "./independence.js";
 import { BIG, mailbox, startVeterans } from "./veterans.js";
 import { startThanksgiving } from "./thanksgiving.js";
+import { startHanukkah } from "./hanukkah.js";
+import { dropped, inThePond, menorah } from "./menorah.js";
 import { baleStack, cornShock, fallen } from "./turkey.js";
 import { flagpole, POLE, poppies, startMemorial } from "./memorial.js";
 import { duckFamily, HUNG, hungPortrait, meadow, mothersBanner, pickable, startMothers } from "./mothers.js";
@@ -165,6 +167,7 @@ let columbus = null; // Columbus Day, see columbus.js
 let halloween = null; // Halloween and the week before, see halloween.js
 let veterans = null; // Veterans Day, see veterans.js
 let thanksgiving = null; // Thanksgiving and that week, see thanksgiving.js
+let hanukkah = null; // Hanukkah, see hanukkah.js
 let inLight = (hex) => hex; // a colour in the light there is, see c() in drawScene()
 let carved = null; // Presidents' Day: { year, faces } once the faces on the mountain are settled
 // Where the groundhog's burrow is: on the front field, right of the middle.
@@ -263,6 +266,7 @@ function drawScene() {
   const boo = halloween?.state; // Halloween, and the week before
   const vets = veterans?.state; // Veterans Day
   const harvest = thanksgiving?.state ? harvestSpots() : null; // Thanksgiving, and the days around it
+  const lamps = hanukkah?.state; // Hanukkah
   // What can be drawn on the map that day (PLACES in columbus.js).
   const chart = (key, drawn) => (sails && drawn ? `<g data-chart="${key}">${drawn}</g>` : drawn);
   // What a bull can fix that day, as it is or as he left it.
@@ -490,7 +494,7 @@ function drawScene() {
   const reaped = (field) => {
     if (!harvest) return "";
     const here = (s) => s.field === field;
-    return `<g class="harvest">${harvest.shocks.filter(here).map((s, i) => cornShock({ ...s, i, c })).join("")}${here(harvest.bales) ? baleStack({ ...harvest.bales, c }) : ""}${harvest.pumpkins.filter(here).map((s, i) => pumpkin({ ...s, key: `harvest-${field}-${i}` }, null, { c })).join("")}</g>`;
+    return `<g class="harvest">${harvest.shocks.filter(here).map((s, i) => cornShock({ ...s, i, c })).join("")}${here(harvest.bales) && !lamps ? baleStack({ ...harvest.bales, c }) : ""}${harvest.pumpkins.filter((s) => here(s) && !(lamps && field === 2 && s.x < w * 0.5)) /* the menorah goes there */.map((s, i) => pumpkin({ ...s, key: `harvest-${field}-${i}` }, null, { c })).join("")}</g>`;
   };
   const littered = (field) => (!harvest || air?.snowLying ? "" : fallen(field, { w, u, c, top: [farY, midY, groundY][field], deep: [(x) => midY(x) - farY(x), (x) => groundY(x) - midY(x), fieldDepth][field] }));
   const post = () => (boo.crow?.onPost ? "" : `<g transform="translate(${n(w * 0.895)} ${n(groundY(w * 0.895) + 4 * u)}) scale(${n(0.95 * u)})" stroke-linejoin="round" stroke-linecap="round">${barePost(c)}</g>`);
@@ -638,13 +642,13 @@ function drawScene() {
      ${farGap > 64 * u && mast?.field !== 0 ? bush(hx + 182 * kb + Math.min(farGap * 0.5, 60 * u), farY, 0.5, null) : ""}
      ${tuft(0.27, farY, 1.1, "#6aa83a")}${tuft(0.5, farY, 0.9, "#6aa83a")}${tuft(0.63, farY, 1.2, "#8cc152")}${tuft(0.985, farY, 1, "#6aa83a")}${eggs(0)}${roaming(0)}${pumpkins(0)}${reaped(0)}`,
     `${eggs(1, true)}${chart("fence", fence)}${atPond(w * 0.77, 0.9, rushes) /* they are nearer than the fence, which is drawn again over the pond */}${potOf(1)}${roaming(1, true)}
-     ${off.has("doughnut") && underCard(w * 0.178, midY(w * 0.178) - 30 * u) ? treat(0.105, 0.74) : bale(0.105, 0.74, pd && priceTag(c, "$5", -6), "bale") + (off.has("doughnut") ? treat(0.178, 0.7) : "")}${off.has("doughnut") ? "" : bale(0.172, 0.56, pd && priceTag(c, "$3", 5), "bale2")}
+     ${lamps ? "" /* the menorah stands in front of where they are */ : off.has("doughnut") && underCard(w * 0.178, midY(w * 0.178) - 30 * u) ? treat(0.105, 0.74) : bale(0.105, 0.74, pd && priceTag(c, "$5", -6), "bale") + (off.has("doughnut") ? treat(0.178, 0.7) : "")}${off.has("doughnut") || lamps ? "" : bale(0.172, 0.56, pd && priceTag(c, "$3", 5), "bale2")}
      ${rock(w * 0.025, midY, 0.9)}${chart("rock", rock(w * 0.565, midY, 0.7))}
      ${tuft(0.05, midY, 1.2, "#8cc152")}${tuft(0.4, midY, 1, "#4c8f34")}${tuft(0.56, midY, 1.3, "#8cc152")}${tuft(0.985, midY, 1.1, "#8cc152")}
      ${pd ? `<g transform="translate(${n(w * 0.042)} ${n(midY(w * 0.042) + 6 * u)}) scale(${n(u)})">${saleSign(c)}</g>` : ""}${eggs(1)}${melons(1)}${sails ? moored() : ""}${roaming(1)}${pumpkins(1)}${reaped(1)}`,
     `${eggs(2, true)}${potOf(2)}${off.has("scarecrow") ? wrong("scarecrow", scarecrow(w * 0.12, groundY, 0.95)) : boo?.day ? post() : scarecrow(w * 0.895, groundY, 0.95, val && valentine?.holding)}
      ${rock(w * 0.965, groundY, 1, off.has("rock"))}
-     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${vets ? "" : tuft(0.47, groundY, 1.2, "#3d7a2a") /* a bale goes there */}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}${flagOn(2)}${mailOn(2)}${melons(2)}${sails?.landed ? planted({ x: sails.landed, y: groundY(sails.landed) + 6 * u, u, c }) : ""}${pumpkins(2)}${reaped(2)}${roaming(2)}`,
+     ${tuft(0.035, groundY, 1.4, "#6aa83a")}${vets ? "" : tuft(0.47, groundY, 1.2, "#3d7a2a") /* a bale goes there */}${tuft(0.935, groundY, 1.5, "#6aa83a")}${eggs(2)}${flagOn(2)}${mailOn(2)}${melons(2)}${sails?.landed ? planted({ x: sails.landed, y: groundY(sails.landed) + 6 * u, u, c }) : ""}${pumpkins(2)}${reaped(2)}${roaming(2)}${lamps ? menorah({ ...lamps, c }) : ""}`,
   ];
 
   scene.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -666,7 +670,7 @@ function drawScene() {
     ${dad ? mown(lawnAt(), dad, u) : ""}
     ${grown(1)}${poppyField(1)}${littered(1)}
     ${standing[1]}
-    ${chart("pond", pond(w * 0.77, 0.9))}${eggs(3)}
+    ${chart("pond", pond(w * 0.77, 0.9))}${eggs(3)}${lamps?.lit.length ? inThePond({ ...lamps, x: w * 0.77 - 30 * u, y: midY(w * 0.77) + Math.max(34 * u, (groundY(w * 0.77) - midY(w * 0.77)) * 0.5), u }) : ""}
     ${flower(0.3, midY, 26, "#ffffff")}${flower(0.36, midY, 44, "#ffb7a8")}${flower(0.44, midY, 22, "#ffffff")}${flower(0.52, midY, 40, "#fff6cf")}${flower(0.08, midY, 36, "#ffb7a8")}${flower(0.57, midY, 20, "#ffb7a8")}
     ${chart("tulips", tulip(0.215, midY, 40, "#e2522f") + tulip(0.232, midY, 48, "#ffd35a"))}${tulip(0.925, midY, 44, "#c86bd0")}${tulip(0.94, midY, 36, "#e2522f")}
     ${bow(2)}
@@ -677,7 +681,7 @@ function drawScene() {
     ${bar(0.1, 0.42, 30, -1.5)}${bar(0.52, 0.9, 26, 1)}${bar(0.24, 0.76, 54, 0)}
     ${chart("mushrooms", mushroom(w * 0.055, groundY, 24, 1) + mushroom(w * 0.07, groundY, 30, 0.7))}
     ${tulip(0.46, groundY, 24, "#ffb7a8")}${tulip(0.855, groundY, 26, "#ffd35a")}
-    ${pat ? grown(2) + fourLeafClover({ ...fourLeafAt(pat.year, { w, top: groundY }), u, c: green, found: patrick?.found === pat.year }) : grown(2)}${poppyField(2)}${littered(2)}
+    ${pat ? grown(2) + fourLeafClover({ ...fourLeafAt(pat.year, { w, top: groundY }), u, c: green, found: patrick?.found === pat.year }) : grown(2)}${poppyField(2)}${littered(2)}${lamps ? dropped({ w, u, c, top: groundY, deep: fieldDepth }) : ""}
     ${fireflies}</g>`);
   props.forEach((el, i) => {
     el.setAttribute("viewBox", `0 0 ${w} ${vh}`);
@@ -1223,7 +1227,8 @@ function setAnimals() {
 // Father's Day he mows the lawn; on Independence Day he reads out a declaration;
 // on Columbus Day he asks who sails with him; at Halloween he is a ghost; on
 // Veterans Day he marches them across the hill; at Thanksgiving there is a
-// parade, and the day after he looks for his hat.
+// parade, and the day after he looks for his hat; at Hanukkah he
+// brings out a dreidel he carved.
 document.addEventListener("dblclick", (e) => {
   if (!farm || !barnAt || e.target.closest("#bar, #panel, .card, footer, .animal")) return;
   if (e.clientX < barnAt.left || e.clientX > barnAt.right || e.clientY < barnAt.top || e.clientY > barnAt.bottom) return;
@@ -1254,7 +1259,8 @@ document.addEventListener("dblclick", (e) => {
   } else if (groundhogDay(holidayNow(), timeZone)) {
     const words = groundhog?.forecast ? WORDS[groundhog.forecast] : "not yet!";
     farm.celebrate(barnAt.door, { chaseAfter: true, act: "read", hat: "top", words, at: hornSpot() });
-  } else if (ny) farm.celebrate(barnAt.door, { chaseAfter: true, words: `happy ${ny.year}!`, at: hornSpot() });
+  } else if (!ny && hanukkahDay(holidayNow(), timeZone, sky.place)) hanukkah?.call();
+  else if (ny) farm.celebrate(barnAt.door, { chaseAfter: true, words: `happy ${ny.year}!`, at: hornSpot() });
   else farm.chase(barnAt.door);
 });
 
@@ -1522,6 +1528,24 @@ thanksgiving = startThanksgiving({
   still: stillPage,
 });
 globalThis.thanksgiving = thanksgiving;
+hanukkah = startHanukkah({
+  now: holidayNow,
+  timeZone,
+  layer: document.getElementById("animals"),
+  farm: () => farm,
+  barn: () => barnAt && { door: barnAt.door },
+  grounds: [farY, midY, groundY],
+  light: (hex, keep) => inLight(hex, keep),
+  glow: () => Math.max(0.3, Math.min(1, (8 - sky.sun.altitude) / 14)),
+  cards: () => {
+    const box = grid.getBoundingClientRect();
+    return box.width && box.height ? box : null;
+  },
+  place: () => sky.place,
+  redraw: () => drawScene(),
+  still: stillPage,
+});
+globalThis.hanukkah = hanukkah;
 const roost = createRoost({
   layer: document.getElementById("animals"),
   spots: birdSpots,

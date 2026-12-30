@@ -41,6 +41,9 @@
 // At Thanksgiving they have paper feathers (turkey.js), and the rancher a net;
 // thanksgiving.js has them at a table, and on the ropes of a balloon.
 //
+// At Hanukkah everyone has a blue and white scarf (menorah.js); hanukkah.js has
+// him up a ladder, on top of a dreidel, and them dancing in a circle.
+//
 // On Mother's Day they are lined up for a portrait, which the rancher takes
 // (startPortrait(), snap()), and his own mother comes for him (freeze()).
 //
@@ -56,6 +59,7 @@
 // the shape of the ground as a function of x.
 
 import { bedsheet, costume, crate, lanternHeld, pail } from "./costumes.js";
+import { hisScarf, knitted } from "./menorah.js";
 import { edge, LINE, shaded } from "./shade.js";
 import { cardHeld, cardInPocket, netHeld, netOver, paperBeak, paperTail, tape } from "./turkey.js";
 import { bucketHeld, coat, peakedCap, salutes, sideCap, sleeve, trouser, tucked } from "./uniform.js";
@@ -413,7 +417,7 @@ export function draw(kind, skin = "0-plain-nothing", { bare = false, crown = nul
         ${s.spots ? `<path d="M41 ${hy - 4} q4 -8 10 -6 q-1 7 -6 8 z" fill="shade(${s.spots})"/>` : ""}
         <circle cx="42.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/><circle cx="57.5" cy="${hy + 3}" r="2" fill="#ff8fa3" opacity="0.55"/>
         ${patch}${forelock}${dressed.face}${eye(46)}${eye(54)}
-        <g class="${wear === "tag" ? "" : "fairwear"} on-neck">${neck}</g>${wool.scarf}<g class="own-muzzle">${muzzle}${extras}</g><g class="${wear === "tag" ? "" : "fairwear"} on-head">${crown?.length ? "" : worn}</g>${wool.hat}${dress}${dressed.head}${bare ? "" : `${poppyInMouth(hy)}${pail(hy)}${holds(hy, kind)}${(skinHash(kind, skin) >>> 5) % 5 < 2 ? paperBeak(hy) : ""}`}
+        <g class="${wear === "tag" ? "" : "fairwear"} on-neck">${neck}</g>${wool.scarf}${bare ? "" : knitted(hy, skinHash(kind, skin) >>> 5)}<g class="own-muzzle">${muzzle}${extras}</g><g class="${wear === "tag" ? "" : "fairwear"} on-head">${crown?.length ? "" : worn}</g>${wool.hat}${dress}${dressed.head}${bare ? "" : `${poppyInMouth(hy)}${pail(hy)}${holds(hy, kind)}${(skinHash(kind, skin) >>> 5) % 5 < 2 ? paperBeak(hy) : ""}`}
         ${bare ? "" : `<g class="sweating">${sweat(hy)}</g><g class="breath">${breath(hy)}</g>`}
       </g>`;
   if (upright) return shaded(standing({ s, far, by, leg, tail, head, mark, saddle: marking === "saddle" }));
@@ -587,6 +591,7 @@ export function drawRancher({ swap = {} } = {}) {
         <rect x="40.5" y="19" width="13" height="3" rx="1.5" ${part("#e9c98f", 0.6)}/><rect x="40.5" y="35" width="13" height="3" rx="1.5" ${part("#e9c98f", 0.6)}/>
         <circle cx="47" cy="20.5" r="2.2" ${part("#f2c79b", 0.6)}/>
       </g>
+      ${hisScarf}
       <g class="head">
         <g class="suit"><path d="M18 8 q-7 -15 -3 -23 q3.4 -4 6 0.4 q3.4 9 2.4 21 z M29 7 q0 -14 6 -20 q4.4 -2.6 5.6 2 q0.4 10 -6 20 z" ${part(PINK)}/><path d="M18.8 3 q-3.4 -10 -1.4 -15 q1 -1.6 1.8 0.2 q2 6 1.8 13.4 z M31.8 3 q0.8 -9 4.6 -13.4 q1.6 -1.2 1.8 0.6 q-0.4 7 -4.2 13.4 z" fill="#ffe3ec"/><circle cx="25" cy="16" r="12.6" ${part(PINK)}/></g>
         <circle cx="25" cy="17" r="9.5" ${part("#f2c79b")}/>

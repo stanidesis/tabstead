@@ -27,7 +27,7 @@ import { DEFAULT_ENGINES } from "../extension/lib/engines.js";
 import * as links from "../extension/lib/links.js";
 import { lookFor, moonPhase, placeFor, seasonAt, skyAt, sunAt } from "../extension/lib/sky.js";
 import { createParade } from "../extension/ui/parade.js";
-import { campfire, columbusDay, cookoutAt, dusk, easter, easterDay, EGG_PLACES, ELEVEN_AT, RETREAT_SECONDS, veteransDay, veteransHours, veteransMoves, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, halloween, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, SCARE_AT, swappedSounds, treatsAt, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt, VOYAGE_AT, CHASES, DINNER_AT, dinnerHours, thanksgiving } from "../extension/lib/holidays.js";
+import { campfire, columbusDay, cookoutAt, dusk, easter, easterDay, EGG_PLACES, ELEVEN_AT, RETREAT_SECONDS, veteransDay, veteransHours, veteransMoves, eggPlaces, emergence, fathersDay, FINALE, flagAt, flagHours, fourLeaf, foolsDay, GATHER_SECONDS, groundhogDay, halloween, holidayChoice, holidayChoices, holidayShift, independenceDay, JIG_AT, LUNAR_TO, lunarMainDay, lunarNewYear, lunarNewYearDate, memorialDay, MEMORIAL_NOON, mothersDay, newYear, nthWeekday, patricksDay, portraitAt, presidentsDay, rabbitComes, REMEMBRANCE_AT, rollAt, rollWinner, rushmoreFaces, sawShadow, SCARE_AT, swappedSounds, treatsAt, UNVEIL_NOON, valentinesDay, VALENTINE_NOON, VISIT_AT, wallClock, WRONG_THINGS, wrongThings, zodiac, showAt, VOYAGE_AT, CHASES, DINNER_AT, dinnerHours, thanksgiving, dreidelLetters, dreidelTurn, hanukkah, hanukkahDate, lightingAt } from "../extension/lib/holidays.js";
 import { fireworkGap } from "../extension/ui/newyear.js";
 import { readWorkona } from "../extension/lib/workona.js";
 import { workonaExport } from "./fixtures/workona.js";
@@ -708,6 +708,7 @@ test("holidays in Settings: off, by the calendar, one shown whatever the date, o
     "columbus-day", "columbus-day@voyage", "halloween", "halloween@treats", "halloween@scare",
     "veterans-day", "veterans-day@eleven", "veterans-day@campfire",
     "thanksgiving", "thanksgiving@chase", "thanksgiving@dinner", "thanksgiving@leftovers",
+    "hanukkah", "hanukkah@first", "hanukkah@fifth", "hanukkah@eighth",
   ]);
   assert.deepEqual(offered.map((c) => c.name).slice(3, 5), ["Groundhog Day", "Groundhog Day: the forecast"]);
   // Each says what to expect, in Settings.
@@ -1110,6 +1111,48 @@ test("Thanksgiving: the fourth Thursday of November, that week, dinner at four a
   assert.ok(Math.abs(jump("thanksgiving@chase").seconds - (CHASES[6] - 8)) < 1.01);
   assert.ok(Math.abs(jump("thanksgiving@dinner").seconds - (DINNER_AT - 28)) < 1.01);
   assert.deepEqual([jump("thanksgiving@leftovers").part, jump("thanksgiving@leftovers").hour], ["after", 10]);
+});
+
+test("Hanukkah: eight nights from the 25th of Kislev, lit at sunset, before it on a Friday and after dark on a Saturday", () => {
+  const tz = "America/New_York";
+  // The 24th of Kislev, by the browser's own Hebrew calendar.
+  const hebrew = new Intl.DateTimeFormat("en-u-ca-hebrew", { month: "long", day: "numeric", timeZone: "UTC" });
+  for (let year = 2000; year < 2150; year++) {
+    const [month, day] = hanukkahDate(year);
+    assert.equal(hebrew.format(new Date(Date.UTC(year, month - 1, day))), "24 Kislev", `${year}`);
+  }
+  assert.deepEqual([2026, 2027, 2028, 2032].map(hanukkahDate), [[12, 4], [12, 24], [12, 12], [11, 27]]);
+
+  const at = (iso, zone = tz) => hanukkah(new Date(iso), zone);
+  assert.equal(at("2027-12-23T23:59:59-05:00"), null);
+  assert.deepEqual(at("2027-12-24T00:00:00-05:00"), { year: 2027, day: 0, night: 1, weekday: 5, hour: 0, seconds: 0 });
+  assert.deepEqual([at("2027-12-31T20:00:00-05:00").day, at("2027-12-31T20:00:00-05:00").night], [7, 8]);
+  assert.deepEqual([at("2028-01-01T12:00:00-05:00").year, at("2028-01-01T12:00:00-05:00").day, at("2028-01-01T12:00:00-05:00").night], [2027, 8, null], "on into January");
+  assert.equal(at("2028-01-01T17:00:00-05:00"), null, "until sunset");
+  assert.equal(at("2027-12-23T16:00:00Z", "Asia/Tokyo").day, 0, "by the page's own clock");
+  assert.equal(hanukkah(null, tz), null, "holidays off");
+
+  // 2027's first night is a Friday.
+  const nights = [1, 2, 3, 4, 5, 6, 7, 8].map((night) => lightingAt(2027, night, tz) / 60);
+  const [friday, saturday, sunday] = nights;
+  assert.ok(sunday > 16 * 60 + 25 && sunday < 16 * 60 + 45, `${sunday}`);
+  assert.ok(sunday - friday > 17 && sunday - friday < 21, `${friday}`);
+  assert.ok(saturday - sunday >= 30 && saturday - sunday < 75, `${saturday}`);
+  for (let i = 3; i < 7; i++) assert.ok(nights[i] >= nights[i - 1] && nights[i] - nights[i - 1] < 1.5, "a little later every day");
+  assert.ok(nights[7] < nights[6] - 15, "a Friday again");
+  assert.equal(lightingAt(2027, 3, tz, { lat: 78.2, lon: 15.6 }), 16.5 * 3600, "no sun at all there");
+
+  assert.deepEqual(dreidelLetters(tz), ["nun", "gimel", "hei", "shin"]);
+  assert.deepEqual(dreidelLetters("Asia/Jerusalem"), ["nun", "gimel", "hei", "pei"], "a great miracle happened here");
+  const turn = (letter, pot, coins) => Object.values(dreidelTurn(letter, { pot, coins }));
+  assert.deepEqual([turn("nun", 5, 3), turn("gimel", 5, 3), turn("hei", 5, 3), turn("shin", 5, 3), turn("pei", 5, 3), turn("shin", 5, 0)], [[5, 3], [0, 8], [2, 6], [6, 2], [6, 2], [5, 0]]);
+
+  const june = new Date("2026-06-10T15:00:00Z");
+  for (const [show, night] of [["first", 1], ["fifth", 5], ["eighth", 8]]) {
+    const p = hanukkah(new Date(june.getTime() + holidayShift({ on: true, show: `hanukkah@${show}` }, june, tz).page), tz);
+    assert.equal(p.night, night);
+    assert.ok(Math.abs(p.seconds - (lightingAt(2026, night, tz) - 8)) < 1.01, `${show}: ${p.seconds}`);
+  }
 });
 
 test("Groundhog Day: out at 7:25 or once the sun is up, and the weather that hour says whether it sees its shadow", () => {

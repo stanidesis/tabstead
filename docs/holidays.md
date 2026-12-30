@@ -16,9 +16,9 @@ decided. Each holiday gets its own design section before it is built.
   keeps its usual clear sky.
 - **Reduced motion.** For those who ask for it, decorations still show, but
   nothing flies, bursts or startles the animals.
-- **Dates that move.** Rules such as "4th Thursday" and Easter are computed.
-  Lunar New Year and Hanukkah come from tables that cover 2026–2125. A test
-  fails if a table is about to run out.
+- **Dates that move.** Rules such as "4th Thursday", Easter and Hanukkah are
+  computed. Lunar New Year comes from a table that covers 2026–2125. A test
+  fails if the table is about to run out.
 - **Previewing.** `newtab.html?at=2026-12-31T23:59:30` (plus `&tz=` and
   `&weather=`) shows any holiday at any time. Tests and screenshots use this.
 - **Settings.** One switch turns all holidays off; they are on unless it is
@@ -32,8 +32,8 @@ decided. Each holiday gets its own design section before it is built.
   `extension/lib/holidays.js` with its date, any moments, and for each an
   `about`: a sentence or two on what happens, for Settings.
 - **Overlaps.** Holidays that land together share the farm, as long as their
-  pieces don't clash (Hanukkah's menorah sits in the barn window under the
-  Christmas lights). When two want the same spot, the one whose main day it is
+  pieces don't clash (Hanukkah's menorah has the left of the nearest field to
+  itself, so a Christmas tree has to stand somewhere else). When two want the same spot, the one whose main day it is
   wins. Lunar New Year's main days are its Eve, its Day and the Lantern
   Festival; on any of its other days Valentine's Day or Presidents' Day has
   the barn, the fence, the rancher's double-click and the title bar, and the
@@ -61,14 +61,15 @@ decided. Each holiday gets its own design section before it is built.
 | Halloween | Oct 31 | Pumpkins to carve from Oct 24; the 31st, with trick-or-treating at dusk and a scare at 10:31 pm | Costumes, glowing pumpkins, bats, a scarecrow that moves when you aren't looking, turnips and toilet paper, the rancher in a bedsheet |
 | Veterans Day | Nov 11 | The day; the inspection at 11:00; the campfire at dusk | The rancher in his old uniform, the animals in caps; a surprise inspection and a medal, a flyover, thank-you letters, a march, the flag folded at sunset, an old friend by the fire |
 | Thanksgiving | 4th Thursday of Nov | The harvest from Monday to Sunday; the Thursday, with dinner at 4:00; the leftovers on Friday | A turkey the rancher runs after with a net all day, only to invite it to dinner; what everybody is thankful for; a parade with a balloon that gets away |
-| Hanukkah | Table | Eight nights; a new candle is lit at sunset each evening | A menorah in the barn window |
+| Hanukkah | Computed (25 Kislev) | From the first day until sunset on the last; one more light every evening at sunset | A big menorah of fence posts and lanterns, lit from a ladder; the barn's old lantern, which should have gone out on the first night; dreidel for chocolate coins; a dreidel big enough to stand on |
 | Christmas Eve / Day | Dec 24–25 | Barn lights from Dec 1; the tree decorated from Dec 15; the sleigh on the night of the 24th | Santa hats, lights, a decorated tree, a sleigh across the sky |
 
 New characters this needs: a rabbit, chicks, a turkey, a groundhog, bats, the
 sleigh, and fireworks. Built so far: fireworks, the groundhog, lanterns, a
 second duck, a mountain, a rainbow, a flying saucer (cardboard), a rabbit,
 chicks and a hen, the animals' little ones, six ducklings, the rancher's
-mother, three ships, bats, an old friend of the rancher's and a turkey.
+mother, three ships, bats, an old friend of the rancher's, a turkey and a
+giant dreidel.
 
 ## New Year's Eve / Day (built)
 
@@ -780,3 +781,53 @@ themselves turkey feathers out of paper, and there is no meat on the table.
 - **Reduced motion.** The harvest, the turkey and the feathers. From four they
   are all at the table, and asleep once it is dark. No chases and no parade.
 - **Hidden tabs** set nothing off. A page opened after four finds them at dinner.
+
+## Hanukkah (built)
+
+Code: `lib/holidays.js` (`hanukkahDate()`, `lightingAt()`, `hanukkah()`,
+`dreidelTurn()`), `ui/hanukkah.js` (everything that happens), `ui/menorah.js`
+(the menorah, the ladder, the lantern, the dreidels, the coins and the scarves),
+and `employ()`, `steer()`, `send()` and `tell()` in `ui/animals.js`.
+
+The old story, at the size of a farm: a lantern with oil for one night burns for
+eight. The jokes are on the animals, not on the holiday, and nobody wears
+religious dress. There is no food but the chocolate coins (a debate about latkes
+was turned down).
+
+- **When.** The evening before the 25th of Kislev, by the Hebrew calendar's own
+  arithmetic, checked in the tests against the browser's. From that morning until
+  sunset on the last day.
+- **All eight days.** Blue and white knitted scarves, chocolate coins in the
+  grass, a menorah wider than the barn, which the animals built of fence posts and
+  lanterns, and the barn's old lantern on a post next to it. The hay bales behind
+  the menorah are put away.
+- **Every evening** the rancher takes a light from the old lantern, and somebody
+  strong pushes a ladder on wheels while he stands on it. The lights are put in
+  from right to left and lit from left to right, the newest first; the helper goes
+  in the middle, above the others. At sunset, except on Friday (18 minutes before)
+  and Saturday (once it is dark: the sun 8.5° down). They burn until one in the
+  morning, and shine in the pond.
+- **The old lantern.** On the first night there is oil for one more evening. On
+  the second it is still going, and so on: on the fifth he looks inside, and it is
+  empty. On the seventh somebody sneezes. Click it to be told how it is doing.
+- **The eighth night.** He plays the fiddle and they go round the menorah in a
+  circle, and then the other way. When they are done the lantern goes out. "Bone
+  dry." "Since when?" "Since the first night."
+- **Click the dreidel** in the grass to play the goat and two others, by the
+  rules: nun nothing, gimel the lot, hei half, shin one in (pei in Israel). Ten
+  coins each to begin with, kept for the year in this browser. The goat eats what
+  it wins, foil and all. Out of coins, you are lent three. After 45 seconds
+  without a turn they go back to the grass.
+- **Double-click the barn:** he brings out a dreidel he carved himself, taller
+  than he is, gives it a spin, and ends up on top of it, running. If it falls on
+  gimel it rains chocolate coins. Not just before the lighting; and on New
+  Year's Eve the double-click is New Year's.
+- **Open / Find title bar:** the animals trail 🕎.
+- **Settings:** "Hanukkah", and its first, fifth and eighth nights, just before
+  the lights are lit.
+- **Reduced motion.** The menorah, with as many lights as there should be, the
+  lantern and the scarves. Clicking the dreidel is one turn, told in words.
+- **Hidden tabs** light nothing. A page opened later finds the lamps lit.
+- **Overlaps.** On New Year's Eve 2027 the eighth light is lit at sundown, and
+  still burns for the fireworks at midnight. In 2032 the first two nights are in
+  Thanksgiving's week: the harvest stays, but for what was where the menorah is.

@@ -643,6 +643,21 @@ await dines("…whuh? what a dinner.", "…did I come out with a hat?", 2000);
 await page.evaluate(() => localStorage.removeItem("tabstead.thanksgiving"));
 gif("thanksgiving", thanks, 760);
 
+// Hanukkah: the third night's lights; on top of the dreidel he carved; and the
+// old lantern, on the eighth night.
+const nights = [];
+const shines = (from, to, more) => parade(from, to, more, nights, "hanukkah");
+await farm("at=2027-12-26T16:58:50", 0); // they are lit at 16:59 there
+await shines("coming through!", "three.", 1200);
+await farm("at=2027-12-28T14:00");
+await page.evaluate(() => hanukkah.call());
+await shines("whoa—", "oof.", 1600);
+await farm("at=2027-12-31T16:44:50", 0);
+await shines("a one, a two…", "a one, a two…", 4500);
+await shines("…bone dry.", "…since the first night.", 2600);
+await page.evaluate(() => localStorage.removeItem("tabstead.hanukkah"));
+gif("hanukkah", nights, 760);
+
 // Birds: some land on the fence, hop about, and are scared off.
 for (let i = 0; i < 20; i++) {
   await farm("at=2026-06-22T10:30");

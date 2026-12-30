@@ -365,11 +365,12 @@ export function campfire(year, timeZone, place = placeFor(timeZone)) {
   const at = darkAt([year, 11, 11], timeZone, place);
   return { at, over: Math.max(22 * 3600, at + 75 * 60) };
 }
-// When the sun is 4° down, between four and ten in the afternoon.
-function darkAt([year, month, day], timeZone, place) {
+// When the sun is 4° down, or some other height, between four and ten in the
+// afternoon.
+function darkAt([year, month, day], timeZone, place, altitude = -4) {
   const noon = instant(timeZone, year, month, day, 12, 0, 0);
   let at = 16 * 3600;
-  while (at < 22 * 3600 && sunAt(new Date(noon + (at - 12 * 3600) * 1000), place.lat, place.lon).altitude > -4) at += 60;
+  while (at < 22 * 3600 && sunAt(new Date(noon + (at - 12 * 3600) * 1000), place.lat, place.lon).altitude > altitude) at += 60;
   return at;
 }
 
@@ -392,6 +393,74 @@ export const CHASES = Array.from({ length: 8 }, (_, i) => (8.5 + i) * 3600);
 export function dinnerHours(year, timeZone, place = placeFor(timeZone)) {
   const dark = Math.max(DINNER_AT + 20 * 60, darkAt([year, 11, nthWeekday(year, 11, 4, 4)], timeZone, place));
   return { at: DINNER_AT, dark, over: Math.max(21 * 3600, dark + 75 * 60) };
+}
+
+// ---- Hanukkah ----
+//
+// Eight nights from the 25th of Kislev, and a Hebrew day begins the evening
+// before. The Hebrew calendar is worked out by its own arithmetic: the new moon
+// each year starts from, and the rules for putting that off a day or two.
+const HEBREW_EPOCH = -1_373_427; // days before January 1st of the year 1, to the first day of the first year
+const UNIX_DAY = 719_163; // January 1st 1970, counted the same way
+function hebrewDays(year) {
+  const months = Math.floor((235 * year - 234) / 19);
+  const parts = 12_084 + 13_753 * months;
+  const days = months * 29 + Math.floor(parts / 25_920);
+  return (3 * (days + 1)) % 7 < 3 ? days + 1 : days;
+}
+function hebrewNewYear(year) {
+  const [before, at, after] = [year - 1, year, year + 1].map(hebrewDays);
+  return HEBREW_EPOCH + at + (after - at === 356 ? 2 : at - before === 382 ? 1 : 0);
+}
+// [month, day] of the first evening in a year.
+export function hanukkahDate(year) {
+  const hebrew = year + 3761;
+  const start = hebrewNewYear(hebrew);
+  const heshvan = (hebrewNewYear(hebrew + 1) - start) % 10 === 5 ? 30 : 29;
+  const eve = new Date((start + 30 + heshvan + 24 - 1 - UNIX_DAY) * 86_400_000);
+  return [eve.getUTCMonth() + 1, eve.getUTCDate()];
+}
+// When the candles are lit on the nth evening (1–8), in seconds since midnight:
+// at sunset; on a Friday a little before it, and on a Saturday not until it is
+// dark. At half past four where the sun doesn't set.
+const FRIDAY_EARLY = 18 * 60;
+export function lightingAt(year, night, timeZone, place = placeFor(timeZone)) {
+  const [month, day] = plusDays(hanukkahDate(year), night - 1, year);
+  const y = month < 6 ? year + 1 : year;
+  const { down } = sunUpDown([y, month, day], timeZone, place, 12.5);
+  const sunset = down ?? 16.5 * 3600;
+  const weekday = new Date(Date.UTC(y, month - 1, day)).getUTCDay();
+  if (weekday === 5) return sunset - FRIDAY_EARLY;
+  return weekday === 6 && down !== null ? Math.max(sunset + 1800, darkAt([y, month, day], timeZone, place, -8.5)) : sunset;
+}
+// From the morning before the first evening (day 0) until sunset on day 8.
+// { year (the first evening's), day, night (the evening that day has, 1–8; null
+// on day 8), weekday, hour, seconds since midnight }, or null.
+const lastSunset = new Map(); // it is asked for many times a second
+export function hanukkah(date, timeZone, place = placeFor(timeZone)) {
+  if (!date) return null;
+  const t = wallClock(date, timeZone);
+  const year = t.month < 6 ? t.year - 1 : t.year; // it may run on into January
+  const [month, first] = hanukkahDate(year);
+  const day = Math.round((Date.UTC(t.year, t.month - 1, t.day) - Date.UTC(year, month - 1, first)) / 86_400_000);
+  if (day < 0 || day > 8) return null;
+  const seconds = t.hour * 3600 + t.minute * 60 + t.second + (date.getTime() % 1000) / 1000;
+  if (day === 8) {
+    const key = `${year} ${timeZone} ${place.lat} ${place.lon}`;
+    if (!lastSunset.has(key)) lastSunset.set(key, sunUpDown([t.year, t.month, t.day], timeZone, place, 12.5).down ?? 16.5 * 3600);
+    if (seconds >= lastSunset.get(key)) return null;
+  }
+  return { year, day, night: day < 8 ? day + 1 : null, weekday: t.weekday, hour: t.hour, seconds };
+}
+// What the letters on a dreidel's four sides stand for: a great miracle
+// happened there; in Israel, here.
+export const dreidelLetters = (timeZone) => ["nun", "gimel", "hei", ["Asia/Jerusalem", "Asia/Tel_Aviv", "Israel"].includes(timeZone) ? "pei" : "shin"];
+// One turn: { pot, coins } after `letter` came up for somebody with `coins`.
+export function dreidelTurn(letter, { pot, coins }) {
+  if (letter === "gimel") return { pot: 0, coins: coins + pot };
+  if (letter === "hei") return { pot: Math.floor(pot / 2), coins: coins + Math.ceil(pot / 2) };
+  if (letter === "nun" || !coins) return { pot, coins };
+  return { pot: pot + 1, coins: coins - 1 };
 }
 
 // Lunar New Year's own days, when it has the barn to itself: the Eve, the
@@ -760,6 +829,34 @@ export const HOLIDAYS = [
         about: "Ten in the morning on Friday: the turkey is asleep on what is left of dinner, in a hat that isn't its own. Double-click the barn, and somebody comes looking for it.",
         days: 1,
         at: () => [10, 0, 0],
+      },
+    ],
+  },
+  {
+    id: "hanukkah",
+    name: "Hanukkah",
+    about: "Eight days. The animals have knitted themselves blue and white scarves and built a menorah out of fence posts and lanterns, and at sundown each evening the rancher climbs a ladder to light one more. Click the dreidel in the grass to play three of the animals for chocolate coins. Double-click the barn for a bigger dreidel, which he carved himself.",
+    date: hanukkahDate,
+    moments: [
+      {
+        key: "first",
+        name: "the first night",
+        about: "Just before the first lamp is lit: the rancher takes a light from the barn's old lantern, which has oil left for one more night. Or so he says.",
+        at: (year, timeZone, place) => hms(lightingAt(year, 1, timeZone, place) - 8),
+      },
+      {
+        key: "fifth",
+        name: "the fifth night",
+        about: "The same, four nights on: five lamps to light, and the old lantern is still going. The rancher has a look at how much oil there is in it.",
+        days: 4,
+        at: (year, timeZone, place) => hms(lightingAt(year, 5, timeZone, place) - 8),
+      },
+      {
+        key: "eighth",
+        name: "the eighth night",
+        about: "The last night: all of the lamps are lit and shine in the pond, the rancher plays his fiddle and they all dance round in a circle. And then something is said about the lantern.",
+        days: 7,
+        at: (year, timeZone, place) => hms(lightingAt(year, 8, timeZone, place) - 8),
       },
     ],
   },
