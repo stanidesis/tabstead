@@ -530,6 +530,33 @@ test("a search in another window: ⌘↵ asks which", async (t) => {
   });
 });
 
+test("a click counts, though the list changes while the button is down", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const [win] = await b.windows();
+  const one = await b.openTab(win.id, site.page("one"));
+  await b.openTab(win.id, site.page("two"));
+  const page = await b.context.newPage();
+  await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1`);
+  const row = page.locator(".item", { hasText: "Page one" }).first();
+  await row.waitFor();
+  const rename = (title) => b.evaluate(([id, title]) => chrome.scripting.executeScript({ target: { tabId: id }, args: [title], func: (title) => void (document.title = title) }), [one, title]);
+  await rename("Page one, still loading");
+  await row.filter({ hasText: "still loading" }).waitFor(); // the list follows
+  await row.hover();
+  await page.mouse.down();
+  await rename("Page one, loaded");
+  await page.waitForTimeout(700);
+  assert.match(await row.innerText(), /still loading/, "not while the button is down");
+  await page.mouse.up();
+  await until(async () => page.isClosed(), "the click to be taken");
+  assert.equal(await b.evaluate(async (id) => (await chrome.tabs.get(id)).active, one), true);
+});
+
 test("⌘↵ on a page asks where to open it, and on an open tab where to move it", async (t) => {
   const site = await startSite();
   const b = await launch();
@@ -1292,7 +1319,7 @@ test("split view from Open / Find", async (t) => {
     await page.keyboard.press("Shift+Enter");
     await until(async () => JSON.stringify(await splits(win.id)) === JSON.stringify([[url("alpha"), url("charlie")]]), "alpha and charlie side by side");
     assert.equal(await active(win.id), url("charlie"), "it is the one you are on");
-    assert.ok(page.isClosed(), "Open / Find is done");
+    await until(async () => page.isClosed(), "Open / Find to be done");
   });
 
   await t.test("⇧⇥ then ↵ puts it on the left, and a split tab trades its partner", async () => {

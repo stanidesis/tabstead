@@ -80,7 +80,7 @@ test("weather on the new tab page", async (t) => {
   await t.test("the animals dress for it and feel it", async () => {
     // Have them all think again until every one of `states` was seen.
     const see = async (query, states) => {
-      const page = await open(`newtab.html?${query}`);
+      const page = await open(`newtab.html?at=2026-01-20T12:00&${query}`); // no holiday, with hats of its own
       await until(async () => page.evaluate(() => farm.animals.length >= 4 && farm.animals.some((a) => a.state !== "fall")), "animals to land");
       const seen = new Set();
       const weathered = ["shiver", "shake", "swelter"];

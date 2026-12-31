@@ -637,8 +637,21 @@ function firstPick() {
   return Math.max(0, items.findIndex((i) => !i.current && ["workspace", "tab", "saved", "closed"].includes(i.kind)));
 }
 
+// Not between pressing the mouse on a row and letting go: the row would be
+// another by then, and the click lost.
+let pressed = false;
+let overdue = false;
+results.addEventListener("pointerdown", () => (pressed = true));
+for (const type of ["pointerup", "pointercancel", "blur"])
+  window.addEventListener(type, () => {
+    pressed = false;
+    if (overdue) setTimeout(refresh); // after the click
+  });
+
 // More came in, which may push rows down: stay on the one you had reached.
 function refresh() {
+  overdue = pressed;
+  if (pressed) return;
   const on = atHome() ? items[selected] : null;
   if (on) {
     const at = compute().findIndex((i) => ["kind", "title", "url", "wsId", "tabId"].every((k) => i[k] === on[k]));
