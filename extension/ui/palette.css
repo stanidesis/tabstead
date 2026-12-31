@@ -56,7 +56,10 @@ body {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 11px 14px;
+  /* Every row is this tall, whatever is on it: one line or two, a button or none. */
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
   margin-bottom: 2px;
   border-radius: 10px;
   font-size: 15px;
@@ -100,6 +103,7 @@ body {
 .item .text:has(.about) {
   flex-wrap: wrap;
   row-gap: 1px;
+  line-height: 19px;
 }
 
 .item .text:has(.about) .subtitle {
@@ -111,6 +115,7 @@ body {
   flex: 0 0 100%;
   color: var(--muted);
   font-size: 12.5px;
+  line-height: 16px;
 }
 
 .item .title {
