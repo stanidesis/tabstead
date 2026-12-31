@@ -46,8 +46,9 @@ const BOOKMARKS = { id: "bookmarks", name: "Bookmarks", local: true };
 // of) its name and ranked against tabs and the rest. Enter or Tab takes it.
 const BOOKMARKS_ITEM = { kind: "engine", engine: BOOKMARKS, title: "Bookmarks", subtitle: "Search bookmarks and saved links", hint: "Tab" };
 
-// Enter with ⌘ / Ctrl opens in a new window; a workspace that is already
-// open somewhere is switched to as usual. With Shift, a tab or a page opens
+// Enter with ⌘ / Ctrl opens a workspace in a new window; one that is already
+// open somewhere is switched to as usual. On a tab, a page or a search it asks
+// which window (see askWindow). With Shift, a tab or a page opens
 // beside the tab you are on, in a split view (see splitWith).
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
@@ -155,8 +156,8 @@ const TASKS = {
   archive: { kind: "task", verb: "archive", drawn: "archive-icon", title: "Archive workspace…", also: ["Put away"], subtitle: "Put a workspace away with its tabs and links, until you restore it" },
   // Close other workspaces, when some of the others aren't saved: those too?
   others: { kind: "task", verb: "others", title: "Close other workspaces" },
-  // ⌘↵ on a search: which window it goes to (see askWindow).
-  window: { kind: "task", verb: "window", title: "Search in" },
+  // ⌘↵ on a search, a page or an open tab: which window it goes to (see askWindow).
+  window: { kind: "task", verb: "window", title: "Open in" },
 };
 const lastUsed = (w) => Math.max(w.recent, w.seen);
 const here = () => data.workspaces.find((w) => w.id === data.currentWorkspace) || null;
@@ -246,12 +247,16 @@ function tuckArchived(list) {
   return [...list.filter((i) => !i.archived), toggle, ...(showArchived ? archived : [])];
 }
 
-// Where a search can go: the other open windows, the one used last first,
-// then a new one, then the one you are in (where plain ↵ sends it).
+// Where a search or a page can go: the other open windows, the one used last
+// first, then a new one, then the one you are in (where plain ↵ sends it).
+// An open tab can come here too, and that is first; the window it is in isn't
+// listed, nor a new one if it has that to itself already.
 function windowRows() {
+  const from = task.tabId != null && data.liveTabs.find((t) => t.tabId === task.tabId)?.windowId;
   const order = data.windowOrder || [];
   const at = (w) => (w.id === targetWindow ? Infinity : order.includes(w.id) ? order.indexOf(w.id) : order.length);
-  const rows = [...data.windows]
+  const rows = data.windows
+    .filter((w) => w.id !== from)
     .sort((a, b) => at(a) - at(b))
     .map((w) => {
       const ws = data.workspaces.find((x) => x.id === w.wsId);
@@ -260,22 +265,39 @@ function windowRows() {
       const shows = !here && (!ws || ws.unsaved) && w.on ? `on ${quoted(w.on)}` : "";
       return { kind: "pick-window", windowId: w.id, here, open: true, icon: ws?.icon, title: ws?.name || "Window", subtitle: [ws?.section, count(ws?.tabCount ?? w.tabs, "tab"), here ? "this window" : "", shows].filter(Boolean).join(" · ") };
     });
-  const fresh = { kind: "pick-window", fresh: true, drawn: "window-icon", title: "New window", subtitle: "Just for this search" };
+  const fresh = { kind: "pick-window", fresh: true, drawn: "window-icon", title: "New window", subtitle: `Just for this ${task.tabId != null ? "tab" : task.engine ? "search" : "page"}` };
+  if (task.tabId != null) {
+    const own = data.windows.find((w) => w.id === from);
+    const alone = own?.tabs === 1 && (data.workspaces.find((w) => w.id === own.wsId)?.unsaved ?? true);
+    return [...rows.filter((r) => r.here), ...rows.filter((r) => !r.here), ...(alone ? [] : [fresh])];
+  }
   return [...rows.filter((r) => !r.here), fresh, ...rows.filter((r) => r.here)];
 }
 
 // Or a workspace that isn't open: it opens as it would from Open / Find,
-// with the search in front.
+// with the search, page or tab in front.
 const closedRows = () =>
   data.workspaces
     .filter((w) => !w.open && !w.archived && !w.unsaved)
     .sort((a, b) => b.recent - a.recent || a.name.localeCompare(b.name))
     .map((w) => ({ kind: "pick-window", wsId: w.id, icon: w.icon, title: w.name, subtitle: [w.section, count(w.tabCount, "tab")].filter(Boolean).join(" · ") }));
 
-// ⌘↵ or a ⌘-click on a search asks which window it should go to. `back` is
-// where ⌫ returns: the box and the list as they were.
+// What ⌘↵ or a ⌘-click sends to a window you choose: a search or a page opens
+// there ({ url }), an open tab moves there ({ tabId }) and you go with it.
+// `held` is what the row says while the key is down, `asks` what the box does.
+function sendable(item) {
+  const what = splitWith(item);
+  if (!what) return null;
+  if (item.kind === "search") return { ...what, engine: item.engine, held: `${item.title} in…`, asks: `Search ${item.engine.name} for ${quoted(item.query, 26)} in` };
+  const name = (most) => (item.kind === "url" ? cut(item.typed, most) : quoted(item.title, most));
+  if (what.tabId != null) return { ...what, held: `Move ${name(36)} and switch to…`, asks: `Move ${name(26)} and switch to` };
+  return { ...what, held: `Open ${name(42)} in…`, asks: `Open ${name(26)} in` };
+}
+
+// Asks which window that is. `back` is where ⌫ returns: the box and the list
+// as they were.
 function askWindow(item) {
-  task = { verb: "window", engine: item.engine, query: item.query, back: { engine, spaced, literal, value: input.value, selected } };
+  task = { verb: "window", ...sendable(item), back: { engine, spaced, literal, value: input.value, selected } };
   engine = spaced = null;
   toLeft = literal = false;
   input.value = "";
@@ -363,7 +385,8 @@ const COMMANDS = [
 // ---- closing ---------------------------------------------------------------
 
 const count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-const quoted = (text, most = 42) => `“${text.length > most ? text.slice(0, most - 2).trimEnd() + "…" : text}”`;
+const cut = (text, most) => (text.length > most ? text.slice(0, most - 2).trimEnd() + "…" : text);
+const quoted = (text, most = 42) => `“${cut(text, most)}”`;
 const CLOSE_KEY = MOD === "⌘" ? "⌘⌫" : "Ctrl+Backspace";
 const UNDO_KEY = MOD === "⌘" ? "⌘Z" : "Ctrl+Z";
 
@@ -630,8 +653,8 @@ function compute() {
   const engines = data.settings.engines || [];
   const fallback = engines.find((e) => e.id === data.settings.defaultEngine) || engines[0];
 
-  if (tabsOnly) return text ? rank(text, switcher().flat()) : switcher().flatMap((list) => list.map((item, i) => (i ? item : { ...item, head: list.head })));
   if (task) return computeTask(text);
+  if (tabsOnly) return text ? rank(text, switcher().flat()) : switcher().flatMap((list) => list.map((item, i) => (i ? item : { ...item, head: list.head })));
   if (engine === BOOKMARKS) {
     // Everything you have kept: links saved in workspaces, then the browser's bookmarks.
     const kept = [...data.index.filter((i) => (i.tags || []).includes("Saved link")), ...bookmarks];
@@ -658,7 +681,7 @@ function compute() {
 
   const out = [];
   const url = asUrl(text);
-  if (url) out.push({ kind: "url", url, title: `Open ${text}`, subtitle: url });
+  if (url) out.push({ kind: "url", url, typed: text, title: `Open ${text}`, subtitle: url });
 
   const keyword = keywordQuery(q.trimStart(), engines);
 
@@ -715,7 +738,7 @@ function render() {
   items = compute();
   selected = selected === null ? firstPick() : Math.min(selected, Math.max(0, items.length - 1));
   chip.hidden = !engine && !task;
-  const chosen = task?.verb === "window" ? `Search ${task.engine.name} for ${quoted(task.query, 26)} in` : task ? [task.verb === "icon" && here()?.icon ? "Update icon" : TASKS[task.verb].title.replace(/…$/, ""), task.verb === "icon" || task.verb === "rename" ? here()?.name : task.ws?.name || task.pick?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
+  const chosen = task?.verb === "window" ? task.asks : task ? [task.verb === "icon" && here()?.icon ? "Update icon" : TASKS[task.verb].title.replace(/…$/, ""), task.verb === "icon" || task.verb === "rename" ? here()?.name : task.ws?.name || task.pick?.name, task.where?.label].filter(Boolean).join(" › ") : engine ? [engine.icon, engine.name].filter(Boolean).join(" ") : "";
   const wearer = task ? task.engine : engine;
   const worn = engineIcons[wearer?.id] || ""; // an engine's icon, as on its row
   // Left alone while you type, so the icon doesn't blink.
@@ -797,20 +820,21 @@ function render() {
   showHints();
 }
 
-// While ⌘ (Ctrl) is held, the search you are on says that it will ask where.
+// While ⌘ (Ctrl) is held, the row you are on says what ↵ or a click does then:
+// a search or a page asks where to open, an open tab where to move.
 let held = false;
 function hold(e) {
   const now = !!e && (MOD === "⌘" ? e.metaKey : e.ctrlKey);
   if (now === held) return;
   held = now;
-  nameSearches();
+  nameHeld();
 }
-function nameSearches() {
-  if (task || !items.some((i) => i.kind === "search")) return;
+function nameHeld() {
+  if (task) return;
   const rows = choices();
   for (const [i, item] of items.entries()) {
-    const title = item.kind === "search" && rows[i]?.querySelector(".title");
-    const says = held && i === selected ? `${item.title} in…` : item.title;
+    const title = rows[i]?.querySelector(".title");
+    const says = (held && i === selected && sendable(item)?.held) || item.title;
     if (title && title.textContent !== says) title.textContent = says;
   }
 }
@@ -818,27 +842,33 @@ for (const type of ["keydown", "keyup"]) window.addEventListener(type, hold, tru
 window.addEventListener("blur", () => hold(null));
 
 function showHints() {
-  nameSearches();
+  nameHeld();
   results.classList.toggle("split-left", toLeft);
   if (toLeft) return hints.replaceChildren(h("span", { class: "does" }, splitWith(items[selected]) ? "↵ open it on the left, beside this tab" : "Choose a tab or a page to go on the left"), h("span", {}, "⇧⇥ never mind"));
   hints.replaceChildren(
     ...(task
-      ? [h("span", { class: "does" }, task.verb === "window" ? "↵ search there" : task.verb === "engine" ? (task.pick ? "↵ add it" : "↵ your search goes there") : task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.verb === "site" ? "↵ close its tabs" : task.verb === "archive" ? "↵ archive it" : task.verb === "others" ? "↵ close" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
+      ? [h("span", { class: "does" }, task.verb === "window" ? (task.tabId != null ? "↵ move it there and switch" : task.engine ? "↵ search there" : "↵ open it there") : task.verb === "engine" ? (task.pick ? "↵ add it" : "↵ your search goes there") : task.verb === "icon" ? `↵ ${items[selected]?.title || "choose"}` : task.verb === "rename" ? "↵ rename" : task.verb === "keep" ? "↵ save the workspace there" : task.verb === "site" ? "↵ close its tabs" : task.verb === "archive" ? "↵ archive it" : task.verb === "others" ? "↵ close" : task.ws ? (task.verb === "move" ? "↵ move the tab here" : "↵ save the tab here") : "↵ choose"), h("span", {}, "⌫ back"), h("span", {}, "esc close")]
       : engine
-      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, engine.local ? `${MOD}↵ new window` : `${MOD}↵ choose window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), engine.local ? h("span", {}, `${MOD}C copy link`) : null, ...closeHints(), h("span", {}, "⌫ back")].filter(Boolean)
+      ? [h("span", {}, engine.local ? "↵ open" : "↵ search"), h("span", {}, modHint(items[selected]) || `${MOD}↵ choose window`), h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left"), engine.local ? h("span", {}, `${MOD}C copy link`) : null, ...closeHints(), h("span", {}, "⌫ back")].filter(Boolean)
       : tabsOnly
-      ? [h("span", {}, "↵ switch"), ...closeHints(), h("span", {}, `${MOD}C copy link`), h("span", {}, `${PLAY_KEY} pause`), h("span", {}, "⇧↵ split right"), h("span", {}, "esc close")]
+      ? [h("span", {}, "↵ switch"), h("span", {}, `${MOD}↵ move to…`), ...closeHints(), h("span", {}, `${MOD}C copy link`), h("span", {}, `${PLAY_KEY} pause`), h("span", {}, "⇧↵ split right"), h("span", {}, "esc close")]
       : mainHints())
   );
+}
+
+// What ⌘↵ does on a row, if anything.
+function modHint(item) {
+  if (item?.kind === "workspace") return `${MOD}↵ new window`;
+  const what = sendable(item);
+  return what ? (what.tabId != null ? `${MOD}↵ move to…` : `${MOD}↵ choose window`) : "";
 }
 
 // Only what works on the row you are on, so that it all fits on one line.
 function mainHints() {
   const at = items[selected];
-  const opens = ["workspace", "saved", "link", "page", "closed", "url", "search"].includes(at?.kind) || (at?.kind === "bookmark" && !at.tabId);
   return [
     h("span", {}, "↵ open"),
-    !at || opens ? h("span", {}, at?.kind === "search" ? `${MOD}↵ choose window` : `${MOD}↵ new window`) : null,
+    !at || modHint(at) ? h("span", {}, at ? modHint(at) : `${MOD}↵ new window`) : null,
     !at || splitWith(at) ? [h("span", {}, "⇧↵ split right"), h("span", {}, "⇧⇥ split left")] : null,
     !at || at.shows || at.url ? h("span", {}, `${MOD}C copy link`) : null,
     at?.kind === "workspace" ? h("span", {}, "⇥ look inside") : null,
@@ -880,7 +910,7 @@ async function split(item, side) {
   done(item, { split: side });
 }
 
-// ↵ or a click: ⌘/Ctrl for a new window (a search asks which one), Shift (or ⇧⇥ before) for a split view.
+// ↵ or a click: ⌘/Ctrl to choose the window (a workspace gets a new one), Shift (or ⇧⇥ before) for a split view.
 function choose(item, e) {
   const side = !task && splitWith(item) && !e.metaKey && !e.ctrlKey && (toLeft ? "left" : e.shiftKey ? "right" : "");
   if (side) return split(item, side);
@@ -1007,7 +1037,7 @@ function shortcutTyped() {
 async function run(item, newWindow = false) {
   if (!item) return;
   if (item.kind === "engine") return enterEngine(item.engine);
-  if (item.kind === "search" && newWindow) return askWindow(item);
+  if (newWindow && !task && sendable(item)) return askWindow(item);
   if (item.kind === "archived") {
     showArchived = !showArchived;
     return render(); // the selection stays on this row
@@ -1090,15 +1120,26 @@ async function run(item, newWindow = false) {
       if (item.follow) await send("open", { wsId, windowId: targetWindow, url: data.currentTab.url });
     }
     if (item.kind === "workspace") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow });
-    else if (item.kind === "saved") await send("open", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
-    else if (item.kind === "link") await send("openLink", { wsId: item.wsId, windowId: targetWindow, newWindow, url: item.url });
-    else if (item.kind === "bookmark" && item.tabId && !newWindow) await send("gotoTab", { tabId: item.tabId });
-    else if (item.kind === "page" || item.kind === "bookmark" || item.kind === "closed") await goTo(item.url, newWindow);
+    else if (item.kind === "saved") await send("open", { wsId: item.wsId, windowId: targetWindow, url: item.url });
+    else if (item.kind === "link") await send("openLink", { wsId: item.wsId, windowId: targetWindow, url: item.url });
+    else if (item.kind === "bookmark" && item.tabId) await send("gotoTab", { tabId: item.tabId });
+    else if (item.kind === "page" || item.kind === "bookmark" || item.kind === "closed") await goTo(item.url);
     else if (item.kind === "tab") await send("gotoTab", { tabId: item.tabId });
-    else if (item.kind === "url") await goTo(item.url, newWindow);
+    else if (item.kind === "url") await goTo(item.url);
     else if (item.kind === "search") await goTo(engineUrl(item.engine, item.query));
+    else if (item.kind === "pick-window" && task.tabId != null) {
+      const { tabId } = task;
+      if (item.fresh) await send("moveTabOut", { tabId, screen: thisScreen() });
+      else if (item.windowId != null) await send("moveTabToWindow", { tabId, windowId: item.windowId });
+      else {
+        // Onto the closed workspace's list, which then opens with the tab in front.
+        const url = data.liveTabs.find((t) => t.tabId === tabId)?.url;
+        await send("moveTabTo", { tabId, wsId: item.wsId });
+        await send("open", { wsId: item.wsId, windowId: targetWindow, url });
+      }
+    }
     else if (item.kind === "pick-window") {
-      const url = engineUrl(task.engine, task.query);
+      const { url } = task;
       if (item.here || item.fresh) await goTo(url, !!item.fresh);
       else if (item.wsId) await send("openLink", { wsId: item.wsId, windowId: targetWindow, url });
       else await send("openUrl", { url, windowId: item.windowId });

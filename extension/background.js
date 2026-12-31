@@ -618,6 +618,14 @@ const api = {
       return ws.moveTabOut(tabId, (options) => createWindow(screen, from, options), { incognito });
     }),
 
+  // A tab into another open window, and you with it.
+  async moveTabToWindow({ tabId, windowId }) {
+    await store.locked(() => ws.moveTabToWindow(tabId, windowId));
+    const { state } = await chrome.windows.get(windowId);
+    await chrome.tabs.update(tabId, { active: true });
+    await chrome.windows.update(windowId, { focused: true, ...(state === "minimized" ? { state: "normal" } : {}) });
+  },
+
   // A tab or a page beside the tab you are on (`anchorTabId`, else the active
   // tab of `windowId`), the two in a split view. See ws.splitBeside.
   splitBeside: ({ anchorTabId, windowId, tabId, url, side }) =>

@@ -10,7 +10,7 @@ async function sameHeight(page) {
   for (let i = 0; i < (await rows.count()); i++) {
     await rows.nth(i).hover();
     await page.locator(".item.selected").waitFor();
-    for (const [height, spill] of await rows.evaluateAll((els) => els.map((el) => [el.getBoundingClientRect().height, [...el.children].some((c) => c.getBoundingClientRect().height > el.clientHeight)]))) {
+    for (const [height, spill] of await page.evaluate(() => [...document.querySelectorAll(".item")].map((el) => [el.getBoundingClientRect().height, [...el.children].some((c) => c.getBoundingClientRect().height > el.clientHeight)]))) {
       seen.add(height);
       assert.equal(spill, false, "what is on a row fits it");
     }
@@ -492,7 +492,7 @@ test("a search in another window: ⌘↵ asks which", async (t) => {
     await page.locator("#query").fill("zebra");
     await web.click({ modifiers: [mod] });
     await page.locator("#chip", { hasText: "zebra" }).waitFor();
-    // Anything but a search still opens in a new window with ⌘↵: not asked here.
+    // A new window is one of the choices.
     const before = (await b.windows()).map((w) => w.id);
     await page.keyboard.type("new win");
     await page.locator(".item.selected", { hasText: "New window" }).waitFor();
@@ -527,6 +527,160 @@ test("a search in another window: ⌘↵ asks which", async (t) => {
     await page.locator(".item", { hasText: "Shed" }).click().catch(() => {});
     const at = await until(async () => Number(Object.entries((await b.state()).bindings).find(([, id]) => id === shed)?.[0]), "it to open");
     await shown(at, result("rakes"));
+  });
+});
+
+test("⌘↵ on a page asks where to open it, and on an open tab where to move it", async (t) => {
+  const site = await startSite();
+  const b = await launch();
+  t.after(async () => {
+    await b.close();
+    site.stop();
+  });
+  const [win] = await b.windows();
+  const mod = process.platform === "darwin" ? "Meta" : "Control";
+  await b.openTab(win.id, site.page("home"));
+  await b.call("adoptWindow", { windowId: win.id, name: "Home" });
+  const other = async (name, ...pages) => {
+    const { id } = await b.evaluate((url) => chrome.windows.create({ url }), pages.map((p) => site.page(p)));
+    await until(async () => (await b.state()).bindings[id] && (await b.urls(id)).length === pages.length, `${name}'s window`);
+    if (name) await b.call("adoptWindow", { windowId: id, name });
+    return id;
+  };
+  const barn = await other("Barn", "hay", "oats", "straw");
+  const field = await other("Field", "wheat");
+  const loose = await other("", "stray");
+  const looseName = (await b.state()).workspaces[(await b.state()).bindings[loose]].name;
+  const shed = await b.call("createWorkspace", { name: "Shed", open: false });
+  await b.call("addLink", { wsId: shed, url: site.page("spade"), title: "Spade" });
+  // The test browser doesn't tell which window has the focus.
+  const usedLast = () => b.evaluate((order) => chrome.storage.session.set({ windowOrder: order }), [win.id, field, barn]);
+  const errors = [];
+  const finder = async (more = "") => {
+    const page = await b.context.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 760, height: 532 });
+    await usedLast();
+    await page.goto(`chrome-extension://${EXTENSION_ID}/ui/palette.html?win=${win.id}&stay=1${more}`);
+    await page.locator(".item").first().waitFor();
+    return page;
+  };
+  const find = async (page, text, title) => {
+    await page.locator("#query").fill(text);
+    const row = page.locator(".item", { has: page.locator(".title", { hasText: title }) }).first();
+    await row.hover();
+    await page.locator(".item.selected .title", { hasText: title }).waitFor();
+    return page.locator(".item.selected .title");
+  };
+  const titles = (page) => page.locator(".item .title").allInnerTexts();
+  const tabAt = async (name) => (await b.evaluate((url) => chrome.tabs.query({ url }), site.page(name)))[0];
+  const inFront = (windowId, name) => until(async () => (await b.evaluate((id) => chrome.tabs.query({ windowId: id, active: true }), windowId)).some((x) => (x.pendingUrl || x.url) === site.page(name)), `${name} in front`);
+  const kept = async (name) => Object.values((await b.state()).workspaces).find((w) => w.name === name)?.tabs.map((x) => x.url) || [];
+
+  await t.test("a saved link", async () => {
+    const page = await finder();
+    const title = await find(page, "spade", /^Spade$/);
+    assert.match(await page.locator("#hints").innerText(), /choose window/);
+    await page.keyboard.down(mod);
+    assert.equal(await title.innerText(), "Open “Spade” in…");
+    if (process.env.SHOT_SEND) await page.screenshot({ path: process.env.SHOT_SEND + "-link.png" });
+    await page.keyboard.up(mod);
+    assert.equal(await title.innerText(), "Spade");
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator("#chip", { hasText: "Open “Spade” in" }).waitFor();
+    assert.deepEqual(await titles(page), ["Field", "Barn", looseName, "New window", "Home", "Shed"], "as for a search");
+    if (process.env.SHOT_SEND) await page.screenshot({ path: process.env.SHOT_SEND + "-link-list.png" });
+    await page.keyboard.press("Backspace");
+    assert.equal(await page.locator("#query").inputValue(), "spade");
+    await page.locator(".item.selected .title", { hasText: /^Spade$/ }).waitFor();
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.keyboard.type("fiel");
+    await page.locator(".item.selected", { hasText: "Field" }).waitFor();
+    await page.keyboard.press("Enter").catch(() => {});
+    await inFront(field, "spade");
+    assert.equal((await b.state()).workspaces[shed].name, "Shed");
+    assert.equal(Object.values((await b.state()).bindings).includes(shed), false, "its own workspace stays closed");
+  });
+
+  await t.test("a pasted address, and a tab of a closed workspace", async () => {
+    let page = await finder();
+    const pasted = site.page("pasted");
+    const title = await find(page, pasted, "Open " + pasted);
+    await page.keyboard.down(mod);
+    assert.equal(await title.innerText(), `Open ${pasted} in…`);
+    await page.locator(".item.selected").click();
+    await page.keyboard.up(mod);
+    await page.locator(".item", { hasText: "Barn" }).click().catch(() => {});
+    await inFront(barn, "pasted");
+
+    const cellar = await b.call("createWorkspace", { name: "Cellar", open: true });
+    const at = await until(async () => Number(Object.entries((await b.state()).bindings).find(([, id]) => id === cellar)?.[0]), "Cellar to open");
+    await b.openTab(at, site.page("cider"));
+    await until(async () => (await kept("Cellar")).includes(site.page("cider")), "it to be kept");
+    await b.call("closeWorkspace", { wsId: cellar });
+    page = await finder();
+    const cider = await find(page, "cider", "cider");
+    await page.keyboard.down(mod);
+    assert.match(await cider.innerText(), /^Open “.*cider.*” in…$/);
+    await page.locator(".item.selected").click();
+    await page.keyboard.up(mod);
+    await page.locator(".item", { hasText: "Field" }).click().catch(() => {});
+    await inFront(field, "cider");
+  });
+
+  await t.test("an open tab: moved, and you go with it", async () => {
+    const page = await finder();
+    const { id } = await tabAt("oats");
+    const title = await find(page, "oats", /^Page oats$/);
+    assert.match(await page.locator("#hints").innerText(), /move to…/);
+    await page.keyboard.down(mod);
+    assert.equal(await title.innerText(), "Move “Page oats” and switch to…");
+    if (process.env.SHOT_SEND) await page.screenshot({ path: process.env.SHOT_SEND + "-tab.png" });
+    await page.keyboard.up(mod);
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator("#chip", { hasText: "Move “Page oats” and switch to" }).waitFor();
+    const list = await titles(page);
+    assert.deepEqual(list.slice(0, 4), ["Home", "Field", looseName, "New window"], "here first; not the window it is in");
+    assert.ok(list.includes("Shed") && !list.includes("Barn"));
+    if (process.env.SHOT_SEND) await page.screenshot({ path: process.env.SHOT_SEND + "-tab-list.png" });
+    await page.keyboard.press("Enter").catch(() => {});
+    await inFront(win.id, "oats");
+    assert.equal((await tabAt("oats")).id, id, "the very same tab");
+    await until(async () => (await kept("Home")).includes(site.page("oats")) && !(await kept("Barn")).includes(site.page("oats")), "both workspaces to know");
+  });
+
+  await t.test("to a closed workspace, a new window, and a window with nothing in it", async () => {
+    let page = await finder("&mode=tabs"); // the same from the open tabs (⌘⇧A)
+    const { id } = await tabAt("straw");
+    let title = await find(page, "straw", /^Page straw$/);
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator("#chip", { hasText: "Move “Page straw”" }).waitFor();
+    await page.keyboard.press("Backspace");
+    await title.filter({ hasText: /^Page straw$/ }).waitFor();
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator(".item", { hasText: "Shed" }).click().catch(() => {});
+    const at = await until(async () => Number(Object.entries((await b.state()).bindings).find(([, w]) => w === shed)?.[0]), "Shed to open");
+    await inFront(at, "straw");
+    assert.equal((await tabAt("straw")).id, id, "the very same tab");
+
+    page = await finder();
+    await find(page, "hay", /^Page hay$/);
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator(".item", { hasText: "New window" }).click().catch(() => {});
+    const made = await until(async () => ((await tabAt("hay")).windowId !== barn ? (await tabAt("hay")).windowId : 0), "a window of its own");
+    await until(async () => (await b.state()).bindings[made], "it to be a workspace");
+
+    // It has a window to itself now, so a new one isn't offered.
+    const { id: blank } = await b.evaluate(() => chrome.windows.create({}));
+    page = await finder();
+    await find(page, "hay", /^Page hay$/);
+    await page.keyboard.press(`${mod}+Enter`);
+    await page.locator("#chip", { hasText: "Move “Page hay”" }).waitFor();
+    assert.equal((await titles(page)).includes("New window"), false);
+    await page.locator(".item", { has: page.locator(".title", { hasText: /^Window$/ }) }).click().catch(() => {});
+    await inFront(blank, "hay");
+    await until(async () => (await b.state()).bindings[blank], "it to be a workspace now");
+    assert.deepEqual(errors, []);
   });
 });
 

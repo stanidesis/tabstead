@@ -1038,6 +1038,20 @@ export async function moveTabTo(tabId, wsId, { newWorkspace, group, groupName } 
   return wsId;
 }
 
+// Move the tab into an open window: to its workspace, if it has one. A window
+// with nothing but new tabs has none yet, and gets one by this.
+export async function moveTabToWindow(tabId, windowId) {
+  const wsId = (await getBindings())[windowId];
+  if (wsId) return moveTabTo(tabId, wsId);
+  const { tab } = await tabToSend(tabId);
+  // The window the tab leaves must not close with it.
+  const siblings = await chrome.tabs.query({ windowId: tab.windowId });
+  if (siblings.length === 1) await chrome.tabs.create({ windowId: tab.windowId, active: true });
+  await chrome.tabs.move(tabId, { windowId, index: -1 });
+  await snapshotWindow(tab.windowId);
+  return trackWindow(windowId);
+}
+
 // Move the tab out of its workspace into a window of its own, which then is an
 // unsaved one like any other new window. `create` makes a window from options
 // for chrome.windows.create. With `incognito` the window is a private one: a

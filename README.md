@@ -53,7 +53,7 @@ Press `⌘⇧2` (`Ctrl+Shift+2`) and type. One box finds workspaces, open tabs, 
 <img src="docs/screenshots/find-home.png" alt="Before typing: the open workspaces, one playing “Morning Fields · The Hay Bales” with a pause button, then recent workspaces and tabs" width="620" />
 
 - **Archived** results wait behind one row at the end, such as "4 archived results".
-- `↵` opens, `⌘↵` / `Ctrl+↵` opens in a new window. A search asks [which window](#search-engines) instead.
+- `↵` opens. `⌘↵` / `Ctrl+↵` opens a workspace in a new window; on anything else it asks [which window](#choose-the-window).
 - **Split view:** `⇧↵` opens a tab, saved link, bookmark, page or search on the right of the tab you are on, the two side by side. `⇧⇥` and then `↵` puts it on the left. An open tab is brought over from wherever it is, out of its workspace; anything else opens as a new tab. If your tab is already split, the new one takes its partner's place. On the new tab page, the new tab page is the other half.
 - **Open new window** opens an empty one on the screen you are looking at. **Open new private window** does the same with a private one. TabStead keeps nothing of private windows: they aren't workspaces, and aren't saved or synced.
 - `⌘C` / `Ctrl+C` copies the link of the highlighted row (`⌘L` / `Ctrl+L` too, in the Open / Find window).
@@ -88,7 +88,7 @@ Each says how many tabs or windows it would close before you press ↵. TabStead
 
 ### Open tabs
 
-Press `⌘⇧A` (`Ctrl+Shift+A`) for just the tabs that are open in your windows, in a taller Open / Find. The window you are in comes first, its tabs in the order they have there, then your other windows, the one you used last first, each under its workspace's name. Unsaved windows are in it too; minimized ones are not. Type to narrow it down, ↵ to go to a tab, and **⌘⌫** (Ctrl+Backspace), or Delete with nothing typed, to close one: the list stays open on the next tab, so you can close a few in a row, and ⌘Z brings them back. ⌘C, ⌘P, ⇧↵ and ⇧⇥ work as they do in Open / Find. Press the shortcut again to close it.
+Press `⌘⇧A` (`Ctrl+Shift+A`) for just the tabs that are open in your windows, in a taller Open / Find. The window you are in comes first, its tabs in the order they have there, then your other windows, the one you used last first, each under its workspace's name. Unsaved windows are in it too; minimized ones are not. Type to narrow it down, ↵ to go to a tab, and **⌘⌫** (Ctrl+Backspace), or Delete with nothing typed, to close one: the list stays open on the next tab, so you can close a few in a row, and ⌘Z brings them back. ⌘↵, ⌘C, ⌘P, ⇧↵ and ⇧⇥ work as they do in Open / Find. Press the shortcut again to close it.
 
 <img src="docs/screenshots/tabs.png" alt="Open tabs: the tabs of this window under its workspace's name, then another window's, each with its site; some asleep, one playing" width="620" />
 
@@ -104,9 +104,18 @@ The browser uses `⌘⇧A` for its own tab search, so it may not hand the key to
 
 Type the start of an engine's name, press `Tab`, and type your query. Or use its keyword and a space: `eb`, `Space`, `vintage lamp`. If you meant the keyword as a word, `Backspace` puts it back. An engine wears its site's icon, in the list and in the box, once you have searched there, or been on its site: the browser keeps icons only for pages you have visited, so TabStead looks one up in your history. It keeps the icon in this browser, and looks again after a week. Twelve engines are set up. To add another, search for something on the site, copy the address, and paste it into **Add search engine…** in Open / Find. TabStead finds where your search goes in the address and drops the rest, reads the site's name from its page, and suggests a shortcut. You can type another shortcut, or a shortcut and then a name. Settings has the full list to edit.
 
-To search in another window, press `⌘↵` / `Ctrl+↵` on a search, or hold the key and click it (while you hold it, the row reads “Search eBay for “vintage lamp” in…”). Your open windows are listed, the one you used last first, then **New window** and the one you are in. Below them are your closed workspaces: choose one and it opens where you are, with the search in front. Type to find any of them. The search opens in a new tab, and you are taken to it. `⌫` goes back to the search.
+To search in another window, press `⌘↵` / `Ctrl+↵` on the search: see [Choose the window](#choose-the-window).
 
 <img src="docs/screenshots/find-engine.gif" alt="Typing “eba”, pressing Tab, then searching eBay for “vintage lamp”" width="620" />
+
+### Choose the window
+
+Press `⌘↵` / `Ctrl+↵` on a row, or hold the key and click it, to choose where it goes. While you hold the key, the row says what will happen:
+
+- **A search, saved link, bookmark, closed tab, recently closed page or pasted address** opens there: “Search eBay for “vintage lamp” in…”, “Open “Seed catalogue” in…”. It opens in a new tab.
+- **An open tab** moves there: “Move “Seed catalogue” and switch to…”. It is the same tab, not reloaded, and it leaves the workspace it was in. This works in [Open tabs](#open-tabs) too.
+
+Your open windows are listed, the one you used last first, then **New window** and the one you are in. For an open tab the window you are in comes first, so `⌘↵` `↵` brings the tab to you. Below them are your closed workspaces: choose one and it opens where you are, with the search, page or tab in front. Type to find any of them. You are taken to it. `⌫` goes back to the list.
 
 ### Move and save tabs
 
