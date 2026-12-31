@@ -1318,7 +1318,7 @@ test("split view from Open / Find", async (t) => {
     await pick(page, "charlie", "Page charlie");
     await page.keyboard.press("Shift+Enter");
     await until(async () => JSON.stringify(await splits(win.id)) === JSON.stringify([[url("alpha"), url("charlie")]]), "alpha and charlie side by side");
-    assert.equal(await active(win.id), url("charlie"), "it is the one you are on");
+    await until(async () => (await active(win.id)) === url("charlie"), "it to be the one you are on");
     await until(async () => page.isClosed(), "Open / Find to be done");
   });
 
