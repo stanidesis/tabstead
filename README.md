@@ -374,8 +374,10 @@ How sync resolves conflicts: the server keeps the newest version of each record.
 ```sh
 npm test               # logic and server
 npm install && npx playwright install chromium
-npm run test:browser   # loads the extension into Chromium: switching, Open/Find, two-browser sync
+npm run test:browser   # loads the extension into Chromium, and tests what your changes can affect
 ```
+
+The browser tests for workspaces, tabs, sync and Open / Find always run. Those for the farm take much longer, so each holiday has a file of its own in `test/browser/farm` and is left out unless something it is made of has changed. To choose for yourself: `npm run test:browser -- easter finder` runs those files, `-- --core` all but the farm, `-- --all` everything (about 20 minutes).
 
 `node scripts/make-emoji.mjs` rebuilds the list of emoji names (from [emojibase](https://emojibase.dev/), MIT). `node scripts/screenshots.mjs` retakes every picture in this README, from the real extension with made-up workspaces and made-up sites, served by a proxy in the script so nothing goes out (needs ffmpeg for the GIFs).
 
