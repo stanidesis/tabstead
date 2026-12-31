@@ -129,6 +129,65 @@ test("new tab page", async (t) => {
     await b.evaluate((id) => chrome.windows.remove(id), other);
   });
 
+  await t.test("Zen mode: just the farm, until you type or press the button again", async () => {
+    const open = async () => {
+      const tab = await b.context.newPage();
+      tab.on("pageerror", (e) => errors.push(e.message));
+      await tab.setViewportSize({ width: 1280, height: 800 });
+      await tab.goto(`chrome-extension://${EXTENSION_ID}/ui/newtab.html?at=2026-06-10T10:00&weather=63&temp=15`);
+      await tab.locator(".card").first().waitFor({ state: "attached" });
+      await tab.locator("#weather .board").waitFor({ state: "attached" });
+      return tab;
+    };
+    const parts = ["#logo", "#bar", "#weather", "#grid .card >> nth=0", "#toggle-animals", "#open-settings"];
+    const seen = (tab) => Promise.all(parts.map((p) => tab.locator(p).isVisible()));
+    const all = (tab, on) => until(async () => (await seen(tab)).every((v) => v === on), on ? "it all to be back" : "it all to be gone");
+    const boxAt = (tab) => tab.evaluate(() => JSON.stringify(document.getElementById("bar").getBoundingClientRect()));
+    const holes = (tab) => tab.evaluate(() => (document.getElementById("fall").style.clipPath.match(/M/g) || []).length - 1);
+
+    const tab = await open();
+    await all(tab, true);
+    const at = await boxAt(tab);
+    await until(async () => (await holes(tab)) >= 3, "the rain to keep off the boxes");
+    // Somebody is up on the search box.
+    await until(() => tab.evaluate(() => farm.animals.length > 0), "an animal");
+    await tab.evaluate(() => {
+      const [a] = farm.animals;
+      const box = document.getElementById("bar").getBoundingClientRect();
+      Object.assign(a, { perch: document.getElementById("bar"), onGround: true, x: box.left + box.width / 2, y: box.top });
+    });
+    if (process.env.SHOT_ZEN) await tab.screenshot({ path: process.env.SHOT_ZEN + "-before.png" });
+    await tab.locator("#toggle-zen").click();
+    await tab.waitForTimeout(500);
+    const faint = Number(await tab.locator("#logo").evaluate((el) => getComputedStyle(el).opacity));
+    assert.ok(faint > 0 && faint < 1, `gently: ${faint}`);
+    if (process.env.SHOT_ZEN) await tab.screenshot({ path: process.env.SHOT_ZEN + "-fading.png" });
+    await all(tab, false);
+    assert.equal(await tab.locator("#toggle-zen").innerText(), "Leave Zen mode");
+    assert.equal(await tab.evaluate(() => farm.animals.filter((a) => a.perch).length), 0, "nobody stands on what isn't there");
+    assert.equal(await holes(tab), 0, "it rains where the boxes were");
+    if (process.env.SHOT_ZEN) await tab.mouse.move(400, 300), await tab.waitForTimeout(800), await tab.screenshot({ path: process.env.SHOT_ZEN + "-zen.png" });
+
+    // Typing brings it back, first letter and all; the next tab is in Zen mode from the start.
+    await tab.keyboard.type("two");
+    assert.equal(await tab.locator("#query").inputValue(), "two");
+    await tab.locator(".item", { hasText: "Two" }).first().waitFor();
+    await all(tab, true);
+    assert.equal(await boxAt(tab), at, "where it was");
+    await tab.close();
+    const next = await open();
+    assert.ok((await seen(next)).every((v) => !v), "from the start");
+    await next.locator("#toggle-zen").click();
+    await all(next, true);
+    assert.equal(await next.evaluate(() => document.activeElement.id), "query");
+    assert.equal(await next.locator("#toggle-zen").innerText(), "Zen mode");
+    await next.close();
+    const last = await open();
+    await all(last, true);
+    await last.close();
+    assert.deepEqual(errors, []);
+  });
+
   await t.test("a card opens its workspace in place", async () => {
     const again = await b.context.newPage();
     again.on("pageerror", (e) => errors.push(e.message));

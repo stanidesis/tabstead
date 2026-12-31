@@ -586,6 +586,33 @@ footer button:hover {
   background: rgba(255, 233, 166, 0.1);
 }
 
+/* ---- Zen mode --------------------------------------------------------------- */
+
+/* Just the farm. .zen: the rest is faint; .zen-fade: while it goes or comes
+   back; .zen-still: once it has gone. It keeps its place, so that nothing on
+   the farm that is drawn around it has to move. */
+html.zen :is(#logo, #bar, #panel, #weather, .card, .cell > .save, .empty-grid, footer button:not(#toggle-zen)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.zen-fade :is(#logo, #bar, #panel, #weather, .card, .cell > .save, .empty-grid, footer button) {
+  transition: opacity 0.45s ease-out;
+}
+
+html.zen.zen-fade :is(#logo, #bar, #panel, #weather, .card, .cell > .save, .empty-grid, footer button) {
+  transition: opacity 1.2s ease-in-out;
+}
+
+html.zen-still :is(main, #weather, footer button:not(#toggle-zen)) {
+  visibility: hidden;
+}
+
+/* The way back, out of the way until you go near it. */
+html.zen #toggle-zen:not(:hover, :focus-visible) {
+  opacity: 0.45;
+}
+
 /* ---- animals --------------------------------------------------------------- */
 
 #animals {
@@ -5539,5 +5566,8 @@ html[data-sky="night"] .fog {
   .fog,
   #weather {
     animation: none;
+  }
+  html.zen-fade :is(#logo, #bar, #panel, #weather, .card, .cell > .save, .empty-grid, footer button) {
+    transition: none !important;
   }
 }

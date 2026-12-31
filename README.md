@@ -177,6 +177,8 @@ The finder, your recent workspaces, and a farm under a sky that follows the real
 
 The animals walk along the search box and the cards, graze, nap, and look at you. Pick one up and drop it somewhere. Double-click one for a young one of its kind, which grows up. Each wears one of 120 skins. **Hide animals** in the corner sends them away.
 
+**Zen mode** in the corner leaves just the farm: the logo, the weather sign, the search box and your workspaces gently fade away. The weather itself stays, and animals that stood on the search box hop down. Start typing and it all comes back, with what you type in the search box; or click **Leave Zen mode**. New tabs open the way you last left the button.
+
 From sunrise to sunset birds cross the sky now and then: bluebirds, robins and goldfinches in bouncy little groups, geese in a V, or a crow by itself. Geese pass mostly in autumn, and come back the other way in spring, when there are more robins about. Some of the small ones land on the fence, the barn or the search box, hop about and chirp, and are off when your pointer or an animal gets too close. One may settle on a grazing animal's back and ride along until the animal runs. The crow sits on the scarecrow's hat and minds nobody. At night a few are asleep on the fence and the barn; go near one and it opens an eye. An owl on top of the barn is awake: it blinks, turns its head all the way round, and watches your pointer. They sit out rain and snow.
 
 <img src="docs/screenshots/birds.gif" alt="A bluebird, a robin and a goldfinch fly down to the fence, hop along it, and take off when the pointer comes near" width="700" />

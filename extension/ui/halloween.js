@@ -274,9 +274,10 @@ export function startHalloween({ now, timeZone, layer, sky, farm, barn, grounds,
     });
     return [...list.map(({ el }) => el), document.getElementById("bar")];
   }
+  const nobodyHome = () => document.documentElement.classList.contains("zen"); // no box and no cards to go to
   function setOut() {
     const f = farm();
-    if (!f || still || treats || scare) return;
+    if (!f || still || treats || scare || nobodyHome()) return;
     ghost?.end();
     const houses = street();
     const me = { f, houses, who: [], home: 0, ...script() };
@@ -294,7 +295,7 @@ export function startHalloween({ now, timeZone, layer, sky, farm, barn, grounds,
       f.sendIn();
       redraw();
     };
-    const watch = setInterval(() => (farm() !== f || document.hidden || today()?.part !== "day") && me.end(), 250);
+    const watch = setInterval(() => (farm() !== f || document.hidden || nobodyHome() || today()?.part !== "day") && me.end(), 250);
     treats = me;
 
     const join = () => {

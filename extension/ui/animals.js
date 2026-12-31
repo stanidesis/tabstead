@@ -689,7 +689,7 @@ export function startAnimals({ layer, groundY, grounds, near = 1, count = 6, sti
   let ids = 0;
 
   const perches = () =>
-    [...document.querySelectorAll("[data-perch]")]
+    [...document.querySelectorAll("html:not(.zen) [data-perch]")] // in Zen mode there is nothing up there
       .map((el) => ({ el, box: el.getBoundingClientRect() }))
       .filter((p) => p.box.width > 40 && p.box.height > 0);
 

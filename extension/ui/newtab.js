@@ -815,6 +815,46 @@ function crowSpots() {
   ];
 }
 
+// ---- Zen mode ------------------------------------------------------------------
+// Just the farm: the logo, the weather sign, the search box and the workspaces
+// fade away. The button in the corner turns it on and off, for new tabs too;
+// typing brings it all back on this one. zen.js starts a page in it.
+
+const zenButton = document.getElementById("toggle-zen");
+const zen = () => document.documentElement.classList.contains("zen");
+let zenTimer = null;
+function setZen(on) {
+  const page = document.documentElement;
+  clearTimeout(zenTimer);
+  page.classList.add("zen-fade");
+  page.classList.remove("zen-still");
+  void page.offsetWidth; // so that what was hidden fades in from where it is
+  page.classList.toggle("zen", on);
+  zenTimer = setTimeout(() => {
+    page.classList.remove("zen-fade");
+    page.classList.toggle("zen-still", on);
+  }, on ? 1250 : 500);
+  nameZen();
+  // Rain falls, and what is on the hills shows, where the boxes were.
+  clipProps();
+  clipFall();
+  if (!on) input.focus();
+}
+function nameZen() {
+  zenButton.textContent = zen() ? "Leave Zen mode" : "Zen mode";
+}
+nameZen();
+zenButton.addEventListener("click", () => {
+  localStorage.setItem("tabstead.zen", zen() ? "off" : "on");
+  setZen(!zen());
+});
+document.addEventListener("keydown", (e) => {
+  if (!zen() || e.altKey) return;
+  const mod = e.metaKey || e.ctrlKey;
+  const typed = e.key.length === 1 && !mod && !(e.key === " " && document.activeElement.matches("button"));
+  if (typed || (mod && e.key.toLowerCase() === "v")) setZen(false); // with the search box ready for it
+});
+
 // ---- the weather ---------------------------------------------------------------
 // The sign in the corner and what falls from the sky. Rain, snow and fog are
 // in front of the whole farm but not of the search box, the cards or the sign.
@@ -837,7 +877,7 @@ function drawWeather() {
 
 function clipFall() {
   if (!fall.childElementCount) return;
-  const holes = [document.getElementById("bar"), sign.firstElementChild, ...grid.querySelectorAll(".card")]
+  const holes = (zen() ? [] : [document.getElementById("bar"), sign.firstElementChild, ...grid.querySelectorAll(".card")])
     .map((el) => el?.getBoundingClientRect())
     .filter((b) => b?.width)
     .map(({ left: x, top: y, width: wide, height: high }) => {
@@ -860,13 +900,13 @@ async function loadWeather() {
 // the drawing under the cards shows there.
 function clipProps() {
   const box = grid.getBoundingClientRect();
-  const hole = box.width && box.height ? ` M${box.left - 6} ${box.top - 6} H${box.right + 6} V${box.bottom + 6} H${box.left - 6} Z` : "";
+  const hole = !zen() && box.width && box.height ? ` M${box.left - 6} ${box.top - 6} H${box.right + 6} V${box.bottom + 6} H${box.left - 6} Z` : "";
   const cut = `path(evenodd, "M0 0 H${innerWidth} V${innerHeight} H0 Z${hole}")`;
   for (const el of props) el.style.clipPath = cut;
   const layer = document.getElementById("animals");
   layer.style.setProperty("--cut", cut); // for others that need it
   // The ocean on Columbus Day goes behind each of the page's boxes.
-  const holes = [...document.querySelectorAll("#bar, #panel, #weather .board, #grid .card")]
+  const holes = [...document.querySelectorAll("html:not(.zen) :is(#bar, #panel, #weather .board, #grid .card)")]
     .map((el) => el.getBoundingClientRect())
     .filter((b) => b.width && b.height)
     .map((b) => {
@@ -911,7 +951,7 @@ function birdSpots() {
   const wrongs = fools?.wrong ?? new Set();
   const eggs = easterDay(holidayNow(), timeZone);
   const mended = fathers?.state?.fixed ?? {}; // on Father's Day, nobody sits on that
-  const covers = [...document.querySelectorAll("#logo, #bar, #panel, #grid .card, #weather .board")].map((el) => el.getBoundingClientRect()).filter((b) => b.width);
+  const covers = [...document.querySelectorAll("html:not(.zen) :is(#logo, #bar, #panel, #grid .card, #weather .board)")].map((el) => el.getBoundingClientRect()).filter((b) => b.width);
   const seen = ({ x, y, k }) => x > 24 && x < w - 24 && !covers.some((b) => b.right > x - 26 * k && b.left < x + 30 * k && b.bottom > y - 46 * k && b.top < y + 4);
   const spots = [];
   const crow = w * (wrongs.has("scarecrow") ? 0.12 : 0.895);
@@ -936,7 +976,7 @@ function birdSpots() {
     spots.push({ key: `hat-${Math.round(crow)}`, place: "hat", x: crow, y: groundY(crow) + 4 * u - 111.3 * drawn(0.95 * u), k: 0.66 * u, z: 6 });
   const box = document.getElementById("bar").getBoundingClientRect();
   const onBox = [];
-  for (let i = 0, x = box.left + 34; !input.value && x < box.right - 34; i++, x += 24) onBox.push({ key: `box-${i}`, place: "box", x, y: box.top + 1, k: 0.56 * Math.min(1.1, Math.max(0.9, u)), z: 8 });
+  for (let i = 0, x = box.left + 34; !zen() && !input.value && x < box.right - 34; i++, x += 24) onBox.push({ key: `box-${i}`, place: "box", x, y: box.top + 1, k: 0.56 * Math.min(1.1, Math.max(0.9, u)), z: 8 });
   return [...spots.filter(seen), ...onBox];
 }
 

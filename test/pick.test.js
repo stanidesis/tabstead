@@ -36,5 +36,5 @@ test("what the whole farm is made of calls for all of it", () => {
 test("everything drawn on the farm calls for something there", () => {
   const drawn = fs.readdirSync(path.join(ROOT, "extension/ui")).filter((f) => f.endsWith(".js"));
   const none = drawn.filter((f) => !pick([ui(f)]).farm.length);
-  assert.deepEqual(none, ["emoji-names.js", "emoji.js", "finder.js", "palette.js", "panel.js"]);
+  assert.deepEqual(none, ["emoji-names.js", "emoji.js", "finder.js", "palette.js", "panel.js", "zen.js"]);
 });
